@@ -405,66 +405,11 @@ export function applyAiTechAdvantageSpending(
 // AHEAD-OF-TIME PENALTY & INVESTMENT-BASED MONTHLY RESEARCH ENGINE
 // ============================================================================
 
-const EXPECTED_TIER_YEARS_1440: Record<number, number> = {
-  1: 1440,
-  2: 1460,
-  3: 1495,
-  4: 1540,
-  5: 1600,
-  6: 1670,
-  7: 1745,
-  8: 1815,
-  9: 1875,
-  10: 1930,
-  11: 1975,
-  12: 2010,
-};
+const EXPECTED_TIER_YEARS_1440: Record<number, number> = { 1: 1440, 2: 1460, 3: 1495, 4: 1540, 5: 1600, 6: 1670, 7: 1745, 8: 1815, 9: 1875, 10: 1930, 11: 1975, 12: 2010 };
 const EXPECTED_TIER_YEARS_1683: Record<number, number> = { 1: 1683, 2: 1692, 3: 1705, 4: 1722, 5: 1745, 6: 1772, 7: 1805, 8: 1840, 9: 1876, 10: 1920, 11: 1968, 12: 2010 };
-
-const EXPECTED_TIER_YEARS_1934: Record<number, number> = {
-  1: 1934,
-  2: 1935,
-  3: 1937,
-  4: 1938,
-  5: 1939,
-  6: 1940,
-  7: 1941,
-  8: 1942,
-  9: 1943,
-  10: 1944,
-  11: 1946,
-  12: 1948,
-};
-
-const EXPECTED_TIER_YEARS_2026: Record<number, number> = {
-  1: 2026,
-  2: 2028,
-  3: 2031,
-  4: 2035,
-  5: 2040,
-  6: 2046,
-  7: 2053,
-  8: 2061,
-  9: 2070,
-  10: 2080,
-  11: 2091,
-  12: 2103,
-};
-
-const EXPECTED_TIER_YEARS_1876: Record<number, number> = {
-  1: 1876,
-  2: 1880,
-  3: 1885,
-  4: 1891,
-  5: 1897,
-  6: 1903,
-  7: 1909,
-  8: 1914,
-  9: 1918,
-  10: 1924,
-  11: 1930,
-  12: 1936,
-};
+const EXPECTED_TIER_YEARS_1934: Record<number, number> = { 1: 1934, 2: 1935, 3: 1937, 4: 1938, 5: 1939, 6: 1940, 7: 1941, 8: 1942, 9: 1943, 10: 1944, 11: 1946, 12: 1948 };
+const EXPECTED_TIER_YEARS_2026: Record<number, number> = { 1: 2026, 2: 2028, 3: 2031, 4: 2035, 5: 2040, 6: 2046, 7: 2053, 8: 2061, 9: 2070, 10: 2080, 11: 2091, 12: 2103 };
+const EXPECTED_TIER_YEARS_1876: Record<number, number> = { 1: 1876, 2: 1880, 3: 1885, 4: 1891, 5: 1897, 6: 1903, 7: 1909, 8: 1914, 9: 1918, 10: 1924, 11: 1930, 12: 1936 };
 
 export interface AheadOfTimePenaltyInfo {
   currentYear: number;
@@ -778,17 +723,17 @@ export function calculateNationResearchProfile(params: {
   const devEconomyFactor =
     0.85 + Math.min(0.45, avgProvinceDevelopment / 160);
   const budgetContribution =
-    (16 + (researchBudget / 100) * 86) * devEconomyFactor;
+    (12 + (researchBudget / 100) * 66) * devEconomyFactor;
 
-  // 2. Science buildings contribution (smooth diminishing returns on total science infrastructure
-  //    so expanding empires never lose output from their existing capital university, while preventing infinite spam)
+  // 2. Science buildings contribution (measured diminishing returns so upgrading academies
+  //    remains rewarding without finishing the entire tech tree prematurely)
   const buildingsContribution =
-    rawBuildingOutput / (1 + rawBuildingOutput / 260);
+    (rawBuildingOutput * 0.62) / (1 + rawBuildingOutput / 210);
 
   // 3. Stability & average province development contribution (rewards tall play & domestic order)
   const stability = Math.max(0, Math.min(100, nation.stability ?? 70));
-  const stabilityContrib = (stability - 50) * 0.32;
-  const developmentContrib = Math.min(34, avgProvinceDevelopment * 0.28);
+  const stabilityContrib = (stability - 50) * 0.28;
+  const developmentContrib = Math.min(28, avgProvinceDevelopment * 0.22);
   const developmentAndStabilityContribution = Math.max(
     -12,
     developmentContrib + stabilityContrib
@@ -798,7 +743,7 @@ export function calculateNationResearchProfile(params: {
   const enactedReforms = nation.enactedReforms || [];
   const resourceAndReformContribution =
     resourceResearchFlat +
-    (enactedReforms.includes('ref_welfare_state') ? 22 : 0);
+    (enactedReforms.includes('ref_welfare_state') ? 16 : 0);
 
   // 5. Tall vs Wide efficiency multiplier:
   // Compact, fully assimilated, well-developed states gain a gentle Tall edge (up to 1.08x).
@@ -826,27 +771,33 @@ export function calculateNationResearchProfile(params: {
   const rulerMods = getRulerModifiers(nation);
   const riseBonuses = computeCompletedRiseEraBonuses(nation);
 
-  let researchMult =
+  let rawResearchMult =
     1 +
     ideology.researchBonus / 100 +
     rulerMods.researchMultDelta +
     riseBonuses.researchPct / 100;
 
-  if (unlockedTechs.includes('sci_1')) researchMult += 0.18;
-  if (unlockedTechs.includes('sci_2b')) researchMult += 0.18;
-  if (unlockedTechs.includes('sci_3')) researchMult += 0.22;
-  if (unlockedTechs.includes('sci_5')) researchMult += 0.26;
-  if (unlockedTechs.includes('sci_5b')) researchMult += 0.32;
-  if (unlockedTechs.includes('sci_6')) researchMult += 0.28;
-  if (unlockedTechs.includes('sci_6b')) researchMult += 0.22;
-  if (unlockedTechs.includes('sci_7')) researchMult += 0.28;
-  if (unlockedTechs.includes('sci_8')) researchMult += 0.3;
-  if (unlockedTechs.includes('sci_9')) researchMult += 0.32;
-  if (unlockedTechs.includes('sci_10')) researchMult += 0.36;
-  if (unlockedTechs.includes('sci_10b')) researchMult += 0.18;
-  if (unlockedTechs.includes('sci_11')) researchMult += 0.25;
-  if (unlockedTechs.includes('sci_12')) researchMult += 0.3;
-  if (unlockedTechs.includes('sci_12b')) researchMult += 0.18;
+  if (unlockedTechs.includes('sci_1')) rawResearchMult += 0.14;
+  if (unlockedTechs.includes('sci_2b')) rawResearchMult += 0.18;
+  if (unlockedTechs.includes('sci_3')) rawResearchMult += 0.16;
+  if (unlockedTechs.includes('sci_5')) rawResearchMult += 0.18;
+  if (unlockedTechs.includes('sci_5b')) rawResearchMult += 0.24;
+  if (unlockedTechs.includes('sci_6')) rawResearchMult += 0.18;
+  if (unlockedTechs.includes('sci_6b')) rawResearchMult += 0.16;
+  if (unlockedTechs.includes('sci_7')) rawResearchMult += 0.18;
+  if (unlockedTechs.includes('sci_8')) rawResearchMult += 0.2;
+  if (unlockedTechs.includes('sci_9')) rawResearchMult += 0.2;
+  if (unlockedTechs.includes('sci_10')) rawResearchMult += 0.22;
+  if (unlockedTechs.includes('sci_10b')) rawResearchMult += 0.14;
+  if (unlockedTechs.includes('sci_11')) rawResearchMult += 0.18;
+  if (unlockedTechs.includes('sci_12')) rawResearchMult += 0.2;
+  if (unlockedTechs.includes('sci_12b')) rawResearchMult += 0.14;
+
+  // Dampen stacked research multipliers above 1.45x so science upgrades don't trivialize tech pacing
+  const researchMult =
+    rawResearchMult <= 1.45
+      ? rawResearchMult
+      : Math.min(2.35, 1.45 + (rawResearchMult - 1.45) * 0.42);
 
   const diffProfile = getCampaignDifficultyProfile(campaignDifficulty);
   const difficultyResearchMult = isPlayer
@@ -855,17 +806,17 @@ export function calculateNationResearchProfile(params: {
   const legMods = computeCivilizationLegacyModifiers(nation);
 
   const rawBase = Math.max(
-    18,
+    14,
     budgetContribution +
       buildingsContribution +
       developmentAndStabilityContribution +
       resourceAndReformContribution +
-      legMods.monthlyResearchBonus
+      legMods.monthlyResearchBonus * 0.8
   );
   const advMods = computeTechAdvantageModifiers(nation);
   const monthlyResearchGain = Number(
     Math.max(
-      18,
+      14,
       rawBase *
         researchMult *
         legMods.researchSpeedMult *
@@ -875,25 +826,25 @@ export function calculateNationResearchProfile(params: {
     ).toFixed(1)
   );
 
-  // 7. Controlled Maximum Monthly Research Cap (prevents runaway tech snowballing)
+  // 7. Controlled Maximum Monthly Research Cap (prevents runaway tech snowballing on upgrades)
   const unlockedSciCount = unlockedTechs.filter((id) =>
     id.startsWith('sci_')
   ).length;
 
   const baseCap =
     gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
-      ? 90
+      ? 72
       : gameMode === 'EMPIRES_1683'
-      ? 98
+      ? 78
       : gameMode === 'SICK_MAN_1876'
-      ? 105
-      : 115;
-  const capitalLevelBonus = capitalLevel * 12;
+      ? 84
+      : 92;
+  const capitalLevelBonus = capitalLevel * 9;
   const buildingsAndReformsBonus = Number(
     (
-      Math.min(72, advancedScienceBuildings * 9.5) +
-      (enactedReforms.includes('ref_welfare_state') ? 24 : 0) +
-      Math.min(96, unlockedSciCount * 12)
+      Math.min(54, advancedScienceBuildings * 6.5) +
+      (enactedReforms.includes('ref_welfare_state') ? 18 : 0) +
+      Math.min(66, unlockedSciCount * 7.5)
     ).toFixed(1)
   );
   const advantageBonus = advMods.researchCapBonus + legMods.researchCapBonus;
@@ -904,9 +855,9 @@ export function calculateNationResearchProfile(params: {
 
   const maxMonthlyResearchCap = Number(
     Math.max(
-      75,
+      60,
       Math.min(
-        480,
+        320,
         baseCap +
           capitalLevelBonus +
           buildingsAndReformsBonus +

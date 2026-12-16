@@ -6,6 +6,10 @@ import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { sound } from '../utils/soundEngine';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import {
+  InvestmentModeSwitcher,
+  isInvestmentDrawerTab,
+} from './drawers/InvestmentModeSwitcher';
 
 const loadProvinceDrawer = () => import('./drawers/ProvinceDrawer').then((m) => ({ default: m.ProvinceDrawer }));
 const loadEconomyDrawer = () => import('./drawers/EconomyDrawer').then((m) => ({ default: m.EconomyDrawer }));
@@ -81,11 +85,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     );
   };
 
-  const isProvinceInvestTab =
-    activeTab === 'ECONOMY_INVEST' ||
-    activeTab === 'POPULATION_GROWTH' ||
-    activeTab === 'TAX_EFFICIENCY' ||
-    activeTab === 'MANPOWER_INVEST';
+  const isProvinceInvestTab = isInvestmentDrawerTab(activeTab);
   const isLeftDockedMilitary = activeTab === 'MILITARY' || isProvinceInvestTab;
 
   const provinceInvestTitle =
@@ -326,6 +326,16 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             </button>
           </div>
         </div>
+
+        {/* Unified 4-way Investment Mode Switcher */}
+        {drawerSizeMode !== 'MINIMIZED' &&
+          isInvestmentDrawerTab(activeTab) &&
+          props.onSetActiveTab && (
+            <InvestmentModeSwitcher
+              activeTab={activeTab}
+              onSelectTab={(nextTab) => props.onSetActiveTab?.(nextTab)}
+            />
+          )}
 
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (

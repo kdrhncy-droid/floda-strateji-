@@ -20,7 +20,6 @@ import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../../engine/simulationE
 import {
   canAddBuildingToProvinceSlot,
   computeNationConstructionCapacity,
-  computeNationEnergyProfile,
   computeProvinceBuildingSlots,
   getBuildingLevelTechRequirement,
   getEffectiveBuildingMaxLevel,
@@ -106,10 +105,6 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
   const buildDurationMult = useMemo(
     () => getBuildingDurationMultiplier(playerNation, gameMode),
     [playerNation, gameMode]
-  );
-  const energyProfile = useMemo(
-    () => computeNationEnergyProfile(playerNation, ownedTerritories),
-    [playerNation, ownedTerritories]
   );
   const cap = useMemo(
     () => computeNationConstructionCapacity(playerNation, territories),
@@ -514,9 +509,9 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono-num pt-1">
             <div className="p-1.5 rounded bg-[#141a24] border border-slate-700/60">
-              <div className="text-slate-400">Enerji Dengesi</div>
-              <div className={`font-bold ${energyProfile.balance >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
-                {energyProfile.balance >= 0 ? '+' : ''}{Math.round(energyProfile.balance)} MW
+              <div className="text-slate-400">Aktif Şantiye</div>
+              <div className={`font-bold ${cap.remainingSlots > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {cap.activeCount}/{cap.maxConcurrent} ({cap.remainingSlots} boş)
               </div>
             </div>
             <div className="p-1.5 rounded bg-[#141a24] border border-slate-700/60">

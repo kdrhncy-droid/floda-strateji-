@@ -10,7 +10,14 @@ import {
   X,
 } from 'lucide-react';
 import type { Nation, Territory } from '../../types/game';
-import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
+import {
+  calculateProvinceDevelopment,
+  type NationEconomyBreakdown,
+} from '../../engine/simulationEngine';
+import {
+  buildNationBudgetLedger,
+  getUnifiedActiveTroops,
+} from '../../engine/core/menuStatsLedger';
 import { searchCommandEntities } from '../../data/modernModFeatures';
 import { cleanNationName, cleanProvinceName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
@@ -80,36 +87,29 @@ export const ModernQuickSearchOverlay: React.FC<ModernQuickSearchOverlayProps> =
     const owned = Object.values(territories).filter(
       (t) => t && t.ownerId === playerNation.id
     );
-    const topCities = [...owned]
-      .sort(
-        (a, b) =>
-          ((b.baseGdp || 0) + (b.economyInvested || 0)) -
-          ((a.baseGdp || 0) + (a.economyInvested || 0))
-      )
+    const topCities = owned
+      .map((city) => ({
+        city,
+        effectiveGdp: calculateProvinceDevelopment(city, playerNation).effectiveDailyGdp,
+      }))
+      .sort((a, b) => b.effectiveGdp - a.effectiveGdp)
       .slice(0, 5);
     const biggestGarrison = [...owned].sort((a, b) => (b.garrison || 0) - (a.garrison || 0))[0] ?? null;
-    const richestCity = topCities[0] ?? null;
-    const totalIncome =
-      playerEconomy.taxIncome +
-      playerEconomy.productionIncome +
-      playerEconomy.tradeIncome +
-      playerEconomy.vassalIncome;
-    const totalExpense =
-      playerEconomy.militaryUpkeep +
-      playerEconomy.buildingMaintenanceUpkeep +
-      playerEconomy.governanceUpkeep +
-      playerEconomy.inflationPenalty +
-      playerEconomy.vassalTributeOut;
+    const richestCity = topCities[0]?.city ?? null;
+    const budgetLedger = buildNationBudgetLedger(playerEconomy, playerNation);
 
     return {
       ownedCount: owned.length,
       topCities,
       biggestGarrison,
       richestCity,
-      totalIncome: Math.round(totalIncome),
-      totalExpense: Math.round(totalExpense),
+      activeTroops: getUnifiedActiveTroops(playerEconomy),
+      totalIncome: Math.round(budgetLedger.grossDailyIncome),
+      totalExpense: Math.round(
+        budgetLedger.totalOperatingExpense + budgetLedger.dailyLoanInstallment
+      ),
     };
-  }, [open, territories, playerNation.id, playerEconomy]);
+  }, [open, territories, playerNation, playerEconomy]);
 
   if (!open) return null;
 
@@ -332,7 +332,7 @@ export const ModernQuickSearchOverlay: React.FC<ModernQuickSearchOverlayProps> =
                   <div className="rounded-lg border border-white/10 bg-[#17191e] p-2.5">
                     <div className="text-[10px] text-[#989da8]">Aktif Ordu</div>
                     <div className="font-mono-num text-sm font-extrabold text-[#f5f6f8] mt-0.5">
-                      {formatTroopsShort(playerEconomy.totalGarrison)}
+                      {formatTroopsShort(empireAnalytics.activeTroops)}
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-[#17191e] p-2.5">
@@ -349,7 +349,7 @@ export const ModernQuickSearchOverlay: React.FC<ModernQuickSearchOverlayProps> =
                     İmparatorluğun En Zengin 5 Şehri
                   </div>
                   <div className="rounded-lg border border-white/10 bg-[#0f1014] divide-y divide-white/8">
-                    {empireAnalytics.topCities.map((city, i) => (
+                    {empireAnalytics.topCities.map(({ city, effectiveGdp }, i) => (
                       <button
                         key={city.id}
                         type="button"
@@ -369,7 +369,7 @@ export const ModernQuickSearchOverlay: React.FC<ModernQuickSearchOverlayProps> =
                           </span>
                         </div>
                         <span className="font-mono-num text-xs font-semibold text-[#c9cdd6] shrink-0">
-                          Ekonomi {Math.round((city.baseGdp || 0) + (city.economyInvested || 0)).toLocaleString('tr-TR')}
+                          Ekonomi {Math.round(effectiveGdp).toLocaleString('tr-TR')}
                         </span>
                       </button>
                     ))}

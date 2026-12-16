@@ -159,89 +159,93 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Floda ReignOf" branding and 
     !titleView.container.textContent?.includes('Strateji Oyunu'),
     'Old generic "Strateji Oyunu" subtitle must be replaced'
   );
+  const { UI_MODS_ENABLED, installUserModProfile } = await import('../data/modProfiles');
   const modsBtn = titleView.container.querySelector<HTMLButtonElement>(
     '[data-testid="menu-mods-btn"]'
   );
-  assert.ok(modsBtn, 'Main menu should expose the mod library without adding another menu layer');
-  await act(async () => {
-    modsBtn.click();
-  });
-  assert.ok(
-    titleView.container.querySelector('[data-testid="mod-manager-view"]'),
-    'Mod library should open as a full-screen main-menu view'
-  );
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
-    'true',
-    'FLODA Original must be selected by default'
-  );
-  const modernProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
-    '[data-testid="mod-activate-modern-command"]'
-  );
-  assert.ok(modernProfileBtn, 'The built-in modern UI profile should be selectable');
-  await act(async () => {
-    modernProfileBtn.click();
-  });
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-modern-command"]')?.getAttribute('data-active'),
-    'true',
-    'Selecting the modern UI profile should update the active badge'
-  );
-  const originalProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
-    '[data-testid="mod-activate-original"]'
-  );
-  assert.ok(originalProfileBtn, 'The immutable original profile should remain selectable');
-  await act(async () => {
-    originalProfileBtn.click();
-  });
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
-    'true',
-    'Switching back must restore the original profile'
-  );
-  const { installUserModProfile } = await import('../data/modProfiles');
-  await act(async () => {
-    installUserModProfile({
-      schemaVersion: 1,
-      id: 'test-user-theme',
-      name: 'Oyuncu Teması',
-      version: '1.0.0',
-      description: 'Test için kişisel tema.',
-      palette: { accent: '#62BBD1', surface: '#102238', text: '#E8F5F8' },
+  if (UI_MODS_ENABLED) {
+    assert.ok(modsBtn, 'Main menu should expose the mod library without adding another menu layer');
+    await act(async () => {
+      modsBtn.click();
     });
-  });
-  const userProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
-    '[data-testid="mod-activate-test-user-theme"]'
-  );
-  assert.ok(userProfileBtn, 'Imported user themes should appear in the mod library');
-  await act(async () => {
-    userProfileBtn.click();
-  });
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]')?.getAttribute('data-active'),
-    'true',
-    'User-created themes should be switchable'
-  );
-  const removeUserProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
-    '[data-testid="mod-remove-test-user-theme"]'
-  );
-  assert.ok(removeUserProfileBtn, 'User-created themes should expose a remove action');
-  await act(async () => {
-    removeUserProfileBtn.click();
-  });
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]'),
-    null,
-    'Removing a user theme should delete it from the local catalog'
-  );
-  assert.equal(
-    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
-    'true',
-    'Removing the active user theme must restore FLODA Original'
-  );
-  await act(async () => {
-    titleView.container.querySelector<HTMLButtonElement>('[data-testid="mod-manager-back-btn"]')?.click();
-  });
+    assert.ok(
+      titleView.container.querySelector('[data-testid="mod-manager-view"]'),
+      'Mod library should open as a full-screen main-menu view'
+    );
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+      'true',
+      'FLODA Original must be selected by default'
+    );
+    const modernProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+      '[data-testid="mod-activate-modern-command"]'
+    );
+    assert.ok(modernProfileBtn, 'The built-in modern UI profile should be selectable');
+    await act(async () => {
+      modernProfileBtn.click();
+    });
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-modern-command"]')?.getAttribute('data-active'),
+      'true',
+      'Selecting the modern UI profile should update the active badge'
+    );
+    const originalProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+      '[data-testid="mod-activate-original"]'
+    );
+    assert.ok(originalProfileBtn, 'The immutable original profile should remain selectable');
+    await act(async () => {
+      originalProfileBtn.click();
+    });
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+      'true',
+      'Switching back must restore the original profile'
+    );
+    await act(async () => {
+      installUserModProfile({
+        schemaVersion: 1,
+        id: 'test-user-theme',
+        name: 'Oyuncu Teması',
+        version: '1.0.0',
+        description: 'Test için kişisel tema.',
+        palette: { accent: '#62BBD1', surface: '#102238', text: '#E8F5F8' },
+      });
+    });
+    const userProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+      '[data-testid="mod-activate-test-user-theme"]'
+    );
+    assert.ok(userProfileBtn, 'Imported user themes should appear in the mod library');
+    await act(async () => {
+      userProfileBtn.click();
+    });
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]')?.getAttribute('data-active'),
+      'true',
+      'User-created themes should be switchable'
+    );
+    const removeUserProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+      '[data-testid="mod-remove-test-user-theme"]'
+    );
+    assert.ok(removeUserProfileBtn, 'User-created themes should expose a remove action');
+    await act(async () => {
+      removeUserProfileBtn.click();
+    });
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]'),
+      null,
+      'Removing a user theme should delete it from the local catalog'
+    );
+    assert.equal(
+      titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+      'true',
+      'Removing the active user theme must restore FLODA Original'
+    );
+    await act(async () => {
+      titleView.container.querySelector<HTMLButtonElement>('[data-testid="mod-manager-back-btn"]')?.click();
+    });
+  } else {
+    assert.equal(modsBtn, null, 'Main menu hides Modlar while UI mods are temporarily disabled');
+  }
   const newGameBtn = titleView.container.querySelector<HTMLButtonElement>(
     '[data-testid="menu-new-game-btn"]'
   );
@@ -3867,13 +3871,18 @@ test('E2E UI Flow: 2026 leader portraits match gender/region without baked-in fr
   await view.unmount();
 });
 
-test('E2E UI Flow 23: LandscapeGate renders directly without rotate screen and CompactRightAlertTray unifies alerts and envoys', async () => {
+test('E2E UI Flow 23: LandscapeGate blocks portrait viewports with rotate overlay and allows landscape play', async () => {
   ensureHappyDomInstalled();
   const { LandscapeGate } = await import('../components/LandscapeGate');
   const { CompactRightAlertTray } = await import(
     '../components/hud/CompactRightAlertTray'
   );
   const { useGameStore } = await import('../store/useGameStore');
+
+  const prevW = window.innerWidth;
+  const prevH = window.innerHeight;
+  Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 720, configurable: true });
 
   const gateView = await mountComponent(
     React.createElement(LandscapeGate, {
@@ -3886,13 +3895,38 @@ test('E2E UI Flow 23: LandscapeGate renders directly without rotate screen and C
     })
   );
   assert.equal(
-    gateView.container.querySelector('[data-testid="rotate-device-screen"]'),
+    gateView.container.querySelector('[data-testid="landscape-gate-overlay"]'),
     null,
-    'Blocking portrait rotation overlay must not render'
+    'Landscape viewport must not render portrait rotate overlay'
   );
   const gateChild = gateView.container.querySelector('[data-testid="gate-child"]');
   assert.equal(gateChild?.getAttribute('data-blocked'), 'false');
   await gateView.unmount();
+
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
+  const portraitView = await mountComponent(
+    React.createElement(LandscapeGate, {
+      children: (blocked: boolean) =>
+        React.createElement(
+          'div',
+          { 'data-testid': 'gate-child', 'data-blocked': String(blocked) },
+          'playing'
+        ),
+    })
+  );
+  assert.ok(
+    portraitView.container.querySelector('[data-testid="landscape-gate-overlay"]'),
+    'Portrait viewport must render full-screen landscape rotate overlay'
+  );
+  assert.equal(
+    portraitView.container.querySelector('[data-testid="gate-child"]')?.getAttribute('data-blocked'),
+    'true'
+  );
+  await portraitView.unmount();
+
+  Object.defineProperty(window, 'innerWidth', { value: prevW, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: prevH, configurable: true });
 
   const s = useGameStore.getState();
   const trayView = await mountComponent(

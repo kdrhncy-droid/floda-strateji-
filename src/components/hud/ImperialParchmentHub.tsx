@@ -203,10 +203,10 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
           <AoH3PaintedEmblem id="notif_scroll" size="sm" />
           <div className="min-w-0">
             <h2 className="font-display text-xs sm:text-[13px] font-bold tracking-[0.06em] uppercase text-[#f6e3b6] truncate">
-              Devlet Parşömeni
+              Bildirimler &amp; Devlet Gündemi
             </h2>
             <p className="text-[10.5px] text-[#b9a98e] font-mono-num truncate">
-              {territoryCount} Eyalet · {summary.totalCount} Bekleyen Madde
+              {territoryCount} Eyalet · {summary.totalCount} Bekleyen Bildirim
             </p>
           </div>
         </div>

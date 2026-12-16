@@ -975,7 +975,7 @@ test('Faz 3.1 & 3.2: City Development Score darkens ECONOMIC map color and build
     'Raw base value of Oil (44A) must exceed raw base value of Cotton (26A)'
   );
   assert.ok(
-    cottonDev.effectiveResourceValue > oilDev.effectiveResourceValue * 1.8,
+    cottonDev.effectiveResourceValue > oilDev.effectiveResourceValue * 1.5,
     `Invested Cotton city (${cottonDev.effectiveResourceValue}A) must outproduce uninvested Oil city (${oilDev.effectiveResourceValue}A)`
   );
   assert.ok(

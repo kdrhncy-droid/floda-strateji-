@@ -15,6 +15,9 @@ import {
   TrophyEmblem,
 } from './Hoi4TacticalIcons';
 import { formatGameDate, NationEconomyBreakdown } from '../../../engine/simulationEngine';
+import { computeNationConstructionCapacity } from '../../../engine/energyAndConstructionEngine';
+import { buildNationBudgetLedger } from '../../../engine/core/menuStatsLedger';
+import { useGameStore } from '../../../store/useGameStore';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import {
   BottomDrawerTab,
@@ -83,6 +86,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
   onOpenWorldRankings,
   onToggleParchment,
 }) => {
+  const territories = useGameStore((s) => s.territories);
   const isPaused = speed === 0;
   const dateLabel = formatGameDate(tick, gameMode).toUpperCase();
   const nationName = cleanNationName(playerNation.name);
@@ -99,10 +103,15 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
             100
         )
       )
-    : 94;
-  const factoryCount = Math.max(1, playerEconomy.territoryCount);
-  const factoryCap = Math.max(factoryCount, factoryCount + 6);
-  const monthlyGold = Math.round(playerEconomy.netDailyGold * 30);
+    : 100;
+  const constructionCap = computeNationConstructionCapacity(
+    playerNation,
+    territories
+  );
+  const factoryCount = constructionCap.activeCount;
+  const factoryCap = constructionCap.maxConcurrent;
+  const budgetLedger = buildNationBudgetLedger(playerEconomy, playerNation);
+  const monthlyGold = budgetLedger.monthly.netCashflow;
   const dailyManpower = playerEconomy.dailyManpower;
 
   return (
@@ -220,7 +229,8 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
                   sound.playClick();
                   onSetActiveTab('CONSTRUCTION');
                 }}
-                aria-label="Üretim ve şehirler"
+                aria-label="Aktif şantiye ve inşaat kapasitesi"
+                title={`Aktif İnşaatlar: ${factoryCount}/${factoryCap} Şantiye`}
                 className="inline-flex items-center gap-1 hover:text-white cursor-pointer"
               >
                 <FactoryEmblem className="w-3.5 h-3.5 shrink-0" />

@@ -198,28 +198,50 @@ export const ConstructionTelemetryStrip: React.FC<{
   cap: NationConstructionCapacity;
   energy?: NationEnergyProfile;
   gameMode: GameModeId;
-}> = ({ cap }) => (
-  <div
-    data-testid="construction-energy-and-sites-strip"
-    className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/25 text-[10.5px] font-mono-num tabular-nums"
-  >
-    <span
-      className={`inline-flex items-center gap-1 font-bold ${
-        cap.remainingSlots === 0 ? 'text-amber-300' : 'text-[#e5d9c3]'
-      }`}
-      title="Aynı anda devam edebilecek ulusal inşaat şantiyesi sayısı (Teknoloji ve büyüklükle artar)."
+}> = ({ cap }) => {
+  const usagePct = Math.min(
+    100,
+    Math.round((cap.activeCount / Math.max(1, cap.maxConcurrent)) * 100)
+  );
+  return (
+    <div
+      data-testid="construction-energy-and-sites-strip"
+      className="flex flex-col gap-1 px-2.5 py-1.5 rounded-lg bg-[#120e0a] border border-[#caa15a]/30 text-[10.5px] font-mono-num tabular-nums"
     >
-      <AoH3GlyphSvg name="hammer" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-      <span>
-        Şantiye {cap.activeCount}/{cap.maxConcurrent}
-      </span>
-    </span>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 font-bold ${
+            cap.remainingSlots === 0 ? 'text-amber-300' : 'text-[#faf3e3]'
+          }`}
+          title="Ülke genelinde aynı anda sürebilen inşaat sayısı. Eyalet sayısı, Şantiye Teşkilatı ve teknolojilerle artar."
+        >
+          <AoH3GlyphSvg name="hammer" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+          <span>
+            Şantiye {cap.activeCount}/{cap.maxConcurrent}
+          </span>
+        </span>
 
-    <span className="text-[10px] font-semibold text-[#c9bba3]">
-      {cap.remainingSlots > 0 ? `${cap.remainingSlots} boş şantiye` : 'Şantiye kapasitesi dolu'}
-    </span>
-  </div>
-);
+        <span className="text-[10px] font-semibold text-[#d6c8b0]">
+          {cap.remainingSlots > 0
+            ? `${cap.remainingSlots} boş şantiye · Şehir yuvası ayrı`
+            : 'Tüm şantiyeler dolu'}
+        </span>
+      </div>
+      <div className="w-full h-1 rounded-full bg-[#241b12] overflow-hidden">
+        <div
+          className={`h-full transition-all duration-200 ${
+            cap.remainingSlots === 0
+              ? 'bg-amber-400'
+              : usagePct >= 75
+              ? 'bg-[#e0b86e]'
+              : 'bg-emerald-400/85'
+          }`}
+          style={{ width: `${Math.max(usagePct, cap.activeCount > 0 ? 4 : 0)}%` }}
+        />
+      </div>
+    </div>
+  );
+};
 
 export const BuildingCardEffectFooter: React.FC<{
   item: ConstructionCatalogItem;
@@ -239,7 +261,7 @@ export const BuildingCardEffectFooter: React.FC<{
           {maint !== null && (
             <span className="inline-flex items-center gap-0.5">
               <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0 text-[#e0b86e]" />
-              <span>-{maint.toLocaleString('tr-TR')} A/g</span>
+              <span>-{Math.round(maint * 30).toLocaleString('tr-TR')} A/ay</span>
             </span>
           )}
         </div>

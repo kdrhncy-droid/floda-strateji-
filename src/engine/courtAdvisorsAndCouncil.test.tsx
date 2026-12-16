@@ -279,8 +279,11 @@ test('AoH3CouncilModal UI Flow: renders left-docked Council, hires advisor, and 
       'individual-tiles',
       'Player Council badges should use the same individual tile layout as foreign-country overviews'
     );
-    assert.equal(stats.querySelectorAll('button').length, 14);
-    const firstBadge = stats.querySelector('button');
+    const statButtons = Array.from(stats.querySelectorAll('button'));
+    assert.equal(statButtons.length, 15);
+    assert.equal(statButtons[0]?.getAttribute('data-testid'), 'emblem-stat-rank');
+    assert.equal(statButtons[14]?.getAttribute('data-testid'), 'emblem-stat-construction_sites');
+    const firstBadge = statButtons[0];
     assert.ok(firstBadge?.className.includes('bg-[#15110c]'));
     assert.ok(firstBadge?.className.includes('border-[#c89d54]/30'));
 

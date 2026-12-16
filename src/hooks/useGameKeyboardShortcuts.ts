@@ -15,6 +15,7 @@ import { useGameStore } from '../store/useGameStore';
 import { sound } from '../utils/soundEngine';
 
 interface UseGameKeyboardShortcutsParams {
+  portraitBlocked?: boolean;
   screenState: GameScreenState;
   showSystemModal: boolean;
   activeCrisis: CrisisEventDefinition | null;
@@ -51,6 +52,7 @@ interface UseGameKeyboardShortcutsParams {
 }
 
 export function useGameKeyboardShortcuts({
+  portraitBlocked = false,
   screenState,
   showSystemModal,
   activeCrisis,
@@ -90,7 +92,7 @@ export function useGameKeyboardShortcuts({
   // Smart Keyboard Shortcuts (Space, 1-5, H/Home, Q/W/E/R/T, M, Esc)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screenState !== 'PLAYING') return;
+      if (portraitBlocked || screenState !== 'PLAYING') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target instanceof HTMLElement ? e.target : null;
@@ -248,6 +250,7 @@ export function useGameKeyboardShortcuts({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    portraitBlocked,
     screenState,
     showSystemModal,
     activeCrisis,

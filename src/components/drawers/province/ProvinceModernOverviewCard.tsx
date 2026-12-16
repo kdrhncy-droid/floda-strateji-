@@ -7,7 +7,7 @@ import {
 } from '../../../types/game';
 import { IDEOLOGIES, RESOURCE_INFO } from '../../../data/world2026Data';
 import { CULTURES, RELIGIONS } from '../../../data/religionAndCultureData';
-import { cleanNationName, cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
+import { cleanNationName, cleanProvinceName, formatPopulation, formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
@@ -286,10 +286,10 @@ export const ProvinceModernOverviewCard: React.FC<
               <span>Şehir Nüfusu</span>
             </div>
             <div className="font-mono-num text-sm font-extrabold text-[#faf3e3] mt-0.5">
-              {formatTroopsShort(territory.population || 0)}
+              {formatPopulation(territory.population || 0)}
             </div>
             <div className="text-[10px] font-mono-num text-emerald-300 mt-0.5 truncate">
-              +{formatTroopsShort(dailyPopEstimate)}/ay (+%{popGrowthAnnualPct})
+              +{formatPopulation(dailyPopEstimate)}/ay (+%{popGrowthAnnualPct})
             </div>
           </div>
 
@@ -396,7 +396,7 @@ export const ProvinceModernOverviewCard: React.FC<
               </span>
             </div>
             <div className="text-[10px] text-[#c7b9a1] leading-snug">
-              {resMeta.name} + {totalBuildings} Yapı → <strong className="text-[#f0cb75]">+{provDev.effectiveResourceValue} Altın/gün</strong> ve <strong className="text-emerald-300">+{formatTroopsShort(dailyPopEstimate)} Nüfus/ay</strong>
+              {resMeta.name} + {totalBuildings} Yapı → <strong className="text-[#f0cb75]">+{provDev.effectiveResourceValue} Altın/gün</strong> ve <strong className="text-emerald-300">+{formatPopulation(dailyPopEstimate)} Nüfus/ay</strong>
             </div>
           </div>
 

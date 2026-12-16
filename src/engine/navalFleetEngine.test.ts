@@ -52,7 +52,7 @@ test('12-warship catalog has 3 distinct classes across 4 eras with proper speed/
     // Heavy is toughest & most expensive
     assert.ok(heavy.hullHp > ranged.hullHp && ranged.hullHp > fast.hullHp);
     assert.ok(heavy.goldCost >= 1000, 'Warships must be expensive in gold');
-    assert.ok(heavy.dailyUpkeepGold >= 15, 'Warships must have significant daily gold upkeep');
+    assert.ok(heavy.dailyUpkeepGold >= 4, 'Warships must have meaningful daily gold upkeep');
 
     if (era > 0) {
       const prevHeavy = getNavalShipDefinition((era - 1) as 0 | 1 | 2, 'heavy');
@@ -1196,11 +1196,11 @@ test('naval routes strictly refuse to cross dry Egypt/Sinai/Suez land and sail a
 });
 
 test('all warship generations use the reduced upkeep in catalog, fleet and country totals', () => {
-  const prevRates = [[20, 15, 11], [29, 23, 16], [41, 32, 23], [61, 47, 34]];
+  const expectedRates = [[4, 3, 2], [5, 4, 3], [6, 5, 3], [7, 5, 3]];
   for (const tier of [0, 1, 2, 3] as const) {
     const defs = getNavalEraShips(tier);
     for (let i = 0; i < defs.length; i++) {
-      assert.equal(defs[i].dailyUpkeepGold, Math.round(prevRates[tier][i] * 0.85));
+      assert.equal(defs[i].dailyUpkeepGold, expectedRates[tier][i]);
     }
     const fleet: NavalFleet = { id: `fleet-${tier}`, ownerId: 'A', name: 'Filo', coords: [0, 0], homePortTerritoryId: 'port', eraTier: tier, ships: { heavy: 2, ranged: 3, fast: 4 }, morale: 100, hpPct: 100 };
     const expected = 2 * defs[0].dailyUpkeepGold + 3 * defs[1].dailyUpkeepGold + 4 * defs[2].dailyUpkeepGold;

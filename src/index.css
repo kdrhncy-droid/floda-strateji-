@@ -578,22 +578,20 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   .hud-mehter-yield {
     display: none !important;
   }
-  .hud-onboarding-card {
-    bottom: max(0.45rem, env(safe-area-inset-bottom, 0px)) !important;
-    left: calc(4.55rem + env(safe-area-inset-left, 0px)) !important;
-    right: auto !important;
-    margin: 0 !important;
-    max-width: min(24rem, calc(100vw - 14.5rem)) !important;
-  }
+  .hud-onboarding-card,
   .hud-onboarding-card.is-top-docked {
-    top: max(2.65rem, env(safe-area-inset-top, 0px)) !important;
+    top: max(3.15rem, env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
-    left: auto !important;
-    right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
-    max-width: min(20.5rem, calc(100vw - 14rem)) !important;
+    left: calc(4.75rem + env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    translate: none !important;
+    transform: none !important;
+    margin: 0 !important;
+    width: auto !important;
+    max-width: min(29rem, calc(100vw - 12.2rem)) !important;
   }
   .hud-onboarding-card > div {
-    padding: 0.65rem 0.75rem !important;
+    padding: 0.3rem 0.55rem !important;
   }
   .hud-minimap-dock {
     bottom: max(0.4rem, env(safe-area-inset-bottom, 0px)) !important;

@@ -20,7 +20,7 @@ import { TERRAIN_INFO } from '../../../engine/core/terrainAndRulerHelpers';
 import { getProvinceOwnArmies } from '../../../engine/core/separateArmiesHelpers';
 import { computeProvinceBuildingSlots } from '../../../engine/energyAndConstructionEngine';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
-import { cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
+import { cleanProvinceName, formatPopulation, formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
 import { FrontierColonizationCard } from '../FrontierColonizationCard';
 import { ProvinceForeignSection } from '../../drawers/province/ProvinceForeignSection';
@@ -178,7 +178,7 @@ export const Hoi4ProvincePanel: React.FC<CommandDrawersProps> = ({
         <div>
           <div className="text-[9px] uppercase text-slate-400">Nüfus</div>
           <div className="font-bold text-slate-100">
-            {formatTroopsShort(selectedTerritory.population || 0)}
+            {formatPopulation(selectedTerritory.population || 0)}
           </div>
         </div>
         <div>

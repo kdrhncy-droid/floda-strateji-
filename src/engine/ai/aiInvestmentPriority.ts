@@ -1,4 +1,4 @@
-import type { BudgetAllocation, Nation, Territory } from '../../types/game';
+import type { BudgetAllocation, CampaignDifficulty, Nation, Territory } from '../../types/game';
 import {
   computeInvestInProvinceEconomyCost,
   computeInvestInProvinceManpowerCost,
@@ -158,8 +158,9 @@ export function applyAiPopulationInvestments(params: {
   humanNationIds: Set<string>;
   atWarByNation: Set<string>;
   ownedByOwner?: Record<string, Territory[]>;
+  campaignDifficulty?: CampaignDifficulty;
 }): AiPopulationInvestmentResult {
-  const { nations, territories, humanNationIds, atWarByNation } = params;
+  const { nations, territories, humanNationIds, atWarByNation, campaignDifficulty } = params;
   let nextNations = nations;
   let nextTerritories = territories;
   let changed = false;
@@ -192,6 +193,19 @@ export function applyAiPopulationInvestments(params: {
     });
     let treasury = nation.treasury;
 
+    const sizeBonus =
+      owned.length >= 200 ? 3 : owned.length >= 80 ? 2 : owned.length >= 25 ? 1 : 0;
+    const diffBonus =
+      campaignDifficulty === 'LEGENDARY'
+        ? 2
+        : campaignDifficulty === 'HARD' || campaignDifficulty === 'REALISTIC'
+        ? 1
+        : 0;
+    const weeklyPopLimit = Math.min(
+      6,
+      AI_POPULATION_INVESTMENTS_PER_WEEK + sizeBonus + diffBonus
+    );
+
     // En kalabalık, yatırım kademesi en düşük eyaletlere öncelik ver.
     const candidates = [...owned]
       .map((territory) => ({
@@ -205,7 +219,7 @@ export function applyAiPopulationInvestments(params: {
           a.info.goldCost - b.info.goldCost ||
           a.territory.id.localeCompare(b.territory.id)
       )
-      .slice(0, AI_POPULATION_INVESTMENTS_PER_WEEK);
+      .slice(0, weeklyPopLimit);
 
     let spent = 0;
     for (const candidate of candidates) {
@@ -248,8 +262,9 @@ export function applyAiProvinceEconomyInvestments(params: {
   humanNationIds: Set<string>;
   atWarByNation: Set<string>;
   ownedByOwner?: Record<string, Territory[]>;
+  campaignDifficulty?: CampaignDifficulty;
 }): AiPopulationInvestmentResult {
-  const { nations, territories, humanNationIds, atWarByNation } = params;
+  const { nations, territories, humanNationIds, atWarByNation, campaignDifficulty } = params;
   let nextNations = nations;
   let nextTerritories = territories;
   let changed = false;
@@ -268,7 +283,6 @@ export function applyAiProvinceEconomyInvestments(params: {
   for (const nationId of nationIds) {
     const nation = nextNations[nationId] ?? nations[nationId];
     if (!nation || nation.isEliminated || humanNationIds.has(nationId)) continue;
-    if (atWarByNation.has(nationId)) continue;
 
     let legacy = getNationLegacyPoints(nation);
     if (legacy < 16) continue;
@@ -278,15 +292,38 @@ export function applyAiProvinceEconomyInvestments(params: {
     );
     if (owned.length === 0) continue;
 
+    const inWar = atWarByNation.has(nationId);
     const reserve = computeAiArmySpendReserve({
       treasury: nation.treasury,
       provinceCount: owned.length,
-      atWar: false,
+      atWar: inWar,
       aiPersonality: nation.aiPersonality,
     });
+    if (
+      inWar &&
+      !(
+        owned.length >= 15 &&
+        nation.treasury >= reserve + 3500 &&
+        (nation.warExhaustion || 0) < 35
+      )
+    ) {
+      continue;
+    }
+
     let treasury = nation.treasury;
-    const maxSteps =
+    const baseSteps =
       nation.aiPersonality === 'MERCHANT' ? AI_PROVINCE_ECONOMY_INVESTMENTS_PER_WEEK : 1;
+    const sizeBonus =
+      owned.length >= 200 ? 3 : owned.length >= 80 ? 2 : owned.length >= 25 ? 1 : 0;
+    const diffBonus =
+      campaignDifficulty === 'LEGENDARY'
+        ? 2
+        : campaignDifficulty === 'HARD' || campaignDifficulty === 'REALISTIC'
+        ? 1
+        : 0;
+    const maxSteps = inWar
+      ? 1
+      : Math.min(6, baseSteps + sizeBonus + diffBonus);
 
     const candidates = [...owned]
       .map((territory) => {

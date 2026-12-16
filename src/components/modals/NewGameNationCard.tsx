@@ -54,25 +54,28 @@ export const NewGameNationCardDesktop: React.FC<NewGameNationCardProps> = ({
     </div>
 
     <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5 overflow-y-auto overscroll-contain flex-1 min-h-0">
-      <div className="grid grid-cols-2 gap-2 items-center">
-        <div className="h-[68px] [@media(max-height:540px)_and_(orientation:landscape)]:h-[54px] rounded-lg bg-[#1d1712] border border-[#c89d54]/45 flex items-center justify-center p-1 overflow-hidden">
+      <div className="flex items-stretch gap-2">
+        <div className="flex-1 min-w-0 h-[96px] [@media(max-height:540px)_and_(orientation:landscape)]:h-[74px] rounded-lg bg-[#1d1712] border border-[#c89d54]/45 flex items-center justify-center p-1.5 overflow-hidden">
           <NationFlagCanvasBadge
             nationId={activeNation.id}
             flagCode={activeNation.flagCode}
             color={activeNation.color}
-            width={82}
-            height={54}
+            width={92}
+            height={60}
           />
         </div>
-        <div className="h-[68px] [@media(max-height:540px)_and_(orientation:landscape)]:h-[54px] rounded-lg bg-[#1d1712] border border-[#c89d54]/45 overflow-hidden relative flex items-center justify-center">
+        <div
+          data-testid="new-game-ruler-portrait-frame"
+          className="w-[78px] h-[96px] sm:w-[82px] sm:h-[102px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[60px] [@media(max-height:540px)_and_(orientation:landscape)]:h-[74px] shrink-0 rounded-lg bg-[#120e0a] border border-[#c89d54]/55 overflow-hidden relative flex items-center justify-center shadow-md"
+        >
           {portraitSrc && !portraitBroken ? (
             <img
               src={portraitSrc}
               alt={rulerName || activeNation.name}
               referrerPolicy="no-referrer"
               onError={onPortraitError}
-              style={{ objectPosition: portraitObjectPosition || '50% 22%' }}
-              className={`w-full h-full object-cover ${portraitImageClassName || 'scale-[1.1]'}`}
+              style={{ objectPosition: portraitObjectPosition || '50% 15%' }}
+              className={`w-full h-full object-cover object-top ${portraitImageClassName || ''}`}
             />
           ) : (
             <Crown className="w-6 h-6 text-[#d6b36c]" />
@@ -203,20 +206,26 @@ export const NewGameNationCardPortrait: React.FC<
             <div className="font-display text-sm font-bold text-[#faf2e0] truncate">
               {cleanNationName(activeNation.name)}
             </div>
-            <div className="text-[10.5px] text-[#d6b36c] truncate">
+            <div className="text-[10.5px] text-[#e6c580] font-semibold truncate">
+              {rulerName}
+            </div>
+            <div className="text-[10px] text-[#c7b89c] truncate">
               {ideologyName} · {religionName} · Sıra #{difficultyPreview.worldRank}
             </div>
           </div>
         </div>
         {portraitSrc && !portraitBroken && (
-          <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#c89d54]/45 shrink-0">
+          <div
+            data-testid="new-game-ruler-portrait-frame-mobile"
+            className="w-[52px] h-[66px] rounded-lg overflow-hidden border border-[#c89d54]/55 bg-[#120e0a] shrink-0 shadow-md"
+          >
             <img
               src={portraitSrc}
               alt={rulerName || activeNation.name}
               referrerPolicy="no-referrer"
               onError={onPortraitError}
-              style={{ objectPosition: portraitObjectPosition || '50% 22%' }}
-              className={`w-full h-full object-cover ${portraitImageClassName || 'scale-[1.1]'}`}
+              style={{ objectPosition: portraitObjectPosition || '50% 15%' }}
+              className={`w-full h-full object-cover object-top ${portraitImageClassName || ''}`}
             />
           </div>
         )}

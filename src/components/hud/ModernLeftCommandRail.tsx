@@ -6,8 +6,6 @@ import {
   Landmark,
   Map as MapIcon,
   TrendingUp,
-  UserPlus,
-  Users,
 } from 'lucide-react';
 import { BottomDrawerTab } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
@@ -20,6 +18,7 @@ import {
   AoH3PaintedEmblem,
   type AoH3PaintedEmblemId,
 } from '../common/AoH3PaintedEmblem';
+import { isInvestmentDrawerTab } from '../drawers/InvestmentModeSwitcher';
 
 interface ModernLeftCommandRailProps {
   visualStyle?: 'original' | 'modern';
@@ -40,18 +39,14 @@ const MODERN_NAV_ITEMS: ReadonlyArray<{
   { id: 'TERRITORY', label: 'Eyalet', emblemId: 'nav_province', icon: MapIcon, accentClass: 'text-[#f0cf80]' },
   { id: 'ECONOMY', label: 'Ekonomi', emblemId: 'nav_economy', icon: TrendingUp, accentClass: 'text-[#6ee7b7]' },
   { id: 'ECONOMY_INVEST', label: 'Yatırım', emblemId: 'gold', icon: Coins, accentClass: 'text-[#fde047]' },
-  { id: 'POPULATION_GROWTH', label: 'Nüfus', emblemId: 'population', icon: Users, accentClass: 'text-[#44a879]' },
-  { id: 'TAX_EFFICIENCY', label: 'Verim', emblemId: 'nav_economy', icon: Coins, accentClass: 'text-[#c9973a]' },
-  { id: 'MANPOWER_INVEST', label: 'Güç', emblemId: 'manpower', icon: UserPlus, accentClass: 'text-[#b04b56]' },
   { id: 'CONSTRUCTION', label: 'İnşaat', emblemId: 'nav_construction', icon: Hammer, accentClass: 'text-[#fbbf24]' },
   { id: 'DIPLOMACY', label: 'Diplomasi', emblemId: 'nav_diplomacy', icon: Handshake, accentClass: 'text-[#93c5fd]' },
   { id: 'GOVERNMENT', label: 'Yönetim', emblemId: 'nav_government', icon: Landmark, accentClass: 'text-[#e5c988]' },
 ];
 
 /**
- * Unified Floating Labeled Command Rail shared by both FLODA Original
- * (using painted image emblems & warm obsidian-bronze-gold surfaces) and
- * Modern Tactical Overhaul Mod (using crisp Lucide vector icons & matte carbon-graphite).
+ * Unified Floating Labeled Command Rail (6 streamlined tabs):
+ * Eyalet, Ekonomi, Yatırım (4-mode Investment Hub), İnşaat, Diplomasi, Yönetim.
  */
 export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
   visualStyle = 'modern',
@@ -70,7 +65,7 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
       aria-label={isModern ? 'Modern Komuta Çubuğu' : 'Komuta Çubuğu'}
       data-modern-left-rail="true"
       data-hud-visual-style={visualStyle}
-      className={`hud-bottom-nav aoh3-nav modern-left-rail modern-left-rail-shell h-16 pb-safe grid grid-cols-9 items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 z-30 shrink-0 touch-manipulation ${
+      className={`hud-bottom-nav aoh3-nav modern-left-rail modern-left-rail-shell h-16 pb-safe grid grid-cols-6 items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 z-30 shrink-0 touch-manipulation ${
         isModern
           ? ''
           : 'bg-[#16120d]/96 border-[#caa15a]/45 shadow-[0_14px_34px_rgba(0,0,0,0.65)]'
@@ -78,7 +73,10 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
     >
       {MODERN_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const isActive = activeTab === item.id;
+        const isActive =
+          item.id === 'ECONOMY_INVEST'
+            ? isInvestmentDrawerTab(activeTab)
+            : activeTab === item.id;
         const isFocusAlert = item.id === 'GOVERNMENT' && isNationalFocusIdle;
         const isTechPointsAlert = item.id === 'GOVERNMENT' && unspentTechPoints > 0;
         const badgeCount = item.id === 'DIPLOMACY' ? activeWarCount : 0;

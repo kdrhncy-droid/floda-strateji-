@@ -7,6 +7,7 @@ import {
   calculateNationEconomy,
   computeNationEconomySummary,
 } from '../../../engine/simulationEngine';
+import { buildNationBudgetLedger } from '../../../engine/core/menuStatsLedger';
 import { useLongPress } from '../../common/EconomySourcesPopover';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { sound } from '../../../utils/soundEngine';
@@ -40,42 +41,46 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
   techMetrics,
   monthlyPopGrowthPct,
   techCount,
-  netGoldLabel,
-  grossDailyIncome,
-  totalDailyExpense,
   worldRank,
   worldRankings,
   economyLongPress,
   onOpenEconomyPopover,
   onSelectInspectedNation,
 }) => {
+  const budgetLedger = buildNationBudgetLedger(econ, inspectedNation);
+  const m = budgetLedger.monthly;
+  const monthlyTotalOutflow = m.totalOperatingExpense + m.loanInstallment;
+  const monthlyNetSigned = `${m.netCashflow >= 0 ? '+' : ''}${m.netCashflow.toLocaleString('tr-TR')}`;
+  const monthlyCrimeLoss = Math.round(budgetLedger.crimeGoldLoss * 30);
+  const monthlyBlockadeLoss = Math.round(budgetLedger.blockadePenaltyLoss * 30);
+
   return (
     <div className="space-y-3">
-      {/* Player: Full Daily Income/Expense Ledger · Foreign: ONLY Mevcut Ekonomi + Basılı Tut Kaynaklar */}
+      {/* Player: Full Monthly Income/Expense Ledger · Foreign: ONLY Mevcut Ekonomi + Basılı Tut Kaynaklar */}
       {isPlayerNation ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-emerald-300 inline-flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5" />
-                <span>Günlük Gelirler</span>
+                <span>Aylık Gelirler</span>
               </span>
               <span className="font-mono-num text-xs font-extrabold text-emerald-300">
-                +{grossDailyIncome.toFixed(1)} A/g
+                +{m.grossIncome.toLocaleString('tr-TR')} A/ay
               </span>
             </div>
             <div className="space-y-1.5 text-xs">
               {[
-                { label: 'Vergi Geliri', val: econ.taxIncome },
-                { label: 'Üretim & Atölye', val: econ.productionIncome },
-                { label: 'Ticaret & Anlaşmalar', val: econ.tradeIncome },
+                { label: 'Vergi Geliri', val: m.taxIncome },
+                { label: 'Üretim & Atölye', val: m.productionIncome },
+                { label: 'İç Pazar & Ticaret', val: m.domesticTradeIncome },
                 {
-                  label: 'Boğaz & Kervan',
-                  val: econ.straitTollIncome + econ.caravanTradeIncome,
+                  label: 'Boğaz, Abluka & Kervan',
+                  val: m.straitAndBlockadeIncome + m.caravanTradeIncome,
                 },
                 {
-                  label: 'Vasal & Abluka',
-                  val: econ.vassalIncome + econ.seizedBlockadeIncome,
+                  label: 'Vasal Geliri',
+                  val: m.vassalIncome,
                 },
               ].map((row) => (
                 <div
@@ -84,7 +89,7 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
                 >
                   <span className="text-[#cfc3ae]">{row.label}</span>
                   <span className="font-mono-num font-bold text-emerald-200">
-                    +{row.val.toFixed(1)}
+                    +{row.val.toLocaleString('tr-TR')}
                   </span>
                 </div>
               ))}
@@ -95,10 +100,10 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-rose-300 inline-flex items-center gap-1.5">
                 <AoH3PaintedEmblem id="gold" size="2xs" />
-                <span>Günlük Giderler &amp; Denge</span>
+                <span>Aylık Giderler &amp; Denge</span>
               </span>
               <span className="font-mono-num text-xs font-extrabold text-rose-300">
-                -{totalDailyExpense.toFixed(1)} A/g
+                -{monthlyTotalOutflow.toLocaleString('tr-TR')} A/ay
               </span>
             </div>
             <div className="space-y-1.5 text-xs">
@@ -106,19 +111,20 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
                 {
                   label:
                     econ.nationalSupply && econ.nationalSupply.upkeepSurchargePct > 0
-                      ? `Ordu Bakımı (+%${econ.nationalSupply.upkeepSurchargePct} İkmal Aşımı)`
-                      : 'Ordu Bakımı',
-                  val: econ.militaryUpkeep,
+                      ? `Ordu & Donanma (+%${econ.nationalSupply.upkeepSurchargePct} İkmal Aşımı)`
+                      : 'Ordu & Donanma Bakımı',
+                  val: m.militaryUpkeep,
                 },
-                { label: 'Bina & Altyapı Bakımı', val: econ.buildingMaintenanceUpkeep },
-                { label: 'Eyalet Yönetimi', val: econ.governanceUpkeep },
-                { label: 'Enflasyon Kaybı', val: econ.inflationPenalty },
                 {
-                  label: `Suç Oranı Kaybı (%${econ.crimeRatePct.toFixed(1)})`,
-                  val: econ.crimeGoldLoss,
+                  label: 'Bina & Altyapı Bakımı',
+                  val: m.buildingMaintenanceUpkeep,
                 },
-                { label: 'Ödenen Vasal Haracı', val: econ.vassalTributeOut },
-                { label: 'Abluka Kesintisi', val: econ.blockadePenaltyLoss },
+                { label: 'Eyalet Yönetimi', val: m.governanceUpkeep },
+                { label: 'Enflasyon Kaybı', val: m.inflationPenalty },
+                { label: 'Ödenen Vasal Haracı', val: m.vassalTributeOut },
+                ...(m.loanInstallment > 0
+                  ? [{ label: 'Kredi Taksitleri', val: m.loanInstallment }]
+                  : []),
               ].map((row) => (
                 <div
                   key={row.label}
@@ -126,18 +132,38 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
                 >
                   <span className="text-[#cfc3ae]">{row.label}</span>
                   <span className="font-mono-num font-bold text-rose-200">
-                    -{row.val.toFixed(1)}
+                    -{row.val.toLocaleString('tr-TR')}
                   </span>
                 </div>
               ))}
+              {(monthlyCrimeLoss > 0 || monthlyBlockadeLoss > 0) && (
+                <div className="pt-1 border-t border-[#2d261e]/60 text-[10px] text-[#a69882] flex flex-wrap items-center justify-between gap-1">
+                  <span>Gelire önceden yansıyan aylık kayıp:</span>
+                  <span className="font-mono-num text-amber-300/90">
+                    {monthlyCrimeLoss > 0
+                      ? `Suç -${monthlyCrimeLoss.toLocaleString('tr-TR')}`
+                      : ''}
+                    {monthlyCrimeLoss > 0 && monthlyBlockadeLoss > 0
+                      ? ' · '
+                      : ''}
+                    {monthlyBlockadeLoss > 0
+                      ? `Abluka -${monthlyBlockadeLoss.toLocaleString('tr-TR')}`
+                      : ''}
+                  </span>
+                </div>
+              )}
               <div className="pt-1.5 border-t border-[#2d261e] flex items-center justify-between text-xs font-bold">
-                <span className="text-[#f0e6d2]">Günlük Net Kâr</span>
+                <span className="text-[#f0e6d2]">
+                  {m.loanInstallment > 0
+                    ? 'Aylık Net Hazine Akışı'
+                    : 'Aylık Net Kâr'}
+                </span>
                 <span
                   className={`font-mono-num ${
-                    econ.netDailyGold >= 0 ? 'text-emerald-300' : 'text-rose-400'
+                    m.netCashflow >= 0 ? 'text-emerald-300' : 'text-rose-400'
                   }`}
                 >
-                  {netGoldLabel} A/gün
+                  {monthlyNetSigned} A/ay
                 </span>
               </div>
             </div>

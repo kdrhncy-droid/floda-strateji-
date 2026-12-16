@@ -16,6 +16,7 @@ import { Nation } from '../../types/game';
 import { SaveSlotMetadata } from '../../services/saveManager';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { APP_VERSION } from '../../data/versionAndChangelog';
+import { UI_MODS_ENABLED } from '../../data/modProfiles';
 import type { TranslationKey } from '../../i18n/translations';
 import { sound } from '../../utils/soundEngine';
 import { PWAInstallButton } from '../PWAInstallButton';
@@ -211,21 +212,23 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
             <span className="text-[8px] font-semibold tracking-tight leading-none">Rehber</span>
           </button>
 
-          <button
-            type="button"
-            data-testid="menu-mods-btn"
-            onClick={() => {
-              sound.playClick();
-              onOpenMods();
-            }}
-            title="Mod Kütüphanesi"
-            aria-label="Modlar"
-            className={`modern-rail-btn relative w-10 h-10 rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${railModBtn}`}
-          >
-            {isModern && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#d8b97a]" />}
-            <Puzzle className={`w-4 h-4 ${accentText}`} />
-            <span className="text-[8px] font-bold tracking-tight leading-none">Modlar</span>
-          </button>
+          {UI_MODS_ENABLED && (
+            <button
+              type="button"
+              data-testid="menu-mods-btn"
+              onClick={() => {
+                sound.playClick();
+                onOpenMods();
+              }}
+              title="Mod Kütüphanesi"
+              aria-label="Modlar"
+              className={`modern-rail-btn relative w-10 h-10 rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${railModBtn}`}
+            >
+              {isModern && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#d8b97a]" />}
+              <Puzzle className={`w-4 h-4 ${accentText}`} />
+              <span className="text-[8px] font-bold tracking-tight leading-none">Modlar</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -506,7 +509,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
             </div>
 
             {/* Portrait-only compact utility row */}
-            <div className="landscape:hidden grid grid-cols-4 gap-1.5 pt-1">
+            <div className={`landscape:hidden grid ${UI_MODS_ENABLED ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 pt-1`}>
               <button
                 type="button"
                 onClick={() => {
@@ -529,17 +532,19 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
                 <BookOpen className={`w-3.5 h-3.5 ${mutedIconText}`} />
                 <span>{t('title.tipsShort')}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  onOpenMods();
-                }}
-                className={`min-h-[40px] rounded-md border flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold cursor-pointer ${railModBtn}`}
-              >
-                <Puzzle className={`w-3.5 h-3.5 ${accentText}`} />
-                <span>Modlar</span>
-              </button>
+              {UI_MODS_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    onOpenMods();
+                  }}
+                  className={`min-h-[40px] rounded-md border flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold cursor-pointer ${railModBtn}`}
+                >
+                  <Puzzle className={`w-3.5 h-3.5 ${accentText}`} />
+                  <span>Modlar</span>
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="open-version-info-portrait-btn"
@@ -559,17 +564,24 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
 
           {/* Compact Footer Strip */}
           <div className={`flex items-center justify-between gap-2 pt-1.5 border-t text-[11px] ${isModern ? 'border-white/10 text-[#8f95a1]' : 'border-[#caa15a]/25 text-[#b5a48a]'}`}>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                onOpenMods();
-              }}
-              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${accentText} hover:text-[#faf2e0]`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${isModern ? 'bg-[#d8b97a]' : 'bg-[#caa15a]'}`} />
-              <span>{isModern ? 'Modern Taktik Arayüz Aktif' : 'FLODA Orijinal · Modlar'}</span>
-            </button>
+            {UI_MODS_ENABLED ? (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  onOpenMods();
+                }}
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${accentText} hover:text-[#faf2e0]`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isModern ? 'bg-[#d8b97a]' : 'bg-[#caa15a]'}`} />
+                <span>{isModern ? 'Modern Taktik Arayüz Aktif' : 'FLODA Orijinal · Modlar'}</span>
+              </button>
+            ) : (
+              <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${accentText}`}>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#caa15a]" />
+                <span>FLODA Orijinal</span>
+              </span>
+            )}
             <div className="flex items-center gap-2 min-w-0">
               <span className={`truncate hidden sm:inline ${subText}`}>
                 {activeNation?.name || 'Osmanlı Devleti'}

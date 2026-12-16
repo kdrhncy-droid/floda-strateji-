@@ -35,7 +35,9 @@ import { formatRemainingDurationShort } from '../../../engine/diplomaticRealismE
 import {
   calculateNationEconomy,
   computeNationEconomySummary,
+  computeNationRegimentStats,
 } from '../../../engine/simulationEngine';
+import { computeMonthlyManpowerGrowth } from '../../../engine/core/menuStatsLedger';
 import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
@@ -65,6 +67,7 @@ export interface NationOverviewTabProps {
   gameMode: GameModeId;
   econ: ReturnType<typeof calculateNationEconomy>;
   economySummary: ReturnType<typeof computeNationEconomySummary>;
+  regimentStats?: ReturnType<typeof computeNationRegimentStats>;
   techMetrics: ReturnType<typeof computeNationTechMetrics>;
   monthlyPopGrowthPct: number;
   capitalName: string;
@@ -112,6 +115,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   gameMode,
   econ,
   economySummary,
+  regimentStats,
   techMetrics,
   monthlyPopGrowthPct,
   capitalName,
@@ -155,17 +159,13 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   );
 
   const setPlayerNationColor = useGameStore((s) => s.setPlayerNationColor);
-  const estRegiments = Math.max(0, Math.round(summary.totalArmy / 1000));
-  const estRegimentCap = Math.max(
-    15,
-    Math.round(
-      Math.max(
-        50_000,
-        summary.provinceCount * 6_500 +
-          Math.min(200_000, Math.round((econ.totalPopulation || 0) * 0.65))
-      ) / 1000
-    )
-  );
+  const estRegiments = regimentStats
+    ? regimentStats.currentRegiments
+    : Math.max(0, Math.round(summary.totalArmy / 1000));
+  const estRegimentCap = regimentStats
+    ? regimentStats.regimentLimit
+    : Math.max(15, Math.round(Math.max(50_000, summary.provinceCount * 6_500) / 1000));
+  const monthlyManpowerGain = computeMonthlyManpowerGrowth(econ.dailyManpower);
 
   const legMods = computeCivilizationLegacyModifiers(summary.nation);
   const maxLegacyTiers =
@@ -186,9 +186,10 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       key: 'army',
       emblemId: 'army',
       shortValue: `${estRegiments}/${estRegimentCap}`,
-      valueColorClass: 'text-[#e0bc78]',
+      valueColorClass:
+        estRegiments > estRegimentCap ? 'text-amber-300' : 'text-[#e0bc78]',
       label: 'Alay Sınırı ve Ordu Gücü',
-      detail: `${estRegiments}/${estRegimentCap} Alay (${formatTroopsShort(summary.totalArmy)} Asker · Rez: ${formatTroopsShort(summary.nation.manpower)} · +${econ.dailyManpower}/g)`,
+      detail: `${estRegiments}/${estRegimentCap} Alay (${formatTroopsShort(summary.totalArmy)} Asker · Rez: ${formatTroopsShort(summary.nation.manpower)} · +${monthlyManpowerGain.toLocaleString('tr-TR')}/ay)`,
     },
     {
       key: 'economy',
@@ -197,7 +198,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       valueColorClass: 'text-emerald-300',
       label: isPlayerNation ? 'Devlet Ekonomisi' : 'Mevcut Ekonomi',
       detail: isPlayerNation
-        ? `Toplam Ekonomi: ${economySummary.totalEconomy.toLocaleString('tr-TR')} · +${grossDailyIncome.toFixed(1)} / -${totalDailyExpense.toFixed(1)} (Enf %${summary.nation.inflation.toFixed(1)})`
+        ? `Toplam Ekonomi: ${economySummary.totalEconomy.toLocaleString('tr-TR')} · +${Math.round(grossDailyIncome).toLocaleString('tr-TR')}/ay / -${Math.round(totalDailyExpense).toLocaleString('tr-TR')}/ay (Enf %${summary.nation.inflation.toFixed(1)})`
         : `Toplam Ekonomi: ${economySummary.totalEconomy.toLocaleString('tr-TR')} (Kaynaklar için basılı tutun)`,
       actionLabel: 'Detay',
       onAction: onOpenEconomyTab,
@@ -211,7 +212,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       shortValue: `Sv.${techMetrics.techLevel} · ${techCount}`,
       valueColorClass: 'text-sky-300',
       label: 'Teknoloji Seviyesi ve Araştırma',
-      detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma Açıldı · +${techMetrics.monthlyTechGrowth}/ay)`,
+      detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma Açıldı · +${econ.effectiveMonthlyResearch.toFixed(1)}/ay)`,
     },
     {
       key: 'legacy',
@@ -226,8 +227,8 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       emblemId: 'gold',
       shortValue: formatNumber(Math.round(summary.nation.treasury)),
       valueColorClass: 'text-[#e0b86e]',
-      label: 'Hazine ve Günlük Bilanço',
-      detail: `${Math.round(summary.nation.treasury).toLocaleString('tr-TR')} Altın (${netGoldLabel}/gün)`,
+      label: 'Hazine ve Aylık Bilanço',
+      detail: `${Math.round(summary.nation.treasury).toLocaleString('tr-TR')} Altın (${netGoldLabel}/ay)`,
     },
     {
       key: 'population',
@@ -725,7 +726,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               />
               <span className="leading-tight truncate max-w-full">-İlişki</span>
               <span className="text-[9px] text-rose-300 font-mono-num">
-                -3/g · 10g
+                -1/g · 30g
               </span>
             </button>
 

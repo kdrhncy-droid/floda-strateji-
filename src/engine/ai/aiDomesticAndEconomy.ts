@@ -443,14 +443,22 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
   // Player-parity peacetime construction cadence: AI consistently develops its economy,
   // energy grid, public services, and science using the exact same national site cap as the player.
-  const preferEconByPersonality = isMasterAiDifficulty
+  // Major wealthy empires also keep a reduced domestic build stream running during minor low-exhaustion wars.
+  const isHighDifficulty =
+    isMasterAiDifficulty || campaignDifficulty === 'HARD';
+  const canBuildDuringMinorWar =
+    actorInAnyWar &&
+    ownedProvinces.length >= 12 &&
+    actorNation.treasury >= (campaignDifficulty === 'LEGENDARY' ? 1800 : 2400) &&
+    (actorNation.warExhaustion || 0) < 35;
+  const preferEconByPersonality = isHighDifficulty
     ? true
     : actorPersonality === 'MERCHANT' || actorPersonality === 'DEFENDER'
     ? stepIndex % 4 !== 3
     : stepIndex % 3 !== 2;
   const preferEconTurn =
-    !actorInAnyWar &&
-    actorNation.treasury >= (isMasterAiDifficulty ? 480 : 560) &&
+    (!actorInAnyWar || canBuildDuringMinorWar) &&
+    actorNation.treasury >= (isHighDifficulty ? 460 : 560) &&
     (!weakestBorder ||
       weakestBorder.garrison >= 6500 ||
       actorNation.manpower < 14000 ||
@@ -540,7 +548,30 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     };
 
     const initialCap = computeNationConstructionCapacity(actorNation, ownedProvinces);
-    const maxBuildsThisTurn = Math.min(initialCap.remainingSlots, 6);
+    const empireSizeBaseBuilds =
+      ownedProvinces.length >= 180
+        ? 18
+        : ownedProvinces.length >= 90
+        ? 12
+        : ownedProvinces.length >= 35
+        ? 9
+        : 6;
+    const diffBuildMult =
+      campaignDifficulty === 'LEGENDARY'
+        ? 1.85
+        : campaignDifficulty === 'HARD'
+        ? 1.4
+        : campaignDifficulty === 'REALISTIC'
+        ? 1.3
+        : 1.0;
+    const rawScaledBuilds = Math.round(empireSizeBaseBuilds * diffBuildMult);
+    const wartimeAdjustedBuilds = actorInAnyWar
+      ? Math.max(2, Math.floor(rawScaledBuilds * 0.45))
+      : rawScaledBuilds;
+    const maxBuildsThisTurn = Math.min(
+      initialCap.remainingSlots,
+      Math.min(30, wartimeAdjustedBuilds)
+    );
 
     for (let buildSlot = 0; buildSlot < maxBuildsThisTurn; buildSlot++) {
       const liveOwned = getLiveOwned();
@@ -671,104 +702,49 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         const candidateBuildings: BuildingType[] =
           actorPersonality === 'MERCHANT'
             ? [
-                'industrialComplex',
-                'centralBankBranch',
-                'tradeHub',
-                'shipyard',
-                'factory',
-                'mint',
-                'researchCenter',
-                'school',
-                'highSchool',
-                'university',
-                'diplomaticEmbassy',
-                'hospital',
-                'policeStation',
-                'granary',
-                'roadNetwork',
+                'industrialComplex', 'centralBankBranch', 'tradeHub', 'shipyard', 'factory',
+                'mint', 'researchCenter', 'school', 'highSchool', 'university',
+                'diplomaticEmbassy', 'hospital', 'policeStation', 'granary', 'roadNetwork',
               ]
-            : actorPersonality === 'CONQUEROR' ||
-              actorPersonality === 'REVANCHIST'
+            : actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
             ? [
-                'militaryAcademy',
-                'airDefenseComplex',
-                'industrialComplex',
-                'factory',
-                'barracks',
-                'hospital',
-                'researchCenter',
-                'school',
-                'highSchool',
-                'university',
-                'supplyDepot',
-                'fortress',
-                'policeStation',
-                'granary',
-                'shipyard',
-                'mint',
+                'militaryAcademy', 'airDefenseComplex', 'industrialComplex', 'factory', 'barracks',
+                'hospital', 'researchCenter', 'school', 'highSchool', 'university',
+                'supplyDepot', 'fortress', 'policeStation', 'granary', 'shipyard', 'mint',
               ]
             : actorPersonality === 'DEFENDER'
             ? [
-                'airDefenseComplex',
-                'fortress',
-                'militaryAcademy',
-                'industrialComplex',
-                'factory',
-                'centralBankBranch',
-                'diplomaticEmbassy',
-                'hospital',
-                'policeStation',
-                'school',
-                'highSchool',
-                'granary',
-                'supplyDepot',
-                'mint',
-                'university',
-                'shipyard',
+                'airDefenseComplex', 'fortress', 'militaryAcademy', 'industrialComplex', 'factory',
+                'centralBankBranch', 'diplomaticEmbassy', 'hospital', 'policeStation', 'school',
+                'highSchool', 'granary', 'supplyDepot', 'mint', 'university', 'shipyard',
               ]
             : behindInTech
             ? [
-                'researchCenter',
-                'school',
-                'highSchool',
-                'university',
-                'industrialComplex',
-                'factory',
-                'hospital',
-                'centralBankBranch',
-                'mint',
-                'tradeHub',
-                'policeStation',
-                'granary',
-                'barracks',
+                'researchCenter', 'school', 'highSchool', 'university', 'industrialComplex',
+                'factory', 'hospital', 'centralBankBranch', 'mint', 'tradeHub',
+                'policeStation', 'granary', 'barracks',
               ]
             : [
-                'industrialComplex',
-                'factory',
-                'centralBankBranch',
-                'tradeHub',
-                'researchCenter',
-                'school',
-                'highSchool',
-                'university',
-                'observatory',
-                'diplomaticEmbassy',
-                'militaryAcademy',
-                'airDefenseComplex',
-                'hospital',
-                'policeStation',
-                'courthouse',
-                'mint',
-                'granary',
-                'barracks',
-                'armyHearth',
-                'roadNetwork',
-                'fortress',
+                'industrialComplex', 'factory', 'centralBankBranch', 'tradeHub', 'researchCenter',
+                'school', 'highSchool', 'university', 'observatory', 'diplomaticEmbassy',
+                'militaryAcademy', 'airDefenseComplex', 'hospital', 'policeStation', 'courthouse',
+                'mint', 'granary', 'barracks', 'armyHearth', 'roadNetwork', 'fortress',
               ];
 
-        tryPick(preferredFirst.slice(0, 12), candidateBuildings);
+        const primaryScanLimit = Math.max(
+          24,
+          Math.min(96, Math.ceil(preferredFirst.length * 0.45))
+        );
+        tryPick(preferredFirst.slice(0, primaryScanLimit), candidateBuildings);
+        if (!econTarget && preferredFirst.length > primaryScanLimit) {
+          // Large empires keep developing interior/secondary provinces once top core cities fill up
+          tryPick(preferredFirst.slice(primaryScanLimit), candidateBuildings);
+        }
         if (!econTarget) {
-          tryPick(preferredFirst.slice(0, 8), ['diplomaticEmbassy', 'monument', 'nationalMuseum']);
+          tryPick(
+            preferredFirst.slice(0, Math.min(24, preferredFirst.length)),
+            ['diplomaticEmbassy', 'monument', 'nationalMuseum']
+          );
         }
       }
 
@@ -820,7 +796,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       });
     }
 
-    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible provinces, up to 2 batch steps)
+    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy AI (scales with empire size & difficulty)
     if (
       ownedProvinces.length > 0 &&
       actorNation.treasury >= 1250 &&
@@ -833,13 +809,27 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       const secondaryRich = [...ownedProvinces]
         .filter((p) => !capitalProv || p.id !== capitalProv.id)
         .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
-      for (const p of secondaryRich.slice(0, 6)) {
+      const secondaryLimit = Math.min(
+        24,
+        Math.max(8, Math.ceil(ownedProvinces.length * 0.2))
+      );
+      for (const p of secondaryRich.slice(0, secondaryLimit)) {
         investCandidates.push(terrPatch[p.id] || p);
       }
 
+      const maxEconInvestSteps = actorInAnyWar
+        ? 1
+        : campaignDifficulty === 'LEGENDARY' || ownedProvinces.length >= 80
+        ? 4
+        : campaignDifficulty === 'HARD' ||
+          campaignDifficulty === 'REALISTIC' ||
+          ownedProvinces.length >= 25
+        ? 3
+        : 2;
+
       let stepsDone = 0;
       for (const candidateProv of investCandidates) {
-        if (stepsDone >= 2) break;
+        if (stepsDone >= maxEconInvestSteps) break;
         const liveProv = terrPatch[candidateProv.id] || candidateProv;
         const invInfo = computeInvestInProvinceEconomyCost(liveProv, actorNation);
         if (

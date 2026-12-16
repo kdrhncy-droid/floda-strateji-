@@ -550,7 +550,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
           } else if (missingLevelTech) {
             disabledReason = `Teknoloji (Sv.${currentLvl + 1})`;
           } else if (!slotCheck.allowed) {
-            disabledReason = `Slot Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
+            disabledReason = `Yuva Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
           } else if (nationConstructionCap.remainingSlots <= 0) {
             disabledReason = `Şantiye Dolu (${nationConstructionCap.activeCount}/${nationConstructionCap.maxConcurrent})`;
           }
@@ -571,7 +571,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
               (activeItem.requiresCoastal && !isTerritoryCoastal(t)),
             eligible: !disabledReason,
             disabledReason,
-            slotLabel: `Slot ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
+            slotLabel: `Yuva ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
             energyDelta: concreteImpact.energyDelta,
             gainLabel:
               currentLvl >= activeItem.maxLevel
@@ -623,7 +623,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
           } else if (missingLevelTech) {
             disabledReason = `Teknoloji (Sv.${elig.currentLvl + 1})`;
           } else if (!slotCheck.allowed) {
-            disabledReason = `Slot Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
+            disabledReason = `Yuva Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
           } else if (nationConstructionCap.remainingSlots <= 0) {
             disabledReason = `Şantiye Dolu (${nationConstructionCap.activeCount}/${nationConstructionCap.maxConcurrent})`;
           }
@@ -639,7 +639,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
             isHiddenIncompatible: wrongResource,
             eligible: !disabledReason,
             disabledReason,
-            slotLabel: `Slot ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
+            slotLabel: `Yuva ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
             energyDelta: concreteImpact.energyDelta,
             gainLabel:
               elig.reason === 'MAXED'
@@ -750,7 +750,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
             <div className="flex items-center justify-between gap-2 px-1 text-[10.5px] leading-tight text-[#d6c8b0]">
               <span className="truncate">
-                Dokun: Şehir seç · Basılı tut: Toplu inşa
+                Dokun: Şehir seç · Toplu veya basılı tut: Çoklu inşa
               </span>
               <span className="font-mono-num tabular-nums text-[#e0b86e] font-bold shrink-0">
                 {filteredItems.length} Yapı
@@ -844,6 +844,12 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         setSelectedItemId(selected.id);
                         setViewMode('CITIES');
                       }}
+                      onOpenBatchReview={(selected) => {
+                        sound.playClick();
+                        setSelectedItemId(selected.id);
+                        setViewMode('CITIES');
+                        setBatchReviewItemId(selected.id);
+                      }}
                       onToggleInfo={(itemId) => {
                         sound.playClick();
                         setExpandedInfoId((prev) => (prev === itemId ? null : itemId));
@@ -936,7 +942,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
               className="space-y-1 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-1"
             >
             <div data-testid="construction-cost-explanation" className="text-[10.5px] leading-snug text-[#d6c8b0] px-1.5 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/20">
-              İnşa bedeli tek seferlik Altın (A) ve varsa Miras (M) tutarıdır. Bitince seviye başı <strong className="text-[#f3d285]">{(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost] ?? 0.5).toLocaleString('tr-TR')} Altın/gün</strong> temel bakım işler.
+              İnşa bedeli tek seferlik Altın (A) ve varsa Miras (M) tutarıdır. Bitince seviye başı <strong className="text-[#f3d285]">{Math.round((BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost] ?? 0.5) * 30).toLocaleString('tr-TR')} Altın/ay</strong> temel bakım işler.
             </div>
               {cityRows.length === 0 ? (
                 <div className="p-4 rounded-xl bg-[#17120d] border border-[#caa15a]/25 text-center text-xs text-[#b8a990]">

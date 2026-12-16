@@ -7,6 +7,10 @@ import {
   calculateProvinceDevelopment,
   computeNationEconomySummary,
 } from '../../../engine/simulationEngine';
+import {
+  buildNationBudgetLedger,
+  getUnifiedActiveTroops,
+} from '../../../engine/core/menuStatsLedger';
 import { estimateProvinceEconomyInvestmentRoi } from '../../../engine/core/economyInvestmentRoi';
 import { computeNationIndustrialEquipmentProfile } from '../../../engine/industrialEquipmentEngine';
 import { evaluateActiveStraits } from '../../../engine/straitsAndTradeEngine';
@@ -134,7 +138,11 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
   const taxPct = Math.round(playerNation.taxRate ?? 25);
   const milShare = Math.round(equipmentProfile.militaryFactoryShare);
   const civShare = Math.max(0, 100 - milShare);
-  const energy = playerEconomy.energyProfile;
+  const budgetLedger = useMemo(
+    () => buildNationBudgetLedger(playerEconomy, playerNation),
+    [playerEconomy, playerNation]
+  );
+  const activeTroopsTotal = getUnifiedActiveTroops(playerEconomy);
 
   const focusProvince =
     selectedTerritory &&
@@ -157,11 +165,11 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
           </div>
           <span
             className={`font-mono-num font-extrabold ${
-              playerEconomy.netDailyGold >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              budgetLedger.netDailyCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
-            {playerEconomy.netDailyGold >= 0 ? '+' : ''}
-            {playerEconomy.netDailyGold} A/g
+            {budgetLedger.netDailyCashflow >= 0 ? '+' : ''}
+            {budgetLedger.netDailyCashflow} A/g
           </span>
         </div>
 
@@ -170,29 +178,51 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
           <div className="flex justify-between">
             <span className="text-slate-300 font-sans">Vergi &amp; Üretim</span>
             <span className="text-emerald-400 font-bold">
-              +{playerEconomy.taxIncome + playerEconomy.productionIncome} A
+              +{budgetLedger.taxIncome + budgetLedger.productionIncome} A
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-300 font-sans">Ticaret &amp; Boğazlar</span>
-            <span className="text-emerald-400 font-bold">+{playerEconomy.tradeIncome} A</span>
+            <span className="text-emerald-400 font-bold">
+              +{playerEconomy.tradeIncome} A
+            </span>
           </div>
+          {budgetLedger.vassalIncome > 0 && (
+            <div className="flex justify-between">
+              <span className="text-slate-300 font-sans">Vasal Haracı</span>
+              <span className="text-emerald-400 font-bold">
+                +{budgetLedger.vassalIncome} A
+              </span>
+            </div>
+          )}
+          {budgetLedger.vassalTributeOut > 0 && (
+            <div className="flex justify-between">
+              <span className="text-slate-300 font-sans">Üst Devlet Haracı</span>
+              <span className="text-rose-400 font-bold">
+                -{budgetLedger.vassalTributeOut} A
+              </span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-slate-300 font-sans">
-              Ordu ({formatTroopsShort(playerEconomy.totalGarrison)})
+              Ordu ({formatTroopsShort(activeTroopsTotal)})
             </span>
-            <span className="text-rose-400 font-bold">-{playerEconomy.militaryUpkeep} A</span>
+            <span className="text-rose-400 font-bold">-{budgetLedger.militaryUpkeep} A</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-300 font-sans">Bakım, Yönetim &amp; Enf.</span>
+            <span className="text-slate-300 font-sans">Altyapı, Yönetim &amp; Enf.</span>
             <span className="text-rose-400 font-bold">
-              -
-              {playerEconomy.buildingMaintenanceUpkeep +
-                playerEconomy.governanceUpkeep +
-                playerEconomy.inflationPenalty}{' '}
-              A
+              -{budgetLedger.infrastructureUpkeep + budgetLedger.inflationPenalty} A
             </span>
           </div>
+          {budgetLedger.dailyLoanInstallment > 0 && (
+            <div className="flex justify-between">
+              <span className="text-amber-300 font-sans">Kredi Taksitleri</span>
+              <span className="text-rose-400 font-bold">
+                -{budgetLedger.dailyLoanInstallment} A
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Tax & Budget Sliders */}
@@ -305,20 +335,13 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
           </span>
         </div>
 
-        {/* Military vs Civilian Share + Energy Balance */}
+        {/* Military vs Civilian Share */}
         <div className="p-2 rounded bg-[#0d1219] border border-slate-700/60 space-y-1.5">
           <div className="flex items-center justify-between text-[10.5px] font-bold">
             <span className="text-sky-300">Sivil: %{civShare}</span>
-            {energy && (
-              <span
-                className={`font-mono-num ${
-                  energy.balance >= 0 ? 'text-emerald-300' : 'text-rose-400'
-                }`}
-              >
-                Enerji {energy.balance >= 0 ? '+' : ''}
-                {Math.round(energy.balance)} MW
-              </span>
-            )}
+            <span className="font-mono-num text-emerald-300">
+              Hazırlık %{equipmentProfile.readinessPct}
+            </span>
             <span className="text-rose-300">Askerî: %{milShare}</span>
           </div>
           <div className="h-2.5 rounded-full bg-slate-900 border border-slate-700 overflow-hidden flex">

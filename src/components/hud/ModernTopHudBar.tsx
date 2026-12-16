@@ -6,7 +6,6 @@ import {
   Pause,
   Play,
   Plus,
-  Scale,
   Search,
   Settings,
   Trophy,
@@ -119,7 +118,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   manpowerLabel,
   manpowerGrowthLabel,
   isManpowerFull,
-  missingAdvisorCount,
+  missingAdvisorCount: _missingAdvisorCount,
   parchmentAlertCount,
   parchmentHasUrgent,
   isParchmentOpen,
@@ -259,7 +258,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             </div>
           </div>
 
-          {/* Quick-Command Shortcuts inside Island 1 */}
+          {/* Quick-Command Shortcuts inside Island 1: Capital focus + Unified Notifications Hub */}
           <div className={`modern-hud-quick-btns flex items-center gap-1 pl-1 sm:pl-1.5 border-l shrink-0 ${subBorderCls}`}>
             {onFocusCapital && (
               <button
@@ -276,28 +275,39 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 <Crosshair className="w-3.5 h-3.5" />
               </button>
             )}
-            {onOpenCouncil && (
-              <button
-                type="button"
-                data-testid="modern-hud-council-btn"
-                onClick={() => {
-                  sound.playClick();
-                  onOpenCouncil();
-                }}
-                title={
-                  missingAdvisorCount > 0
-                    ? `Devlet Divanı (${missingAdvisorCount} boş danışman koltuğu)`
-                    : 'Devlet Divanı & Danışmanlar'
-                }
-                aria-label="Devlet Divanı"
-                className={`relative w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${accentIconBtnCls}`}
-              >
-                <Scale className="w-3.5 h-3.5" />
-                {missingAdvisorCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400 border border-[#121317]" />
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="hud-parchment-btn"
+              aria-expanded={isParchmentOpen}
+              onClick={() => {
+                sound.playClick();
+                if (onToggleParchment) onToggleParchment();
+                else onOpenNewsDrawer();
+              }}
+              title="Tüm Bildirimler & Devlet Gündemi"
+              aria-label={
+                notificationBadge.hasNotifications
+                  ? `Bildirimler (${notificationBadge.totalCount})`
+                  : 'Bildirimler'
+              }
+              className={`relative w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                isParchmentOpen
+                  ? activePlateCls
+                  : parchmentHasUrgent
+                  ? 'bg-rose-950/70 border-rose-400/55 text-rose-200 hover:bg-rose-900/75'
+                  : accentIconBtnCls
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {notificationBadge.hasNotifications && (
+                <span
+                  data-testid="hud-notification-badge"
+                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#e0b86e] text-[#14100b] font-mono-num text-[9px] font-extrabold flex items-center justify-center shadow"
+                >
+                  {notificationBadge.badgeText}
+                </span>
+              )}
+            </button>
             {isModern && (
               <button
                 type="button"
@@ -400,42 +410,8 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             </span>
           </div>
 
-          {/* Utility Cluster: Alerts, Sandbox, Zoom (desktop), System */}
+          {/* Utility Cluster: Sandbox, Zoom (desktop), System */}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid="hud-parchment-btn"
-              aria-expanded={isParchmentOpen}
-              onClick={() => {
-                sound.playClick();
-                if (onToggleParchment) onToggleParchment();
-                else onOpenNewsDrawer();
-              }}
-              title="Bildirimler & Gündem"
-              aria-label={
-                notificationBadge.hasNotifications
-                  ? `Bildirimler (${notificationBadge.totalCount})`
-                  : 'Bildirimler'
-              }
-              className={`relative w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
-                isParchmentOpen
-                  ? activePlateCls
-                  : parchmentHasUrgent
-                  ? 'bg-rose-950/70 border-rose-400/55 text-rose-200 hover:bg-rose-900/75'
-                  : iconBtnCls
-              }`}
-            >
-              <Bell className="w-3.5 h-3.5" />
-              {notificationBadge.hasNotifications && (
-                <span
-                  data-testid="hud-notification-badge"
-                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#d8b97a] text-[#0c0d0f] font-mono-num text-[9px] font-extrabold flex items-center justify-center"
-                >
-                  {notificationBadge.badgeText}
-                </span>
-              )}
-            </button>
-
             {(sandboxEnabled || isSpectatorMode) && (
               <button
                 type="button"

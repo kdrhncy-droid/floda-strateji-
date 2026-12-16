@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ChevronRight, Clock, Info } from 'lucide-react';
+import { Check, ChevronRight, Clock, Hammer, Info } from 'lucide-react';
 import type { GameModeId, Nation, Territory } from '../../types/game';
 import { getTechTreeForMode } from '../../data/world2026Data';
 import type { NationEnergyProfile } from '../../engine/energyAndConstructionEngine';
@@ -61,6 +61,7 @@ interface ConstructionCatalogCardProps {
   onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onCancelHold: () => void;
   onSelectItem: (item: ConstructionCatalogItem) => void;
+  onOpenBatchReview?: (item: ConstructionCatalogItem) => void;
   onToggleInfo: (itemId: string) => void;
 }
 
@@ -83,6 +84,7 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
   onPointerMove,
   onCancelHold,
   onSelectItem,
+  onOpenBatchReview,
   onToggleInfo,
 }) => {
   const hasActiveBuild = stats.queuedCount > 0;
@@ -91,6 +93,10 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
     item.kind === 'BUILDING'
       ? BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5
       : null;
+  const monthlyMaint = maint !== null ? Math.round(maint * 30) : null;
+  const hasBatchQuickBtn = Boolean(
+    onOpenBatchReview && stats.batchPlan.affordableCount > 0
+  );
 
   return (
     <div
@@ -160,9 +166,9 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
               <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold text-[#faf3e3] leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
                 {item.title}
               </h3>
-              {maint !== null && (
+              {monthlyMaint !== null && (
                 <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#e6d5b8] bg-black/65 px-1.5 py-0.5 rounded border border-[#caa15a]/30 shrink-0">
-                  -{maint.toLocaleString('tr-TR')} A/g
+                  -{monthlyMaint.toLocaleString('tr-TR')} A/ay
                 </span>
               )}
             </div>
@@ -181,23 +187,25 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
         </div>
 
-        {/* Clean Compact Footer: ONLY Price & Construction Duration */}
+        {/* Clean Compact Footer: Price, Construction Duration & City Picker Cue */}
         <div
           data-testid={`construction-card-footer-${item.id}`}
-          className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#14100b] border-t border-[#caa15a]/25"
+          className={`w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#14100b] border-t border-[#caa15a]/25 ${
+            hasBatchQuickBtn ? 'pr-[104px]' : ''
+          }`}
         >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
             <span className="inline-flex items-center gap-1.5 text-[#f3d285] font-extrabold">
               <AoH3PaintedEmblem id="gold" size="2xs" />
               <span>
                 {item.kind === 'BUILDING' ? 'Sv.1: ' : ''}
-                {displayCost} Altın
+                {displayCost} A
               </span>
             </span>
             <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
             <span className="inline-flex items-center gap-1 font-bold text-[#efe4cf]">
               <Clock className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
-              <span>{displayDays} gün</span>
+              <span>{displayDays}g</span>
             </span>
             {hasActiveBuild && (
               <>
@@ -209,7 +217,9 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
             )}
           </div>
 
-          <ChevronRight className="w-4 h-4 text-[#f3d285] shrink-0" />
+          {!hasBatchQuickBtn && (
+            <ChevronRight className="w-4 h-4 text-[#f3d285] shrink-0" />
+          )}
         </div>
 
         {/* Press-and-Hold Sweeping Progress Fill (Compositor-Only scaleX) */}
@@ -248,6 +258,24 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           </div>
         )}
       </button>
+
+      {/* Direct 1-Click Bulk Build Button (positioned in footer right without nesting buttons) */}
+      {hasBatchQuickBtn && !isInfoOpen && (
+        <button
+          type="button"
+          data-testid={`construction-quick-batch-${item.id}`}
+          title={`${stats.batchPlan.affordableCount} uygun şehirde toplu inşa önizlemesi`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenBatchReview?.(item);
+          }}
+          className="absolute bottom-[5px] right-2 z-30 min-h-[26px] px-2 py-0.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[10.5px] font-extrabold font-mono-num tabular-nums text-[#14100c] inline-flex items-center gap-1 shadow cursor-pointer"
+        >
+          <Hammer className="w-3 h-3 shrink-0" />
+          <span>Toplu ({stats.batchPlan.affordableCount})</span>
+        </button>
+      )}
 
       {/* Top-Right Compact Info Button (stops propagation cleanly) */}
       <button
@@ -298,10 +326,10 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
               </p>
               <p>
                 <strong className="text-[#f3ead7]">Bakım: </strong>
-                {(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5).toLocaleString(
-                  'tr-TR'
-                )}{' '}
-                Altın/gün (seviye başına).
+                {Math.round(
+                  (BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5) * 30
+                ).toLocaleString('tr-TR')}{' '}
+                Altın/ay (seviye başına).
               </p>
               {selectedTerritory?.ownerId === playerNation.id && (
                 <p>

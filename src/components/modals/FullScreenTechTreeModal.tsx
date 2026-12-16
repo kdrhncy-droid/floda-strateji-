@@ -5,9 +5,7 @@ import {
   Pause,
   Play,
   RefreshCw,
-  RotateCw,
   Route,
-  Smartphone,
   Sparkles,
   Trash2,
   X,
@@ -52,6 +50,12 @@ import {
   useCompactTechTreeViewport,
   useLandscapeTechTreeViewport,
 } from './techTreeResponsiveLayout';
+import {
+  computeQuickEraStops,
+  TechTreePortraitGate,
+  TechTreeQuickNavBar,
+} from './TechTreeQuickNavBar';
+import { useTechTreeCanvasGestures } from './useTechTreeCanvasGestures';
 
 export interface FullScreenTechTreeModalProps {
   isOpen: boolean;
@@ -122,43 +126,20 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const panStateRef = useRef<{
-    active: boolean;
-    dragging: boolean;
-    startX: number;
-    startY: number;
-    scrollLeft: number;
-    scrollTop: number;
-  }>({
-    active: false,
-    dragging: false,
-    startX: 0,
-    startY: 0,
-    scrollLeft: 0,
-    scrollTop: 0,
-  });
-  const suppressClickRef = useRef(false);
-  const touchPanRef = useRef<{
-    active: boolean;
-    startX: number;
-    startY: number;
-    scrollLeft: number;
-    scrollTop: number;
-    pinchDistance: number;
-    pinchApplied: boolean;
-  }>({
-    active: false,
-    startX: 0,
-    startY: 0,
-    scrollLeft: 0,
-    scrollTop: 0,
-    pinchDistance: 0,
-    pinchApplied: false,
-  });
 
   const isCompactViewport = useCompactTechTreeViewport();
   const isLandscapeViewport = useLandscapeTechTreeViewport();
   const [zoomLevel, setZoomLevel] = useState<ModalZoomLevel>(100);
+  const {
+    suppressClickRef,
+    handleCanvasMouseDown,
+    handleCanvasMouseMove,
+    handleCanvasMouseUp,
+    handleCanvasWheel,
+    handleCanvasTouchStart,
+    handleCanvasTouchMove,
+    handleCanvasTouchEnd,
+  } = useTechTreeCanvasGestures(scrollRef, zoomLevel, setZoomLevel);
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(
     () => !getIsCompactTechTreeViewport()
@@ -329,9 +310,11 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
   const layoutData = useMemo(() => {
     const nodeMap = new Map<string, NodeGeometry>();
+    const branchTopById: Record<string, number> = {};
     let cursorY = padY;
     for (const branch of visibleBranches) {
       const branchTop = cursorY;
+      branchTopById[branch.id] = branchTop;
       const track0Y = branchTop;
       const track1Y = track0Y + metrics.rowH + metrics.rowGap;
       const branchHeight = metrics.rowH * 2 + metrics.rowGap;
@@ -409,6 +392,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
     return {
       nodeMap,
+      branchTopById,
       totalCanvasH,
       connectors,
     };
@@ -438,6 +422,38 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     el.scrollTo({ left: targetX, behavior: 'smooth' });
   };
 
+  const scrollToBranch = (branchId: string) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const top = layoutData.branchTopById[branchId];
+    if (typeof top !== 'number') return;
+    el.scrollTo({ top: Math.max(0, top - 16), behavior: 'smooth' });
+  };
+
+  const focusActiveOrAvailableTech = () => {
+    const el = scrollRef.current;
+    const target =
+      activeTech ??
+      activeTechTree.find(
+        (t) =>
+          !unlockedTechs.includes(t.id) &&
+          areTechPrerequisitesMet(t, unlockedTechs)
+      ) ??
+      inspectedTech;
+    if (!target) return;
+    setSelectedTechId(target.id);
+    const geo = layoutData.nodeMap.get(target.id);
+    if (!el || !geo) {
+      scrollToTier(target.tier);
+      return;
+    }
+    const targetLeft = Math.max(0, geo.x - Math.max(36, el.clientWidth * 0.25));
+    const targetTop = Math.max(0, geo.y - Math.max(24, el.clientHeight * 0.25));
+    el.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+  };
+
+  const quickEraStops = useMemo(() => computeQuickEraStops(totalTierCount), [totalTierCount]);
+
   // Scroll near active tech when modal opens
   useEffect(() => {
     if (!isOpen) return;
@@ -457,32 +473,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   if (!isOpen || !playerNation) return null;
 
   if (!isLandscapeViewport) {
-    return (
-      <div
-        data-testid="fullscreen-tech-tree-portrait-gate"
-        className="fixed inset-0 z-[65] flex items-center justify-center bg-[#080d1a] px-6 text-[#f3ead7]"
-      >
-        <div className="max-w-sm text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#caa15a]/50 bg-[#17120d] text-[#e0b86e]">
-            <div className="relative">
-              <Smartphone className="h-8 w-8" />
-              <RotateCw className="absolute -right-4 -top-2 h-4 w-4" />
-            </div>
-          </div>
-          <h2 className="font-display text-xl font-extrabold">Yatay Görünüm Gerekli</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#c5b79e]">
-            Teknoloji ağacı geniş bir harita olarak tasarlandı. Devam etmek için cihazınızı yatay çevirin.
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-5 min-h-11 rounded-lg border border-[#caa15a]/40 bg-[#1d1610] px-5 text-sm font-bold text-[#f3ead7]"
-          >
-            Geri dön
-          </button>
-        </div>
-      </div>
-    );
+    return <TechTreePortraitGate onClose={onClose} />;
   }
 
   const markBroken = (id: string) =>
@@ -537,130 +528,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
       inQueuePos: queuePositionById.get(inspectedTech.id) ?? null,
     };
   })();
-
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    const container = scrollRef.current;
-    if (!container) return;
-    panStateRef.current = {
-      active: true,
-      dragging: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      scrollLeft: container.scrollLeft,
-      scrollTop: container.scrollTop,
-    };
-  };
-
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const pan = panStateRef.current;
-    if (!pan.active) return;
-    const dx = e.clientX - pan.startX;
-    const dy = e.clientY - pan.startY;
-    if (!pan.dragging && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-      pan.dragging = true;
-    }
-    if (pan.dragging && scrollRef.current) {
-      scrollRef.current.scrollLeft = pan.scrollLeft - dx;
-      scrollRef.current.scrollTop = pan.scrollTop - dy;
-    }
-  };
-
-  const handleCanvasMouseUp = () => {
-    if (panStateRef.current.dragging) {
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 40);
-    }
-    panStateRef.current.active = false;
-    panStateRef.current.dragging = false;
-  };
-
-  const handleCanvasTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    const container = scrollRef.current;
-    if (!container) return;
-    if (e.touches.length >= 2) {
-      const first = e.touches[0];
-      const second = e.touches[1];
-      touchPanRef.current = {
-        active: false,
-        startX: 0,
-        startY: 0,
-        scrollLeft: container.scrollLeft,
-        scrollTop: container.scrollTop,
-        pinchDistance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
-        pinchApplied: false,
-      };
-      return;
-    }
-    if (e.target instanceof Element && e.target.closest('button')) return;
-    const touch = e.touches[0];
-    touchPanRef.current = {
-      active: true,
-      startX: touch.clientX,
-      startY: touch.clientY,
-      scrollLeft: container.scrollLeft,
-      scrollTop: container.scrollTop,
-      pinchDistance: 0,
-      pinchApplied: false,
-    };
-  };
-
-  const handleCanvasTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    const container = scrollRef.current;
-    if (!container) return;
-    if (e.touches.length >= 2) {
-      e.preventDefault();
-      const first = e.touches[0];
-      const second = e.touches[1];
-      const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
-      const gesture = touchPanRef.current;
-      if (!gesture.pinchDistance) {
-        gesture.pinchDistance = distance;
-        return;
-      }
-      if (gesture.pinchApplied || Math.abs(distance - gesture.pinchDistance) < 34) return;
-      const zoomStops: ModalZoomLevel[] = [75, 100, 125];
-      const nextIndex = Math.max(
-        0,
-        Math.min(
-          zoomStops.length - 1,
-          zoomStops.indexOf(zoomLevel) + (distance > gesture.pinchDistance ? 1 : -1)
-        )
-      );
-      const nextZoom = zoomStops[nextIndex];
-      if (nextZoom === zoomLevel) return;
-      gesture.pinchApplied = true;
-      const rect = container.getBoundingClientRect();
-      const centerX = (first.clientX + second.clientX) / 2 - rect.left;
-      const centerY = (first.clientY + second.clientY) / 2 - rect.top;
-      const contentX = container.scrollLeft + centerX;
-      const contentY = container.scrollTop + centerY;
-      setZoomLevel(nextZoom);
-      window.requestAnimationFrame(() => {
-        if (!scrollRef.current) return;
-        const scale = nextZoom / zoomLevel;
-        scrollRef.current.scrollLeft = Math.max(0, contentX * scale - centerX);
-        scrollRef.current.scrollTop = Math.max(0, contentY * scale - centerY);
-      });
-      return;
-    }
-    const gesture = touchPanRef.current;
-    if (!gesture.active) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    container.scrollLeft = gesture.scrollLeft - (touch.clientX - gesture.startX);
-    container.scrollTop = gesture.scrollTop - (touch.clientY - gesture.startY);
-  };
-
-  const handleCanvasTouchEnd = () => {
-    touchPanRef.current.active = false;
-    if (touchPanRef.current.pinchDistance) {
-      touchPanRef.current.pinchDistance = 0;
-      touchPanRef.current.pinchApplied = false;
-    }
-  };
 
   return (
     <div
@@ -727,14 +594,14 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 aria-label="Otomatik araştırma"
                 aria-pressed={isAutoResearchOn}
                 onClick={onToggleAutoResearch}
-                className={`min-h-[44px] ${isCompactViewport ? 'min-w-[40px] px-1.5' : 'min-w-[44px] px-2'} py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                className={`${isCompactViewport ? 'min-h-[34px] px-2 text-[9.5px]' : 'min-h-[40px] px-2.5 text-[10.5px]'} py-1 rounded-md font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
                   isAutoResearchOn
                     ? 'bg-[#251d14] border-[#e0b86e]/65 text-[#e0b86e]'
                     : 'bg-[#1a150f] border-[#caa15a]/30 text-[#c5b79e] hover:text-white'
                 }`}
               >
                 <RefreshCw className="w-3 h-3 shrink-0" />
-                  <span className={isCompactViewport ? 'sr-only' : ''}>Oto: {isAutoResearchOn ? 'Açık' : 'Kapalı'}</span>
+                <span>{isCompactViewport ? 'Oto' : `Oto: ${isAutoResearchOn ? 'Açık' : 'Kapalı'}`}</span>
               </button>
 
               <button
@@ -745,14 +612,14 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   sound.playClick();
                   onOpenAdvantages();
                 }}
-                className={`min-h-[44px] ${isCompactViewport ? 'min-w-[40px] px-1.5' : 'min-w-[44px] px-2'} py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                className={`${isCompactViewport ? 'min-h-[34px] px-2 text-[9.5px]' : 'min-h-[40px] px-2.5 text-[10.5px]'} py-1 rounded-md font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
                   unspentAdvPoints > 0
                     ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow'
                     : 'bg-[#1a150f] border-[#caa15a]/35 text-[#e0b86e] hover:bg-[#241d15]'
                 }`}
               >
                 <AoH3PaintedEmblem id="legacy" size="2xs" />
-                  <span className={isCompactViewport ? 'sr-only' : ''}>Avantajlar</span>
+                <span>{isCompactViewport ? 'Avantaj' : 'Avantajlar'}</span>
                 {unspentAdvPoints > 0 && (
                   <span className="px-1 py-0.5 rounded bg-[#14100c] text-[#e0b86e] font-mono-num text-[9.5px] font-extrabold leading-none">
                     +{unspentAdvPoints}
@@ -770,7 +637,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     key={z}
                     type="button"
                     onClick={() => setZoomLevel(z)}
-                    className={`min-h-[44px] ${isCompactViewport ? 'min-w-[32px] px-1' : 'min-w-[40px] px-1.5'} rounded text-[9.5px] font-mono-num font-bold cursor-pointer transition-colors ${
+                    className={`${isCompactViewport ? 'min-h-[30px] min-w-[30px] px-1' : 'min-h-[36px] min-w-[38px] px-1.5'} rounded text-[9.5px] font-mono-num font-bold cursor-pointer transition-colors ${
                       zoomLevel === z
                         ? 'bg-[#caa15a] text-[#14100c]'
                         : 'text-[#b8a990] hover:text-white'
@@ -789,7 +656,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   sound.playClick();
                   onClose();
                 }}
-                className="min-h-[44px] min-w-[44px] px-2 py-1 rounded-md bg-[#1d1610] hover:bg-[#2a2016] border border-[#caa15a]/45 text-[10.5px] font-bold text-[#f3ead7] flex items-center gap-1 cursor-pointer"
+                className={`${isCompactViewport ? 'min-h-[34px] min-w-[34px] px-2' : 'min-h-[40px] min-w-[40px] px-2.5'} py-1 rounded-md bg-[#1d1610] hover:bg-[#2a2016] border border-[#caa15a]/45 text-[10.5px] font-bold text-[#f3ead7] flex items-center gap-1 cursor-pointer`}
               >
                 <X className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Kapat</span>
@@ -798,10 +665,22 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           </div>
         </header>
 
-        {/* Spacious AoH-inspired landscape canvas: no branch table or era header rails. */}
+        <TechTreeQuickNavBar
+          visibleBranches={visibleBranches}
+          quickEraStops={quickEraStops}
+          isCompactViewport={isCompactViewport}
+          effectiveMonthly={effectiveMonthly}
+          monthlyCap={monthlyCap}
+          onJumpBranch={scrollToBranch}
+          onJumpEra={scrollToTier}
+          onFocusActive={focusActiveOrAvailableTech}
+        />
+
+        {/* Spacious AoH-inspired landscape canvas with smooth drag & touch pan */}
         <div
           ref={scrollRef}
           data-testid="fullscreen-tech-tree-canvas"
+          onWheel={handleCanvasWheel}
           onMouseDown={handleCanvasMouseDown}
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}

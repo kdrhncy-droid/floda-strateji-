@@ -5,6 +5,12 @@ import {
   computeCivilizationLegacyModifiers,
   computeInvestInProvinceEconomyCost,
 } from '../civilizationLegacyEngine';
+import {
+  computeEmpireEconomyScale,
+  DOMESTIC_TRADE_COEFF,
+  PRODUCTION_INCOME_COEFF,
+  TAX_INCOME_COEFF,
+} from './economyBalanceConstants';
 
 export interface ProvinceEconomyInvestmentRoi {
   goldCost: number;
@@ -52,10 +58,7 @@ export function estimateProvinceEconomyInvestmentRoi(
     effectiveProvs = Math.max(1, sum);
   }
 
-  const empireScaleFactor =
-    effectiveProvs <= 2
-      ? 1.0
-      : Math.max(0.18, 1.56 / Math.pow(effectiveProvs, 0.68));
+  const empireScaleFactor = computeEmpireEconomyScale(effectiveProvs);
 
   const nextInvested = Math.min(maxCap, currentInvested + gainGdp);
   const actualDelta = Math.max(1, nextInvested - currentInvested);
@@ -80,9 +83,9 @@ export function estimateProvinceEconomyInvestmentRoi(
   // conversion remains an estimate because national rounding, blockades and event modifiers
   // can shift the exact daily treasury change. Miras is intentionally not converted to Gold.
   const estimatedIncomeWeight =
-    0.42 * taxRateFactor * legMods.taxMult * (1 + mintTaxFrac) +
-    0.34 * legMods.productionMult +
-    0.16 * legMods.tradeMult;
+    TAX_INCOME_COEFF * taxRateFactor * legMods.taxMult * (1 + mintTaxFrac) +
+    PRODUCTION_INCOME_COEFF * legMods.productionMult +
+    DOMESTIC_TRADE_COEFF * legMods.tradeMult;
   const rawDailyGain =
     marginalDailyGdp * assimilationEfficiency * empireScaleFactor * estimatedIncomeWeight;
   const estimatedDailyGoldGain =

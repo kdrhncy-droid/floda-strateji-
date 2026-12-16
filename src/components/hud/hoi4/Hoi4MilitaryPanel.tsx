@@ -8,6 +8,7 @@ import {
   computeNationManpowerCap,
   computeNationRegimentStats,
 } from '../../../engine/simulationEngine';
+import { getUnifiedActiveTroops } from '../../../engine/core/menuStatsLedger';
 import { computeNationNavalUpkeep } from '../../../engine/navalFleetEngine';
 import { computeNationIndustrialEquipmentProfile } from '../../../engine/industrialEquipmentEngine';
 import { cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
@@ -160,15 +161,15 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
     () => seaArmies.filter((s) => s.ownerId === playerNation.id && s.troops > 0),
     [seaArmies, playerNation.id]
   );
-  const totalStandingArmy = useMemo(
-    () =>
+  const totalStandingArmy = useMemo(() => {
+    const fallbackArmy =
       allPlayerArmies.reduce((s, t) => s + t.garrison, 0) +
       playerSeaArmies.reduce((s, a) => s + a.troops, 0) +
       relevantMovements
         .filter((m) => m.ownerId === playerNation.id)
-        .reduce((s, m) => s + m.troops, 0),
-    [allPlayerArmies, playerSeaArmies, relevantMovements, playerNation.id]
-  );
+        .reduce((s, m) => s + m.troops, 0);
+    return getUnifiedActiveTroops(playerEconomy, fallbackArmy);
+  }, [allPlayerArmies, playerSeaArmies, relevantMovements, playerNation.id, playerEconomy]);
   const regimentStats = useMemo(
     () => computeNationRegimentStats(playerNation, ownedProvinces, totalStandingArmy, gameMode),
     [playerNation, ownedProvinces, totalStandingArmy, gameMode]
@@ -187,7 +188,7 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
           )
         )
       )
-    : 96;
+    : 100;
 
   const capitalDisplayName = useMemo(() => {
     const capT = playerNation.capitalTerritoryId
@@ -209,11 +210,11 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
       {/* Top KPI Telemetry Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-md bg-[#11161f] border border-slate-700/80 p-2.5 font-mono-num">
         <div>
-          <div className="text-[9.5px] uppercase text-slate-400">Toplam Ordu</div>
+          <div className="text-[9.5px] uppercase text-slate-400">Ordu / İkmal</div>
           <div className="text-sm font-extrabold text-white">
             {formatTroopsShort(totalStandingArmy)}{' '}
             <span className="text-[10px] font-semibold text-slate-400">
-              / {formatTroopsShort(manpowerCap)}
+              / {formatTroopsShort(nationalSupply?.totalCapacity ?? manpowerCap)}
             </span>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import { Nation, Territory } from "../../types/game";
+import { INVESTED_GDP_EXPONENT, INVESTED_GDP_FACTOR } from "./economyBalanceConstants";
 
 export interface ProvinceDevelopmentBreakdown {
   developmentScore: number;
@@ -169,7 +170,7 @@ export function calculateProvinceDevelopment(
   const techInvestmentMult = getCachedTechInvestmentMult(ownerNation);
 
   const rawTotalMult = buildingInvestmentMult * techInvestmentMult;
-  const temperedTotalMult = applyDiminishingReturns(rawTotalMult, 2.35);
+  const temperedTotalMult = applyDiminishingReturns(rawTotalMult, 2.0, 0.42, 3.0);
   const totalInvestmentMult = Math.round(temperedTotalMult * 100) / 100;
   const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
 
@@ -182,7 +183,7 @@ export function calculateProvinceDevelopment(
   const rawInvested = Math.max(0, territory.economyInvested || 0);
   const coreUninvestedGdp = Math.max(8, baseGdp - rawInvested);
   const temperedInvestedGdp = Math.round(
-    Math.pow(rawInvested, 0.85) * 0.72
+    Math.pow(rawInvested, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR
   );
   const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvestedGdp;
   const rawGdpBldBonus =
@@ -193,7 +194,7 @@ export function calculateProvinceDevelopment(
     (bld.roadNetwork || 0) * 0.06 +
     (bld.highSchool || 0) * 0.05 +
     (bld.nationalMuseum || 0) * 0.04;
-  const temperedGdpBldBonus = applyDiminishingReturns(rawGdpBldBonus, 0.45);
+  const temperedGdpBldBonus = applyDiminishingReturns(rawGdpBldBonus, 0.45, 0.45, 0.85);
   const effectiveDailyGdp = Math.max(
     15,
     Math.round(

@@ -160,30 +160,30 @@ export interface NationEconomyBreakdown {
 // repair gangs, a university needs stipends — and every province costs a base governance fee. Both are
 // reduced by courthouses / capital palace (−) and adm_10 / adm_11 (−), so administration tech pays off.
 export const BUILDING_MAINTENANCE_GOLD_PER_LEVEL: Record<keyof TerritoryBuildings, number> = {
-  factory: 0.7,
-  barracks: 0.5,
-  fortress: 1.2,
-  university: 1.3,
-  tradeHub: 0.9,
-  supplyDepot: 0.4,
-  shipyard: 1.4,
-  mint: 1.2,
-  granary: 0.4,
-  school: 0.4,
-  highSchool: 0.65,
-  capitalPalace: 2.8,
-  armyHearth: 0.65,
-  artilleryFoundry: 1.4,
-  courthouse: 0.6,
-  roadNetwork: 0.8,
-  observatory: 1.2,
-  monument: 1.0,
-  nationalMuseum: 1.3,
-  powerPlant: 0, hospital: 0.85, policeStation: 0.75, ...ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
+  factory: 0.45,
+  barracks: 0.35,
+  fortress: 0.75,
+  university: 0.8,
+  tradeHub: 0.55,
+  supplyDepot: 0.25,
+  shipyard: 0.85,
+  mint: 0.75,
+  granary: 0.25,
+  school: 0.25,
+  highSchool: 0.4,
+  capitalPalace: 1.75,
+  armyHearth: 0.4,
+  artilleryFoundry: 0.85,
+  courthouse: 0.4,
+  roadNetwork: 0.5,
+  observatory: 0.75,
+  monument: 0.6,
+  nationalMuseum: 0.8,
+  powerPlant: 0, hospital: 0.55, policeStation: 0.45, ...ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
 };
 /** Provinces a court administers directly without extra bureaucracy. */
 export const FREE_GOVERNED_PROVINCES = 12;
-export const PROVINCE_GOVERNANCE_GOLD_PER_DAY = 2.4;
+export const PROVINCE_GOVERNANCE_GOLD_PER_DAY = 1.15;
 export const DENSE_DISTRICT_GOVERNANCE_FACTOR = 0.25;
 
 export function getEffectiveMaintenanceLevelWeight(level: number): number {
@@ -252,24 +252,7 @@ export function calculateInfrastructureUpkeep(
   };
 }
 
-/**
- * Daily cost of unassimilated territory. Large empires receive a floor-capped
- * discount so colonial administration remains a cost without bankrupting every
- * country whose map footprint is large.
- */
-export function calculateOverextensionUpkeep(
-  unassimilatedProvinceCount: number,
-  effectiveProvinces: number,
-  adminCostMult: number
-): number {
-  const provinceCount = Math.max(0, unassimilatedProvinceCount);
-  if (provinceCount === 0) return 0;
-  const sizeMultiplier = Math.max(
-    0.3,
-    Math.min(1, 12 / Math.max(12, effectiveProvinces))
-  );
-  return Math.round(provinceCount * 4.5 * adminCostMult * sizeMultiplier);
-}
+export { calculateOverextensionUpkeep, OVEREXTENSION_GOLD_PER_PROVINCE } from "./core/economyBalanceConstants";
 
 type ResourceEconomicEffect = {
   taxPct?: number;
@@ -309,6 +292,7 @@ import {
   calculateProvinceDevelopment,
   type ProvinceDevelopmentBreakdown,
 } from "./core/provinceDevelopmentCalc";
+import { calculateOverextensionUpkeep, CARAVAN_TRADE_SCALE_LARGE, CARAVAN_TRADE_SCALE_SMALL, computeEmpireEconomyScale, dampenStackedIncomeMultiplier, DOMESTIC_TRADE_COEFF, PRODUCTION_INCOME_COEFF, STRAIT_TOLL_SCALE_LARGE, STRAIT_TOLL_SCALE_SMALL, TAX_INCOME_COEFF } from "./core/economyBalanceConstants";
 import {
   computeNationEconomySummary,
   type NationEconomyInvestmentLine,
@@ -610,10 +594,7 @@ export function calculateNationEconomy(
     1,
     ownedTerritories.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.12 : 1), 0)
   );
-  const empireScale =
-    effectiveEmpireProvs <= 2
-      ? 1.0
-      : Math.max(0.18, 1.56 / Math.pow(effectiveEmpireProvs, 0.68));
+  const empireScale = computeEmpireEconomyScale(effectiveEmpireProvs);
   const mintTaxBase = mintTaxBoost * empireScale;
   baseProduction = baseProduction * empireScale;
 
@@ -685,14 +666,17 @@ export function calculateNationEconomy(
 
   const crimeProfile = computeNationCrimeProfile(nation, allHeldTerritories);
 
+  const stackedTaxBonusMult = dampenStackedIncomeMultiplier(
+    taxTechMult * legMods.taxMult * advMods.taxProductionMult * focusMods.taxMult,
+    1.65,
+    0.42,
+    2.55
+  );
   const rawTaxIncome = Math.round(
     (baseProduction + mintTaxBase) *
-      0.42 *
+      TAX_INCOME_COEFF *
       taxRateFactor *
-      taxTechMult *
-      legMods.taxMult *
-      advMods.taxProductionMult *
-      focusMods.taxMult *
+      stackedTaxBonusMult *
       difficultyIncomeMult *
       warEconomyDrag
   );
@@ -707,13 +691,16 @@ export function calculateNationEconomy(
   const energyProfile = computeNationEnergyProfile(nation, ownedTerritories);
   const civilianIncomeMult = computeCivilianIncomeMult(nation.militaryFactoryShare);
 
+  const stackedProdBonusMult = dampenStackedIncomeMultiplier(
+    prodMult * legMods.productionMult * advMods.taxProductionMult * focusMods.productionMult,
+    1.65,
+    0.42,
+    2.55
+  );
   const rawProductionIncome = Math.round(
     baseProduction *
-      0.34 *
-      prodMult *
-      legMods.productionMult *
-      advMods.taxProductionMult *
-      focusMods.productionMult *
+      PRODUCTION_INCOME_COEFF *
+      stackedProdBonusMult *
       difficultyIncomeMult *
       warEconomyDrag *
       energyProfile.productionMultiplier *
@@ -741,28 +728,29 @@ export function calculateNationEconomy(
   // Normalize tradeHubBonus & shipyardBonus per province + soft cap so spamming 10 ports doesn't give +480% trade in 1 year
   const provDivisor = Math.max(3, effectiveEmpireProvs);
   const normalizedTradeInfra = Math.min(
-    0.72,
-    (tradeHubBonus / provDivisor) * 2.4 + Math.min(0.28, tradeHubBonus * 0.06)
+    0.65,
+    (tradeHubBonus / provDivisor) * 2.1 + Math.min(0.24, tradeHubBonus * 0.05)
   );
   const normalizedShipyardInfra = Math.min(
-    0.58,
-    (shipyardBonus / provDivisor) * 2.2 + Math.min(0.24, shipyardBonus * 0.05)
+    0.5,
+    (shipyardBonus / provDivisor) * 1.9 + Math.min(0.2, shipyardBonus * 0.04)
   );
 
-  let tradeMult =
+  let rawTradeMult =
     1 +
     normalizedTradeInfra +
     normalizedShipyardInfra +
-    Math.min(0.7, tradeAgreementCount * 0.12) +
+    Math.min(0.6, tradeAgreementCount * 0.1) +
     resourceEffects.tradePct / 100 +
     rulerMods.tradeMultDelta;
-  if (unlockedTechs.includes('eco_3')) tradeMult += 0.3;
-  if (unlockedTechs.includes('eco_4b')) tradeMult += 0.18;
-  if (unlockedTechs.includes('eco_6b')) tradeMult += 0.25;
-  if (unlockedTechs.includes('eco_8b')) tradeMult += 0.25;
-  if (unlockedTechs.includes('eco_9b')) tradeMult += 0.25;
-  if (enactedReforms.includes('ref_free_trade_zones')) tradeMult += 0.2;
-  tradeMult *= legMods.tradeMult * focusMods.tradeMult;
+  if (unlockedTechs.includes('eco_3')) rawTradeMult += 0.24;
+  if (unlockedTechs.includes('eco_4b')) rawTradeMult += 0.15;
+  if (unlockedTechs.includes('eco_6b')) rawTradeMult += 0.2;
+  if (unlockedTechs.includes('eco_8b')) rawTradeMult += 0.2;
+  if (unlockedTechs.includes('eco_9b')) rawTradeMult += 0.2;
+  if (enactedReforms.includes('ref_free_trade_zones')) rawTradeMult += 0.18;
+  rawTradeMult *= legMods.tradeMult * focusMods.tradeMult;
+  const tradeMult = dampenStackedIncomeMultiplier(rawTradeMult, 1.6, 0.4, 2.45);
 
   const embargoResistance = unlockedTechs.includes('sci_2') ? 0.5 : 1.0;
   const embargoFactor = Math.max(
@@ -771,7 +759,7 @@ export function calculateNationEconomy(
   );
 
   const baseDomesticTrade = Math.round(
-    baseProduction * 0.16 * tradeMult * embargoFactor
+    baseProduction * DOMESTIC_TRADE_COEFF * tradeMult * embargoFactor
   );
   const tradeDetails = calculateNationTradeAndStraits({
     nationId: nation.id,
@@ -782,19 +770,19 @@ export function calculateNationEconomy(
     wars,
   });
   let maritimeTradeTechMult = 1.0;
-  if (unlockedTechs.includes('eco_5')) maritimeTradeTechMult += 0.25;
-  if (unlockedTechs.includes('eco_6b')) maritimeTradeTechMult += 0.25;
-  if (unlockedTechs.includes('mil_3b')) maritimeTradeTechMult += 0.12;
-  if (unlockedTechs.includes('sci_3b')) maritimeTradeTechMult += 0.15;
+  if (unlockedTechs.includes('eco_5')) maritimeTradeTechMult += 0.2;
+  if (unlockedTechs.includes('eco_6b')) maritimeTradeTechMult += 0.2;
+  if (unlockedTechs.includes('mil_3b')) maritimeTradeTechMult += 0.1;
+  if (unlockedTechs.includes('sci_3b')) maritimeTradeTechMult += 0.12;
+  const straitScale =
+    ownedTerritories.length > 6 ? STRAIT_TOLL_SCALE_LARGE : STRAIT_TOLL_SCALE_SMALL;
+  const caravanScale =
+    ownedTerritories.length > 6 ? CARAVAN_TRADE_SCALE_LARGE : CARAVAN_TRADE_SCALE_SMALL;
   const straitTollIncome = Math.round(
-    tradeDetails.straitTollIncome *
-      (ownedTerritories.length > 6 ? 0.65 : 1) *
-      maritimeTradeTechMult
+    tradeDetails.straitTollIncome * straitScale * maritimeTradeTechMult
   );
   const caravanTradeIncome = Math.round(
-    tradeDetails.caravanTradeIncome *
-      (ownedTerritories.length > 6 ? 0.65 : 1) *
-      maritimeTradeTechMult
+    tradeDetails.caravanTradeIncome * caravanScale * maritimeTradeTechMult
   );
   const seizedBlockadeIncome = tradeDetails.seizedBlockadeIncome;
   const blockadePenaltyLoss = tradeDetails.blockadePenaltyLoss;

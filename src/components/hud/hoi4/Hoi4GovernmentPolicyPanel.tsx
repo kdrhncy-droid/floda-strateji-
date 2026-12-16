@@ -399,7 +399,10 @@ export const Hoi4GovernmentPolicyPanel: React.FC<CommandDrawersProps> = ({
               className="min-h-[34px] px-1.5 rounded bg-[#18202c] hover:bg-slate-700 border border-sky-400/50 text-sky-100 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer"
             >
               <ScienceBeakerEmblem className="w-3.5 h-3.5" />
-              <span>Bilim ({playerNation.unlockedTechs.length}/{activeTechTree.length})</span>
+              <span>
+                Bilim ({playerNation.unlockedTechs.length}/
+                {activeTechTree.filter((tech) => !tech.repeatable).length})
+              </span>
             </button>
           )}
           {onOpenLegacyModal && (

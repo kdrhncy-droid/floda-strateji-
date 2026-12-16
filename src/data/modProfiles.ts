@@ -20,6 +20,12 @@ export interface ModProfile extends ModThemeManifest {
 export const ORIGINAL_MOD_PROFILE_ID = 'original';
 export const MODERN_UI_PROFILE_ID = 'modern-command';
 export const HOI4_HYBRID_PROFILE_ID = 'hoi4-hybrid-trial';
+/**
+ * Temporarily disables alternative UI mods (Modern / HOI4 / user themes) so the
+ * game stays locked to FLODA Original while core gameplay and HUD are refined.
+ * Flip to `true` to re-enable the Mod Library and alternate HUD profiles later.
+ */
+export const UI_MODS_ENABLED = false;
 export const MOD_PROFILE_CHANGE_EVENT = 'floda:mod-profiles-changed';
 export const MAX_USER_MOD_PROFILES = 8;
 export const MAX_MANIFEST_BYTES = 32 * 1024;
@@ -239,6 +245,15 @@ export function getActiveModProfile(): ModProfile {
     getInstalledModProfiles().find((profile) => profile.id === savedId) ||
     BUILT_IN_MOD_PROFILES[0]
   );
+}
+
+/**
+ * Runtime profile used by the live UI. Always enforces FLODA Original while
+ * `UI_MODS_ENABLED` is false, even if an earlier session stored another mod ID.
+ */
+export function getRuntimeActiveModProfile(): ModProfile {
+  if (!UI_MODS_ENABLED) return BUILT_IN_MOD_PROFILES[0];
+  return getActiveModProfile();
 }
 
 export function setActiveModProfile(id: string): boolean {

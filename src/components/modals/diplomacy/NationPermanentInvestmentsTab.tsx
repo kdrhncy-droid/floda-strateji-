@@ -25,6 +25,10 @@ import {
   computeResearchAcademyInvestmentCost,
   getNationLegacyPoints,
 } from '../../../engine/civilizationLegacyEngine';
+import {
+  computeNationConstructionCapacity,
+  MAX_CONSTRUCTION_SITES,
+} from '../../../engine/energyAndConstructionEngine';
 import { sound } from '../../../utils/soundEngine';
 import { INVESTMENT_ARTWORK_ASSETS } from '../../../assets/aoh3MediaCatalog';
 
@@ -102,6 +106,7 @@ export const NationPermanentInvestmentsTab: React.FC<
   const militaryCost = computeMilitaryAcademyInvestmentCost(nation);
   const logisticsCost = computeLogisticsInvestmentCost(nation);
   const constructionCost = computeConstructionOfficeInvestmentCost(nation);
+  const constructionCap = computeNationConstructionCapacity(nation, territories);
 
   // Capital investment tier is already shown on the card badge (`tier/maxTier`) and the
   // upgrade button; repeating the unrelated research-era capital level as "(Sv.X)" in the
@@ -253,8 +258,8 @@ export const NationPermanentInvestmentsTab: React.FC<
       legacyCost: constructionCost.legacyCost,
       activeEffect:
         constructionCost.currentTier > 0
-          ? `+${constructionCost.currentTier} Eşzamanlı Şantiye Kapasitesi`
-          : 'Aynı anda yürütülen şantiye sayısını artırır',
+          ? `Şantiye ${constructionCap.activeCount}/${constructionCap.maxConcurrent} (+${constructionCost.currentTier} Teşkilat · Azami ${MAX_CONSTRUCTION_SITES})`
+          : `Şantiye ${constructionCap.activeCount}/${constructionCap.maxConcurrent} · Azami ${MAX_CONSTRUCTION_SITES}`,
       nextDelta: '+1 Eşzamanlı Şantiye',
       expandableByTech: true,
       onUpgrade: readOnly ? undefined : onInvestInConstructionOffice,

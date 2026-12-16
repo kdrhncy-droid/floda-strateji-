@@ -78,10 +78,10 @@ test('Gerçekçi Giderler: every building level pays daily maintenance and provi
 });
 
 test('overextension upkeep scales with effective provinces and matches player/AI expense paths', () => {
-  assert.equal(calculateOverextensionUpkeep(4, 12, 1), 18);
-  assert.equal(calculateOverextensionUpkeep(4, 24, 1), 9);
-  assert.equal(calculateOverextensionUpkeep(4, 60, 1), 5);
-  assert.equal(calculateOverextensionUpkeep(4, 60, 0.8), 4);
+  assert.equal(calculateOverextensionUpkeep(4, 12, 1), 7);
+  assert.equal(calculateOverextensionUpkeep(4, 24, 1), 4);
+  assert.equal(calculateOverextensionUpkeep(4, 60, 1), 1);
+  assert.equal(calculateOverextensionUpkeep(4, 60, 0.8), 1);
   assert.equal(calculateOverextensionUpkeep(0, 60, 1), 0);
 
   const nation = mkFaz3Nation('A', { name: 'Krallık', capitalTerritoryId: 'P0' });
@@ -152,7 +152,7 @@ test('Gerçekçi Giderler: the itemised infrastructure bill is part of the natio
   assert.equal(plainEcon.infrastructureUpkeep, 0, 'two directly-governed provinces without buildings pay no infrastructure bill');
   assert.ok(builtEcon.buildingMaintenanceUpkeep > 0);
   assert.equal(builtEcon.governanceUpkeep, 0);
-  assert.ok(builtEcon.infrastructureUpkeep >= 8, `10 building levels must cost a visible amount (got ${builtEcon.infrastructureUpkeep})`);
+  assert.ok(builtEcon.infrastructureUpkeep >= 5, `10 building levels must cost a visible amount (got ${builtEcon.infrastructureUpkeep})`);
   assert.equal(
     builtEcon.netDailyGold,
     builtEcon.taxIncome + builtEcon.productionIncome + builtEcon.tradeIncome +
@@ -163,7 +163,7 @@ test('Gerçekçi Giderler: the itemised infrastructure bill is part of the natio
   // Buildings also earn, so compare the expense side only: the built realm pays strictly more upkeep
   const plainExpense = plainEcon.militaryUpkeep + plainEcon.infrastructureUpkeep + plainEcon.inflationPenalty;
   const builtExpense = builtEcon.militaryUpkeep + builtEcon.infrastructureUpkeep + builtEcon.inflationPenalty;
-  assert.ok(builtExpense > plainExpense + 8, `built realm must pay more (plain ${plainExpense} → built ${builtExpense})`);
+  assert.ok(builtExpense > plainExpense + 5, `built realm must pay more (plain ${plainExpense} → built ${builtExpense})`);
 
   // Rebel-held provinces are not administered (and not billed)
   const revolt = calculateNationEconomy(

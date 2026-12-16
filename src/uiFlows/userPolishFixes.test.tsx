@@ -390,15 +390,12 @@ test('landscape command rail keeps all labeled actions and preserves Investment 
     'Eyalet',
     'Ekonomi',
     'Yatırım',
-    'Nüfus',
-    'Verim',
-    'Güç',
     'İnşaat',
     'Diplomasi',
     'Yönetim',
   ];
   const buttons = [...container.querySelectorAll('.modern-rail-item')];
-  assert.equal(buttons.length, expectedLabels.length, 'all existing command-rail actions remain mounted');
+  assert.equal(buttons.length, expectedLabels.length, 'all six streamlined command-rail actions remain mounted');
   for (const [index, label] of expectedLabels.entries()) {
     assert.equal(buttons[index].querySelector('.modern-rail-label')?.textContent, label);
   }
@@ -412,7 +409,22 @@ test('landscape command rail keeps all labeled actions and preserves Investment 
   await act(async () => {
     investmentButton!.click();
   });
-  assert.equal(openedTab, 'ECONOMY_INVEST', 'Investment keeps its original tab behavior');
+  assert.equal(openedTab, 'ECONOMY_INVEST', 'Investment opens the unified Investment Hub');
+
+  await act(async () => {
+    root.render(
+      React.createElement(BottomNavBar, {
+        activeTab: 'POPULATION_GROWTH',
+        activeWarCount: 0,
+        isNationalFocusIdle: false,
+        onSetActiveTab: (tab) => {
+          openedTab = tab;
+        },
+      })
+    );
+  });
+  const activeInvestBtn = container.querySelector('[data-testid="nav-tab-economy_invest"]') as HTMLButtonElement | null;
+  assert.equal(activeInvestBtn?.getAttribute('aria-pressed'), 'true', 'Yatırım highlights for sub-investment modes');
 
   await act(async () => {
     root.unmount();

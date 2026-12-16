@@ -422,7 +422,8 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         ctx.nextNations,
         ctx.nextTerritories,
         playerNationId,
-        aiOwnedByOwner
+        aiOwnedByOwner,
+        ctx.campaignDifficulty
       )
     ) {
       ctx.nationsCloned = true;
@@ -464,6 +465,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       humanNationIds: ctx.humanNationIdSet,
       atWarByNation: warNationIds,
       ownedByOwner: aiOwnedByOwner,
+      campaignDifficulty: ctx.campaignDifficulty,
     });
     if (aiPopulationInvestments.changed) {
       ctx.nextNations = aiPopulationInvestments.nations;
@@ -481,6 +483,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       humanNationIds: ctx.humanNationIdSet,
       atWarByNation: warNationIds,
       ownedByOwner: aiOwnedByOwner,
+      campaignDifficulty: ctx.campaignDifficulty,
     });
     if (aiEconomyInvestments.changed) {
       ctx.nextNations = aiEconomyInvestments.nations;

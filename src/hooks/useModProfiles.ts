@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  getActiveModProfile,
+  BUILT_IN_MOD_PROFILES,
   getContrastingTextColor,
   getInstalledModProfiles,
+  getRuntimeActiveModProfile,
   HOI4_HYBRID_PROFILE_ID,
   MOD_PROFILE_CHANGE_EVENT,
   MODERN_UI_PROFILE_ID,
+  UI_MODS_ENABLED,
   type ModProfile,
 } from '../data/modProfiles';
 import { getModernAccentPreset } from '../data/modernModFeatures';
@@ -17,18 +19,26 @@ export interface ModProfilesState {
   activeProfile: ModProfile;
 }
 
-export function useModProfiles(): ModProfilesState {
-  const [state, setState] = useState<ModProfilesState>(() => ({
+function readRuntimeModState(): ModProfilesState {
+  if (!UI_MODS_ENABLED) {
+    return {
+      profiles: [BUILT_IN_MOD_PROFILES[0]],
+      activeProfile: BUILT_IN_MOD_PROFILES[0],
+    };
+  }
+  return {
     profiles: getInstalledModProfiles(),
-    activeProfile: getActiveModProfile(),
-  }));
+    activeProfile: getRuntimeActiveModProfile(),
+  };
+}
+
+export function useModProfiles(): ModProfilesState {
+  const [state, setState] = useState<ModProfilesState>(readRuntimeModState);
 
   useEffect(() => {
+    if (!UI_MODS_ENABLED) return;
     const refresh = () => {
-      setState({
-        profiles: getInstalledModProfiles(),
-        activeProfile: getActiveModProfile(),
-      });
+      setState(readRuntimeModState());
     };
     window.addEventListener(MOD_PROFILE_CHANGE_EVENT, refresh);
     window.addEventListener('storage', refresh);

@@ -13,6 +13,10 @@ import {
   SpeedLevel,
 } from '../../types/game';
 import { formatGameDate, NationEconomyBreakdown } from '../../engine/simulationEngine';
+import {
+  buildNationBudgetLedger,
+  formatMonthlyManpowerGrowthLabel,
+} from '../../engine/core/menuStatsLedger';
 import { ADVISOR_SLOTS } from '../../engine/courtAdvisorsEngine';
 import { getGlobalSeasonalWeatherHeadline } from '../../engine/seasonalWeatherEngine';
 import { cleanNationName } from '../../utils/formatters';
@@ -195,10 +199,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     playerNation.manpower >= 100_000
       ? `${Math.round(playerNation.manpower / 1000)}B`
       : `${(playerNation.manpower / 1000).toFixed(1)}B`;
-  const manpowerGrowthLabel =
-    playerEconomy.dailyManpower >= 1000
-      ? `${(playerEconomy.dailyManpower / 1000).toFixed(1)}B`
-      : `${Math.round(playerEconomy.dailyManpower)}`;
+  const manpowerGrowthLabel = formatMonthlyManpowerGrowthLabel(
+    playerEconomy.dailyManpower
+  );
   const researchMonthlyLabel =
     playerEconomy.effectiveMonthlyResearch >= 10
       ? `+${Math.round(playerEconomy.effectiveMonthlyResearch)}/${t('common.monthShort')}`
@@ -208,7 +211,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     legacyMonthlyVal >= 10
       ? `+${Math.round(legacyMonthlyVal)}/${t('common.monthShort')}`
       : `+${legacyMonthlyVal.toFixed(1)}/${t('common.monthShort')}`;
-  const monthlyNetGold = Math.round(playerEconomy.netDailyGold * 30);
+  const budgetLedger = buildNationBudgetLedger(playerEconomy, playerNation);
+  const monthlyNetGold = budgetLedger.monthly.netCashflow;
   const monthlyGoldSigned = signed(monthlyNetGold, 0, intlLocale);
 
   const rankDisplay = playerWorldRank ?? 1;

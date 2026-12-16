@@ -68,15 +68,17 @@ export function previewBuildingConcreteImpact(
   const maintenanceGold = Number(
     ((BUILDING_MAINTENANCE_GOLD_PER_LEVEL[building] ?? 0.5) * marginalWeight).toFixed(2)
   );
+  const monthlyMaintenanceGold = Math.max(1, Math.round(maintenanceGold * 30));
   const energyDelta = 0;
 
   const fmt1 = (n: number) =>
     n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  const fmtInt = (n: number) => n.toLocaleString('tr-TR');
 
   let summaryText = '';
   switch (building) {
     case 'airDefenseComplex': {
-      summaryText = `+%22 Savunma · -%5 Savunma Zayiatı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Savunma · -%5 Savunma Zayiatı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'militaryAcademy': {
@@ -84,87 +86,87 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'industrialComplex': {
-      summaryText = `+%18 Üretim · +%15 Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 Üretim · +%15 Bilim · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'centralBankBranch': {
-      summaryText = `+%20 Yerel Vergi · +%10 Ticaret · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%20 Yerel Vergi · +%10 Ticaret · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'researchCenter': {
-      summaryText = `+%30 Bilim · +%12 Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%30 Bilim · +%12 Miras · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'diplomaticEmbassy': {
-      summaryText = `+%14 Miras · -%10 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%14 Miras · -%10 İdare Gideri · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'hospital': {
-      summaryText = `+%18 Nüfus · +%10 İnsan Gücü · -%11 Kayıp · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 Nüfus · +%10 İnsan Gücü · -%11 Kayıp · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'policeStation': {
-      summaryText = `+%15 Asimilasyon · +%8 Vergi Verimi · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%15 Asimilasyon · +%8 Vergi Verimi · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'barracks': {
-      summaryText = `+%15 İnsan Gücü · +%18 Asker Havuzu · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%15 İnsan Gücü · +%18 Asker Havuzu · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'armyHearth': {
-      summaryText = `-%12 Ordu Bakımı · -%15 Eğitim Süresi · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `-%12 Ordu Bakımı · -%15 Eğitim Süresi · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'fortress': {
-      summaryText = `+%16 Şehir Savunması · +%20 Kuşatma Direnci · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%16 Şehir Savunması · +%20 Kuşatma Direnci · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'artilleryFoundry': {
-      summaryText = `+%14 Topçu & Kuşatma · +%10 Üretim · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%14 Topçu & Kuşatma · +%10 Üretim · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'supplyDepot': {
-      summaryText = `+%18 İkmal Kapasitesi · +%15 Kuşatma Dayanımı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 İkmal Kapasitesi · +%15 Kuşatma Dayanımı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'school': {
-      summaryText = `+%10 Bilim · +%10 Asimilasyon · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%10 Bilim · +%10 Asimilasyon · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'highSchool': {
-      summaryText = `+%16 Bilim · +%8 Üretim · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%16 Bilim · +%8 Üretim · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'university': {
-      summaryText = `+%24 Bilim · +%12 Araştırma Tavanı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%24 Bilim · +%12 Araştırma Tavanı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'observatory': {
-      summaryText = `+%22 Bilim · +%15 Araştırma Tavanı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Bilim · +%15 Araştırma Tavanı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'courthouse': {
-      summaryText = `+%22 Asimilasyon · -%12 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Asimilasyon · -%12 İdare Gideri · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'monument': {
-      summaryText = `+%10 Medeniyet Mirası · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%10 Medeniyet Mirası · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'nationalMuseum': {
-      summaryText = `+%22 Miras · +%10 Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Miras · +%10 Bilim · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'capitalPalace': {
-      summaryText = `+%25 Miras · -%15 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%25 Miras · -%15 İdare Gideri · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'granary': {
-      summaryText = `+%12 Nüfus · +%10 İnsan Gücü · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%12 Nüfus · +%10 İnsan Gücü · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     default: {
-      summaryText = `Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `Üretim +${fmt1(gdpDelta)} · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
   }

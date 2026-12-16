@@ -55,6 +55,7 @@ export function useCampaignRuntimeLoops({
   });
 
   useGameKeyboardShortcuts({
+    portraitBlocked,
     screenState: state.screenState,
     showSystemModal: state.showSystemModal,
     activeCrisis: state.activeCrisis,

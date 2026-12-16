@@ -34,9 +34,11 @@ import { computeNationActiveTroops } from '../../engine/nationalSupplyEngine';
 import {
   calculateNationEconomy,
   computeNationEconomySummary,
+  computeNationRegimentStats,
   getOrCreateRelation,
   isAtWar,
 } from '../../engine/simulationEngine';
+import { buildNationBudgetLedger } from '../../engine/core/menuStatsLedger';
 import {
   EconomySourcesPopover,
   useLongPress,
@@ -306,6 +308,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   ]);
 
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const navalFleets = useGameStore((s) => s.navalFleets);
   const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
   const partnerNationId = useMultiplayerStore((s) => s.partnerNationId);
 
@@ -331,6 +334,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
       campaignDifficulty,
       isPlayer: isPlayerNation,
       battles,
+      navalFleets,
     }
   );
   const economySummary = computeNationEconomySummary(summary.nation, territories);
@@ -355,24 +359,17 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     econ.totalPopulation >= 1000
       ? `${(econ.totalPopulation / 1000).toFixed(1)}M`
       : `${Math.round(econ.totalPopulation)}B`;
-  const netGoldLabel =
-    econ.netDailyGold >= 0
-      ? `+${econ.netDailyGold.toFixed(1)}`
-      : econ.netDailyGold.toFixed(1);
-  const grossDailyIncome =
-    econ.taxIncome +
-    econ.productionIncome +
-    econ.tradeIncome +
-    econ.straitTollIncome +
-    econ.caravanTradeIncome +
-    econ.vassalIncome +
-    econ.seizedBlockadeIncome;
-  const totalDailyExpense =
-    econ.militaryUpkeep +
-    (econ.infrastructureUpkeep || 0) +
-    econ.vassalTributeOut +
-    econ.blockadePenaltyLoss +
-    econ.inflationPenalty;
+  const budgetLedger = buildNationBudgetLedger(econ, summary.nation);
+  const regimentStats = computeNationRegimentStats(
+    summary.nation,
+    territories,
+    summary.totalArmy,
+    gameMode
+  );
+  const monthlyNet = budgetLedger.monthly.netCashflow;
+  const netGoldLabel = `${monthlyNet >= 0 ? '+' : ''}${monthlyNet.toLocaleString('tr-TR')}`;
+  const grossDailyIncome = budgetLedger.monthly.grossIncome;
+  const totalDailyExpense = budgetLedger.monthly.totalOperatingExpense + budgetLedger.monthly.loanInstallment;
 
   const rankIndex = worldRankings.findIndex(
     (r) => r.nation.id === summary.nation.id
@@ -783,7 +780,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 modalTab === 'DIPLOMACY'
                   ? `İlişki Ağı & Paktlar · ${totalActiveDiplomacyCount} Aktif Bağ`
                   : modalTab === 'ECONOMY'
-                  ? `Ekonomi & Bilim · Sv.${techMetrics.techLevel} · ${netGoldLabel}/gün`
+                  ? `Ekonomi & Bilim · Sv.${techMetrics.techLevel} · ${netGoldLabel}/ay`
                   : modalTab === 'INVESTMENTS'
                   ? `Kalıcı Devlet Yatırımları · Başkent: ${capitalName}`
                   : modalTab === 'FORMABLES'
@@ -867,6 +864,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 gameMode={gameMode}
                 econ={econ}
                 economySummary={economySummary}
+                regimentStats={regimentStats}
                 techMetrics={techMetrics}
                 monthlyPopGrowthPct={monthlyPopGrowthPct}
                 capitalName={capitalName}

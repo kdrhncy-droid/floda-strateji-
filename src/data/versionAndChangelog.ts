@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.11.1';
-export const APP_BUILD_DATE = '14 Aralık 2026';
+export const APP_VERSION = '1.11.4';
+export const APP_BUILD_DATE = '16 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -20,10 +20,49 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.4',
+    title: '125 Şantiye Kapasitesi, Teknoloji Hızı Dengesi, Büyük YZ Gelişimi ve Konsey Düzeni',
+    dateLabel: '16 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      '125 Azami Şantiye & Net İnşaat Ekranı: Başlangıç şantiye kapasitesi 15’ten 20’ye, azami sınır 50’den 125’e ve eyalet başı temel yapı yuvası 5’ten 6’ya çıkarıldı. 300+ eyaletli büyük devletler artık ölçekli şantiye kapasitesiyle hızla inşa yapabilir; kartlarda tek tıkla Toplu İnşa, aylık bakım (A/ay) ve Şantiye/Yuva ayrımı eklendi.',
+      'Kartopu Koruması & Teknoloji Hızı Dengesi: Yerel bina GSYH çarpanına üst sınır (+%85) getirildi; bilim binaları, yığılan bilim teknolojileri ve aylık araştırma tavanı dengelenerek yükseltme yaptıkça teknoloji ağacının erken bitmesi önlendi.',
+      'Büyük ve Efsanevi YZ Sürekli Gelişimi: Zor ve Efsanevi modlardaki büyük yapay zekâlar artık ilk 12 eyalet dolunca durmaz; eyalet sayısına göre daha fazla şantiye kullanır, küçük savaşlarda bile kalkınmayı sürdürür ve haftalık eyalet/ulusal yatırımlara devam eder.',
+      'Yatay Teknoloji Ağacı Kontrolleri: Teknoloji kartlarının üzerinden doğrudan parmakla sürükleme, fare tekerleğiyle yatay kaydırma, Dal (Askerî/Ekonomi/İdare/Bilim), Çağ (Ç.1–Ç.12) ve Aktif hızlı zıplama çubuğu eklendi.',
+      'Konsey Rozet Sıralaması: Divan ekranındaki rozetler 5×3 simetrik 15’li düzende yeniden sıralandı; borç için ayrı kasa simgesi ve Yatırımlar sekmesine bağlı Şantiye Kapasitesi rozeti eklendi.',
+    ],
+  },
+  {
+    version: '1.11.3',
+    title: 'Yatay Ekran Zorunluluğu, 6 Sekmeli Sol Komuta ve Tek Kaynaklı İstatistikler',
+    dateLabel: '16 Aralık 2026',
+    isCurrent: false,
+    highlights: [
+      'Yatay Ekran Zorunluluğu: Oyun yalnızca yatay ekranda çalışacak şekilde kilitlendi; cihaz dikey tutulduğunda tam ekran "Yatay Ekrana Çevirin" uyarısı açılır ve aktif sefer güvenle duraklatılır.',
+      '6 Sekmeli Sol Komuta & Birleşik Yatırım Merkezi: Sol menüdeki 9 sekme 6 sade sekmeye indirildi (Eyalet, Ekonomi, Yatırım, İnşaat, Diplomasi, Yönetim). Yatırım paneli içinde Ekonomi, Nüfus, Verim ve İnsan Gücü modları tek anahtarla değiştirilir.',
+      'Tek Kaynaklı Menü İstatistikleri: Üst HUD, Hazine çekmecesi, Divan ve Ülke Diplomasi pencerelerinin tamamı tek aylık bütçe defterine eşitlendi; donanma bakımı ve aktif kredi taksitleri her ekranda birebir aynı yansır.',
+      'İnce Katlanabilir Başlangıç Rehberi: Başlangıç eğitim rehberi haritayı veya mini haritayı kapatmayan, üst HUD altına yerleşen ince ve tek tıkla açılıp kapanabilen yatay bir şeride dönüştürüldü.',
+      'Ana Menü (i) Sürüm Bilgisi: Sürüm numarası, değişiklik geçmişi ve paket metaverisi v1.11.3 güncellemesiyle eşitlendi.',
+    ],
+  },
+  {
+    version: '1.11.2',
+    title: 'Ekonomi Dengesi, Birleşik Üst Bildirimler ve Yeni Oyun Portreleri',
+    dateLabel: '16 Aralık 2026',
+    isCurrent: false,
+    highlights: [
+      'Ekonomi & Kartopu Dengesi: 1440’tan 2026’ya tüm senaryolarda aylık vergi, üretim, ticaret ve boğaz gelirleri ile yığılan bina/teknoloji çarpanları dengelendi; oyuncu ve yapay zekâ artık birkaç yıl içinde aşırı gelirle rakipsizleşmez.',
+      'Tek Merkezli Üst Bildirimler: Sol üstteki terazi kısayolu kaldırılarak tüm bildirimler, diplomatik teklifler ve gündem uyarıları bayrak ve sıralama rozetinin hemen yanındaki tek çan düğmesinde toplandı.',
+      'Yeni Oyun Hükümdar Portreleri: Ülke seçim ekranındaki hükümdar portreleri dikey çerçeve ve üst hizalama ile yenilendi; lider portrelerinin yarım veya kesik görünmesi giderildi.',
+      'FLODA Orijinal Odağı: Arayüz modları ana oyun tutarlılığı tamamlanana kadar geçici olarak devre dışı bırakıldı; tüm arayüz tek ve tutarlı FLODA Orijinal deneyimiyle çalışır.',
+      'Ana Menü (i) Sürüm Bilgisi: Sürüm numarası, değişiklik geçmişi ve paket metaverisi v1.11.2 güncellemesiyle eşitlendi.',
+    ],
+  },
+  {
     version: '1.11.1',
     title: 'Savaş İttifakları ve Ordu Hareketi Düzeltmeleri',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Savaşa Müttefik Çağırma: Yeni bir savaşta çağrılan müttefikler, karşı tarafla olan ateşkes veya saldırmazlık paktı yüzünden koalisyondan sessizce çıkarılmaz; savaşa katılımla uyumsuz paktlar temizlenir. Savaş sürerken sonradan katılım için mevcut ateşkes koruması devam eder.',
       'Çok Duraklı Ordu Hedefi: YZ orduları birden fazla eyalet üzerinden stratejik hedefe ilerlerken son hedef de hareket taahhüdü olarak kaydedilir; aynı hedefe tekrar tekrar yeni taarruz emri verilmesi önlenir.',

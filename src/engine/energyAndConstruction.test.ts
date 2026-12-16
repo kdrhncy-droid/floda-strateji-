@@ -209,11 +209,12 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
       tradeHub: 1,
       barracks: 1,
       fortress: 1,
+      granary: 1,
     }),
   });
   const slots = computeProvinceBuildingSlots(smallCity, nation);
-  assert.equal(slots.usedSlots, 5);
-  assert.equal(slots.maxSlots, 5);
+  assert.equal(slots.usedSlots, 6);
+  assert.equal(slots.maxSlots, 6);
   assert.equal(canAddBuildingToProvinceSlot(smallCity, 'hospital', nation).allowed, false);
   // Upgrading an existing building in a full city is still allowed
   assert.equal(canAddBuildingToProvinceSlot(smallCity, 'factory', nation).allowed, true);
@@ -311,10 +312,12 @@ test('AI construction parity: queues multiple concurrent sites and never builds 
   );
 });
 
-test('Base construction capacity starts at 15, scales naturally, and Şantiye Teşkilatı adds +10 base (up to +20 with tech advantage)', async () => {
+test('Base construction capacity starts at 20, scales naturally up to 125 for 300+ provinces, and Şantiye Teşkilatı adds +10 base (up to +20 with tech advantage)', async () => {
   const { spendTechAdvantagePoint } = await import('./researchAndAdvantagesEngine');
   const { upgradeBuildingDomain, batchUpgradeBuildingDomain } = await import('./actions/provinceDevelopmentActions');
-  const { getEffectiveBuildingMaxLevel } = await import('./energyAndConstructionEngine');
+  const { getEffectiveBuildingMaxLevel, MAX_CONSTRUCTION_SITES } = await import('./energyAndConstructionEngine');
+
+  assert.equal(MAX_CONSTRUCTION_SITES, 125, 'Global maximum construction site cap should be 125');
 
   const baseNation = mkFaz3Nation('C1', {
     treasury: 5_000_000,
@@ -325,7 +328,7 @@ test('Base construction capacity starts at 15, scales naturally, and Şantiye Te
   });
   const oneProv = [mkFaz3Territory('C1_0', { ownerId: 'C1' })];
   const baseCap = computeNationConstructionCapacity(baseNation, oneProv);
-  assert.equal(baseCap.maxConcurrent, 15, 'Base construction site capacity should be 15');
+  assert.equal(baseCap.maxConcurrent, 20, 'Base construction site capacity should be 20');
 
   const manyProvs = Array.from({ length: 35 }, (_, i) =>
     mkFaz3Territory(`C1_P${i}`, { ownerId: 'C1' })
@@ -333,9 +336,26 @@ test('Base construction capacity starts at 15, scales naturally, and Şantiye Te
   const naturalScaledCap = computeNationConstructionCapacity(baseNation, manyProvs);
   assert.equal(
     naturalScaledCap.maxConcurrent,
-    25,
-    '35 provinces should grant 15 base + 10 natural scaling sites = 25'
+    28,
+    '35 provinces should grant 20 base + 8 natural scaling sites = 28'
   );
+
+  // 300+ province empire scales naturally to 95 base and reaches 125 max with office + techs + legacy
+  const megaEmpireProvs = Array.from({ length: 320 }, (_, i) =>
+    mkFaz3Territory(`C1_M${i}`, { ownerId: 'C1' })
+  );
+  const megaBaseCap = computeNationConstructionCapacity(baseNation, megaEmpireProvs);
+  assert.equal(megaBaseCap.maxConcurrent, 95, '300+ provinces should grant 20 base + 75 scale = 95 sites');
+
+  const maxedMegaNation = mkFaz3Nation('C1', {
+    constructionOfficeTier: 20,
+    logisticsInvestmentTier: 10,
+    capitalInvestmentTier: 9,
+    techAdvantages: { MAX_CONSTRUCTION_OFFICE_LEVEL: 5 },
+    unlockedTechs: ['adm_2', 'eco_5', 'adm_6', 'eco_9'],
+  });
+  const maxedMegaCap = computeNationConstructionCapacity(maxedMegaNation, megaEmpireProvs);
+  assert.equal(maxedMegaCap.maxConcurrent, 125, 'Maxed 300+ province empire should hit the 125 cap');
 
   let nations: Record<string, Nation> = { C1: baseNation };
   for (let tier = 1; tier <= 10; tier++) {
@@ -344,7 +364,7 @@ test('Base construction capacity starts at 15, scales naturally, and Şantiye Te
     nations = res.nations!;
     assert.equal(nations.C1.constructionOfficeTier, tier);
     const updatedCap = computeNationConstructionCapacity(nations.C1, oneProv);
-    assert.equal(updatedCap.maxConcurrent, 15 + tier);
+    assert.equal(updatedCap.maxConcurrent, 20 + tier);
   }
 
   const overBaseMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
@@ -364,7 +384,7 @@ test('Base construction capacity starts at 15, scales naturally, and Şantiye Te
     assert.ok(res.nations?.C1, `Expanded Şantiye Teşkilatı tier ${tier} must succeed`);
     nations = res.nations!;
     assert.equal(nations.C1.constructionOfficeTier, tier);
-    assert.equal(computeNationConstructionCapacity(nations.C1, oneProv).maxConcurrent, 15 + tier);
+    assert.equal(computeNationConstructionCapacity(nations.C1, oneProv).maxConcurrent, 20 + tier);
   }
   const overTechMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
   assert.equal(overTechMax.nations, undefined, 'Şantiye Teşkilatı should cap at 20/20 with full tech');
@@ -417,4 +437,65 @@ test('Base construction capacity starts at 15, scales naturally, and Şantiye Te
     building: 'factory',
   });
   assert.ok(batchFacRes.territories?.C2_CAP.constructionQueue?.length, 'Batch upgrade honors expanded max level');
+});
+
+test('Large Legendary AI continuously constructs beyond 6 sites and beyond top 12 provinces', () => {
+  const aiNation = mkFaz3Nation('LEG_EMP', {
+    treasury: 120_000,
+    legacyPoints: 1_200,
+    manpower: 180_000,
+    unlockedTechs: ['eco_1', 'eco_2', 'eco_3', 'sci_1', 'adm_1'],
+    capitalTerritoryId: 'LEG_0',
+  });
+  const terrs: Record<string, Territory> = {};
+  for (let i = 0; i < 65; i++) {
+    // Top 12 provinces are already busy/full so the AI MUST scan beyond top 12!
+    terrs[`LEG_${i}`] = mkFaz3Territory(`LEG_${i}`, {
+      ownerId: 'LEG_EMP',
+      isCapital: i === 0,
+      baseGdp: 200 - i,
+      garrison: 10_000,
+      buildings: mkBuildings(),
+      constructionQueue:
+        i < 12
+          ? [
+              {
+                id: `busy_${i}`,
+                building: 'factory',
+                targetLevel: 1,
+                progressDays: 10,
+                totalDays: 100,
+                goldCost: 300,
+              },
+            ]
+          : [],
+    });
+  }
+  const ownedProvinces = Object.values(terrs);
+  const res = evaluateAiDomesticGovernanceAndBuild({
+    actorId: 'LEG_EMP',
+    actorNation: aiNation,
+    ownedProvinces,
+    nations: { LEG_EMP: aiNation },
+    territories: terrs,
+    relations: {},
+    wars: [],
+    nextTick: 40,
+    stepIndex: 0,
+    gameMode: 'STANDARD_2026',
+    aiAggressiveness: 'AGGRESSIVE',
+    campaignDifficulty: 'LEGENDARY',
+    actorPersonality: 'MERCHANT',
+    actorInAnyWar: false,
+  });
+  assert.ok(res.updatedTerritories, 'Legendary large AI must queue new constructions');
+  const newlyQueued = Object.values(res.updatedTerritories!).filter(
+    (t) =>
+      Number(t.id.replace('LEG_', '')) >= 12 &&
+      (t.constructionQueue?.length ?? 0) > 0
+  );
+  assert.ok(
+    newlyQueued.length > 6,
+    `Legendary 65-province AI should queue > 6 buildings beyond top 12 provinces, got ${newlyQueued.length}`
+  );
 });

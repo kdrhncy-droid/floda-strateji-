@@ -73,7 +73,7 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
                 sound.playClick();
                 setSelectedKey((prev) => (prev === item.key ? null : item.key));
               }}
-              className={`min-h-[52px] py-1.5 px-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
+              className={`min-h-[52px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[44px] py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 px-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
                 isSelected
                   ? 'bg-[#281f14] border-[#e0b86e] shadow-[0_0_12px_rgba(224,184,110,0.25)]'
                   : 'bg-[#15110c] hover:bg-[#1f1912] border-[#c89d54]/30 hover:border-[#c89d54]/60'

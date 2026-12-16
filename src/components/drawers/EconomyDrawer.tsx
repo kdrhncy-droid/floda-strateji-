@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
 import { EconomyIndustryCard } from "./EconomyIndustryCard";
+import { EconomyBudgetLedgerCard } from "./economy/EconomyBudgetLedgerCard";
 import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyInvestCard";
 import { AoH3BulkInvestmentHud } from "./economy/AoH3BulkInvestmentHud";
 import { StraitPolicySection } from "./economy/StraitPolicySection";
@@ -10,9 +11,12 @@ import {
   calculateProvinceDevelopment,
   computeNationEconomySummary,
 } from "../../engine/simulationEngine";
+import {
+  buildNationBudgetLedger,
+  getUnifiedActiveTroops,
+} from "../../engine/core/menuStatsLedger";
 import { estimateProvinceEconomyInvestmentRoi } from "../../engine/core/economyInvestmentRoi";
 import { evaluateActiveStraits } from "../../engine/straitsAndTradeEngine";
-import { formatTroopsShort } from "../../utils/formatters";
 import {
   AoH3GlyphName,
   AoH3GlyphSvg,
@@ -60,13 +64,11 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
     gameMode === "EMPIRES_1683" ||
     gameMode === "SICK_MAN_1876";
   const tradeDetails = playerEconomy.tradeDetails;
-  const domesticTrade = Math.max(
-    0,
-    playerEconomy.tradeIncome -
-      playerEconomy.straitTollIncome -
-      playerEconomy.caravanTradeIncome -
-      playerEconomy.seizedBlockadeIncome
+  const budgetLedger = useMemo(
+    () => buildNationBudgetLedger(playerEconomy, playerNation),
+    [playerEconomy, playerNation]
   );
+  const activeTroopsTotal = getUnifiedActiveTroops(playerEconomy);
   const allWorldStraits = useMemo(
     () => evaluateActiveStraits(territories, wars),
     [territories, wars]
@@ -114,9 +116,9 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           branch: "ECONOMY" as const,
           title: is1440 ? "Hazine-i Hümâyûn" : "Ulusal Hazine & Bütçe",
           subtitle: `${Math.floor(playerNation.treasury).toLocaleString("tr-TR")} A · Net ${
-            playerEconomy.netDailyGold >= 0
-              ? `+${Math.round(playerEconomy.netDailyGold * 30)}`
-              : Math.round(playerEconomy.netDailyGold * 30)
+            budgetLedger.monthly.netCashflow >= 0
+              ? `+${budgetLedger.monthly.netCashflow.toLocaleString("tr-TR")}`
+              : budgetLedger.monthly.netCashflow.toLocaleString("tr-TR")
           } A/ay`,
           icon: "gold" as AoH3GlyphName,
         }
@@ -125,7 +127,12 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           artKey: "TRADE" as const,
           branch: "ECONOMY" as const,
           title: "Stratejik Kaynaklar & Ticaret",
-          subtitle: `${economySummary.resourceSources.length} Kaynak Türü · +${playerEconomy.productionIncome + playerEconomy.tradeIncome} A/g`,
+          subtitle: `${economySummary.resourceSources.length} Kaynak Türü · +${(
+            budgetLedger.monthly.productionIncome +
+            budgetLedger.monthly.domesticTradeIncome +
+            budgetLedger.monthly.straitAndBlockadeIncome +
+            budgetLedger.monthly.caravanTradeIncome
+          ).toLocaleString("tr-TR")} A/ay`,
           icon: "caravan" as AoH3GlyphName,
         }
       : {
@@ -217,17 +224,17 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
             </strong>
           </span>
           <span>
-            Günlük tahsilat{" "}
+            Günlük net{" "}
             <strong
               className={
-                playerEconomy.netDailyGold >= 0
+                budgetLedger.netDailyCashflow >= 0
                   ? "text-emerald-400"
                   : "text-rose-400"
               }
             >
-              {playerEconomy.netDailyGold >= 0
-                ? `+${playerEconomy.netDailyGold}`
-                : playerEconomy.netDailyGold}{" "}
+              {budgetLedger.netDailyCashflow >= 0
+                ? `+${budgetLedger.netDailyCashflow}`
+                : budgetLedger.netDailyCashflow}{" "}
               A/g
             </strong>
           </span>
@@ -235,13 +242,13 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
             Aylık net{" "}
             <strong
               className={
-                playerEconomy.netDailyGold >= 0
+                budgetLedger.monthly.netCashflow >= 0
                   ? "text-emerald-400"
                   : "text-rose-400"
               }
             >
-              {playerEconomy.netDailyGold >= 0 ? "+" : ""}
-              {Math.round(playerEconomy.netDailyGold * 30).toLocaleString("tr-TR")} A/ay
+              {budgetLedger.monthly.netCashflow >= 0 ? "+" : ""}
+              {budgetLedger.monthly.netCashflow.toLocaleString("tr-TR")} A/ay
             </strong>
           </span>
         </div>
@@ -254,155 +261,22 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
             <ModernEconomyBoosterCard playerNation={playerNation} playerEconomy={playerEconomy} />
           )}
           {/* Income & Expense Breakdown */}
-          <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2">
-            <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-2">
-              <AoH3PaintedEmblem id="gold" size="xs" />
-              <span>Aylık Hazine Bilançosu</span>
-            </h3>
-
-            <div className="space-y-1 text-[11.5px]">
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">Vergi Geliri</span>
-                <span className="font-mono-num font-bold text-emerald-400">
-                  +{playerEconomy.taxIncome} A
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">Üretim &amp; Kaynak Geliri</span>
-                <span className="font-mono-num font-bold text-emerald-400">
-                  +{playerEconomy.productionIncome} A
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">İç Pazar &amp; Ticaret</span>
-                <span className="font-mono-num font-bold text-emerald-400">
-                  +{domesticTrade} A
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#f3ead7] flex items-center gap-1">
-                  <AoH3GlyphSvg name="anchor" className="w-3 h-3 text-[#e0b86e]" />
-                  <span>Boğaz Gümrükleri</span>
-                </span>
-                <span className="font-mono-num font-bold text-emerald-400">
-                  +{playerEconomy.straitTollIncome + playerEconomy.seizedBlockadeIncome} A
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#f3ead7] flex items-center gap-1">
-                  <AoH3GlyphSvg
-                    name={is1440 ? "caravan" : "anchor"}
-                    className="w-3 h-3 text-[#e0b86e]"
-                  />
-                  <span>{is1440 ? "Kervan Ticareti" : "Dış Ticaret Hatları"}</span>
-                </span>
-                <span className="font-mono-num font-bold text-emerald-400">
-                  +{playerEconomy.caravanTradeIncome} A
-                </span>
-              </div>
-              {playerEconomy.vassalIncome > 0 && (
-                <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                  <span className="text-[#d8cbb5]">Vasal Haracı</span>
-                  <span className="font-mono-num font-bold text-emerald-400">
-                    +{playerEconomy.vassalIncome} A
-                  </span>
-                </div>
-              )}
-              {playerEconomy.vassalTributeOut > 0 && (
-                <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                  <span className="text-[#d8cbb5]">Üst Devlet Haracı</span>
-                  <span className="font-mono-num font-bold text-rose-400">
-                    -{playerEconomy.vassalTributeOut} A
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5] flex items-center gap-1.5 flex-wrap">
-                  <span>
-                    Askerî Maaş &amp; Bakım ({formatTroopsShort(playerEconomy.totalGarrison)})
-                  </span>
-                  {playerEconomy.nationalSupply &&
-                    playerEconomy.nationalSupply.upkeepSurchargePct > 0 && (
-                      <span
-                        data-testid="economy-supply-surcharge-tag"
-                        className={`font-mono-num text-[10px] font-extrabold ${
-                          playerEconomy.nationalSupply.status === "CRITICAL"
-                            ? "text-rose-400"
-                            : "text-amber-300"
-                        }`}
-                      >
-                        (+%{playerEconomy.nationalSupply.upkeepSurchargePct} İkmal Aşımı)
-                      </span>
-                    )}
-                </span>
-                <span className="font-mono-num font-bold text-rose-400 shrink-0">
-                  -{playerEconomy.militaryUpkeep} A
-                </span>
-              </div>
-              {/* v1.7.0 Gerçekçi Giderler: her bina seviyesi ve her eyalet günlük bakım/yönetim maliyeti çıkarır */}
-              <div
-                className="flex justify-between py-1 border-b border-[#caa15a]/15"
-                data-testid="economy-building-maintenance-row"
-                title="Kale, yol, okul, liman, kışla… her bina seviyesi günlük bakım ister; adliye ve başkent sarayı maliyeti düşürür."
-              >
-                <span className="text-[#d8cbb5]">Bina &amp; Altyapı Bakımı</span>
-                <span className="font-mono-num font-bold text-rose-400">
-                  -{playerEconomy.buildingMaintenanceUpkeep} A
-                </span>
-              </div>
-              <div
-                className="flex justify-between py-1 border-b border-[#caa15a]/15"
-                data-testid="economy-governance-row"
-                title="Doğrudan yönetilen 12 eyaletin ötesindeki her eyalet için valilik, vergi memuru ve ulak gideri."
-              >
-                <span className="text-[#d8cbb5]">Eyalet Yönetim Gideri</span>
-                <span className="font-mono-num font-bold text-rose-400">
-                  -{playerEconomy.governanceUpkeep} A
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">
-                  Enflasyon Kaybı (%{playerNation.inflation.toFixed(1)})
-                </span>
-                <span className="font-mono-num font-bold text-rose-400">
-                  -{playerEconomy.inflationPenalty} A
-                </span>
-              </div>
-
-              <div className="flex justify-between pt-1.5 text-xs font-bold">
-                <span className="text-[#f3ead7]">Aylık Net Bütçe</span>
-                <span
-                  className={`font-mono-num ${
-                    playerEconomy.netDailyGold >= 0
-                      ? "text-emerald-400"
-                      : "text-rose-400"
-                  }`}
-                >
-                  {playerEconomy.netDailyGold >= 0
-                    ? `+${Math.round(playerEconomy.netDailyGold * 30)}`
-                    : Math.round(playerEconomy.netDailyGold * 30)}{" "}
-                  A/ay
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 pt-1">
-              <button type="button" onClick={onCentralBankIntervention} className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer">
-                <span>{is1440 ? "Sikke Tashihi" : "Enflasyon Düşür"}</span>
-                <span className="text-[9.5px] font-mono-num text-emerald-400">800A · -%2.5 Enf</span>
-              </button>
-              <button type="button" onClick={onIssueWarBonds} className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer">
-                <span>{is1440 ? "Hazine Tahvili" : "Devlet Tahvili"}</span>
-                <span className="text-[9.5px] font-mono-num text-[#e0b86e]">+850A · +%4.5 Enf</span>
-              </button>
-            </div>
+          <EconomyBudgetLedgerCard
+            playerNation={playerNation}
+            playerEconomy={playerEconomy}
+            budgetLedger={budgetLedger}
+            activeTroopsTotal={activeTroopsTotal}
+            is1440={is1440}
+            onCentralBankIntervention={onCentralBankIntervention}
+            onIssueWarBonds={onIssueWarBonds}
+          >
             <EconomyLoanCard
               nation={playerNation}
-              dailyGrossIncome={playerEconomy.taxIncome + playerEconomy.productionIncome + playerEconomy.tradeIncome + playerEconomy.vassalIncome}
+              dailyGrossIncome={budgetLedger.grossDailyIncome}
               onTakeLoan={onTakeLoan}
               onRepayLoan={onRepayLoan}
             />
-          </div>
+          </EconomyBudgetLedgerCard>
           <EconomyIndustryCard
             playerNation={playerNation}
             ownedTerritories={ownedTerritories}

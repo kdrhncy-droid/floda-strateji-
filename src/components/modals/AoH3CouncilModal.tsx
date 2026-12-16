@@ -41,11 +41,10 @@ import {
   AoH3StatEmblemItem,
   AoH3StatEmblemStrip,
 } from '../common/AoH3StatEmblemStrip';
-import {
-  calculateNationEconomy,
-  computeNationEconomySummary,
-  computeNationRegimentStats,
-} from '../../engine/simulationEngine';
+import { calculateNationEconomy, computeNationEconomySummary, computeNationRegimentStats } from '../../engine/simulationEngine';
+import { computeNationConstructionCapacity } from '../../engine/energyAndConstructionEngine';
+import { buildNationBudgetLedger, computeNationDebtSummary, getUnifiedActiveTroops } from '../../engine/core/menuStatsLedger';
+import { buildCouncilStatItems } from './councilEmblemStats';
 import {
   RELIGIONS,
   resolveTerritoryReligion,
@@ -279,8 +278,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   );
 
   const techMetrics = useMemo(
-    () => computeNationTechMetrics(playerNation, territories, gameMode),
-    [playerNation, territories, gameMode]
+    () => computeNationTechMetrics(playerNation, territories, gameMode, playerEconomy?.dailyResearch),
+    [playerNation, territories, gameMode, playerEconomy?.dailyResearch]
   );
 
   const diplomacySummary = useMemo(
@@ -320,23 +319,11 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   );
 
   const councilRegiments = useMemo(() => {
-    let garrisons = 0;
-    for (const t of ownedTerritories) {
-      garrisons += t.garrison || 0;
-    }
-    let marching = 0;
-    for (const m of movements) {
-      if (m.ownerId === playerNation.id) {
-        marching += m.troops || 0;
-      }
-    }
-    return computeNationRegimentStats(
-      playerNation,
-      territories,
-      garrisons + marching,
-      gameMode
-    );
-  }, [ownedTerritories, movements, playerNation, territories, gameMode]);
+    const garrisons = ownedTerritories.reduce((s, t) => s + (t.garrison || 0), 0);
+    const marching = movements.reduce((s, m) => s + (m.ownerId === playerNation.id ? m.troops || 0 : 0), 0);
+    const activeTroops = getUnifiedActiveTroops(playerEconomy, garrisons + marching);
+    return computeNationRegimentStats(playerNation, territories, activeTroops, gameMode);
+  }, [ownedTerritories, movements, playerNation, playerEconomy, territories, gameMode]);
 
   const totalPlayerPop = useMemo(() => {
     let pop = 0;
@@ -346,172 +333,57 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     return pop;
   }, [ownedTerritories]);
 
-  const councilStatItems = useMemo<AoH3StatEmblemItem[]>(() => {
-    const capName = capitalTerritory
-      ? cleanProvinceName(capitalTerritory.name)
-      : 'Yok';
-    const netBalance = playerEconomy
-      ? Math.round(playerEconomy.netDailyGold * 10) / 10
-      : null;
-    return [
-      {
-        key: 'provinces',
-        emblemId: 'nav_province',
-        shortValue: String(ownedTerritories.length),
-        valueColorClass: 'text-[#fbf4e4]',
-        label: 'Eyalet Sayısı',
-        detail: `${ownedTerritories.length} Toprak · Başkent: ${capName}`,
-        actionLabel: capitalTerritory && onFocusTerritory ? 'Başkent' : undefined,
-        onAction:
-          capitalTerritory && onFocusTerritory
-            ? () => onFocusTerritory(capitalTerritory.id)
-            : undefined,
-      },
-      {
-        key: 'regiments',
-        emblemId: 'army',
-        shortValue: `${councilRegiments.currentRegiments}/${councilRegiments.regimentLimit}`,
-        valueColorClass:
-          councilRegiments.currentRegiments > councilRegiments.regimentLimit
-            ? 'text-amber-300'
-            : 'text-[#fbf4e4]',
-        label: 'Alay Sınırı (Toprak · Nüfus · İnsan Gücü)',
-        detail: `${councilRegiments.currentRegiments}/${councilRegiments.regimentLimit} Alay (${formatTroops(councilRegiments.limitTroops)}) · Toprak (${councilRegiments.ownedTerritoryCount}): +${councilRegiments.territoryRegiments} · Nüfus: +${councilRegiments.populationRegiments} · İG: +${councilRegiments.manpowerRegiments} · Altyapı: +${councilRegiments.infrastructureRegiments}`,
-        actionLabel: 'Yatırım',
-        onAction: () => setActiveTab('INVESTMENTS'),
-      },
-      {
-        key: 'economy',
-        emblemId: 'nav_economy',
-        shortValue: formatNumber(councilEconomySummary.totalEconomy),
-        valueColorClass: 'text-emerald-300',
-        label: 'Ekonomi Gücü',
-        detail:
-          netBalance !== null
-            ? `Toplam Ekonomi: ${councilEconomySummary.totalEconomy.toLocaleString('tr-TR')} · Günlük Net: ${netBalance >= 0 ? '+' : ''}${netBalance}`
-            : `Toplam Ekonomi: ${councilEconomySummary.totalEconomy.toLocaleString('tr-TR')} · Vergi: %${Math.round((playerNation.taxRate || 0.25) * 100)}`,
-        actionLabel: 'Yatırım',
-        onAction: () => setActiveTab('INVESTMENTS'),
-      },
-      {
-        key: 'technology',
-        emblemId: 'tech',
-        shortValue: String(techMetrics.techLevel),
-        valueColorClass: 'text-sky-300',
-        label: 'Teknoloji Seviyesi',
-        detail: `Seviye ${techMetrics.techLevel} · ${(playerNation.unlockedTechs || []).length}/${totalTechNodes} Araştırma`,
-        actionLabel: 'Ağaç',
-        onAction: () => {
+  const councilConstructionCap = useMemo(
+    () => computeNationConstructionCapacity(playerNation, ownedTerritories),
+    [playerNation, ownedTerritories]
+  );
+
+  const councilStatItems = useMemo<AoH3StatEmblemItem[]>(
+    () =>
+      buildCouncilStatItems({
+        playerNation,
+        capitalTerritory,
+        ownedTerritoryCount: ownedTerritories.length,
+        totalPlayerPop,
+        treasury,
+        playerWorldRank,
+        techLevel: techMetrics.techLevel,
+        totalTechNodes,
+        totalFocusNodes,
+        unlockedLegacyTiers,
+        unspentAdvPoints,
+        councilEconomySummary,
+        councilRegiments,
+        councilConstructionCap,
+        playerEconomy,
+        onFocusTerritory,
+        onOpenInvestmentsTab: () => setActiveTab('INVESTMENTS'),
+        onOpenTechTree: () => {
           onClose();
           onOpenTechTree();
         },
-      },
-      {
-        key: 'treasury',
-        emblemId: 'gold',
-        shortValue: formatNumber(treasury),
-        valueColorClass: 'text-[#f0ca7d]',
-        label: 'Devlet Hazinesi',
-        detail: `${treasury.toLocaleString('tr-TR')} Altın · İstikrar: %${Math.round(playerNation.stability ?? 75)}`,
-      },
-      {
-        key: 'population',
-        emblemId: 'population',
-        shortValue: formatPopulation(totalPlayerPop),
-        valueColorClass: 'text-[#fbf4e4]',
-        label: 'Toplam Nüfus',
-        detail: `Toplam nüfus: ${formatPopulation(totalPlayerPop)}`,
-      },
-      {
-        key: 'rank',
-        emblemId: 'trophy_rank',
-        shortValue: `#${playerWorldRank}`,
-        valueColorClass: 'text-[#e0b86e]',
-        label: 'Dünya Güç Sıralaması',
-        detail: `Dünya sıralamasında #${playerWorldRank}`,
-      },
-      {
-        key: 'aggressive_expansion',
-        emblemId: 'aggressive_threat',
-        shortValue: `%${Math.round(playerNation.aggressiveExpansion || 0)}`,
-        valueColorClass: (playerNation.aggressiveExpansion || 0) >= 75 ? 'text-rose-300' : 'text-emerald-300',
-        label: 'Agresif Genişleme',
-        detail: `Agresif genişleme: %${Math.round(playerNation.aggressiveExpansion || 0)} / 100`,
-      },
-      {
-        key: 'credits_debt',
-        emblemId: 'gold',
-        shortValue: formatNumber(treasury),
-        valueColorClass: treasury < 0 ? 'text-rose-300' : 'text-[#f0ca7d]',
-        label: 'Krediler / Borçlar',
-        detail: treasury < 0 ? `Borç: ${Math.abs(treasury).toLocaleString('tr-TR')} altın` : `Hazine kredisi: ${treasury.toLocaleString('tr-TR')} altın`,
-      },
-      {
-        key: 'war_exhaustion',
-        emblemId: 'war',
-        shortValue: `%${Math.round(playerNation.warExhaustion || 0)}`,
-        valueColorClass: (playerNation.warExhaustion || 0) >= 60 ? 'text-rose-300' : 'text-amber-300',
-        label: 'Savaş Yorgunluğu',
-        detail: `Savaş yorgunluğu: %${Math.round(playerNation.warExhaustion || 0)} / 100`,
-      },
-      {
-        key: 'legacy_unlocked',
-        emblemId: 'legacy',
-        shortValue: String(unlockedLegacyTiers),
-        valueColorClass: 'text-amber-300',
-        label: 'Açılan Miraslar',
-        detail: `${unlockedLegacyTiers} medeniyet mirası kademesi açıldı`,
-      },
-      {
-        key: 'tech_points',
-        emblemId: 'advantages_crest',
-        shortValue: String(unspentAdvPoints),
-        valueColorClass: 'text-sky-300',
-        label: 'Teknoloji Puanı',
-        detail: `Harcanabilir teknoloji avantaj puanı: ${unspentAdvPoints}`,
-      },
-      {
-        key: 'focuses',
-        emblemId: 'reforms_edict',
-        shortValue: `${playerNation.completedFocusIds?.length ?? 0}/${totalFocusNodes}`,
-        valueColorClass: 'text-[#e0b86e]',
-        label: 'Açılan Odaklar',
-        detail: `${playerNation.completedFocusIds?.length ?? 0} / ${totalFocusNodes} ulusal odak tamamlandı`,
-      },
-      {
-        key: 'manpower_pool',
-        emblemId: 'manpower',
-        shortValue: formatTroops(Math.floor(playerNation.manpower || 0)),
-        valueColorClass: 'text-[#fbf4e4]',
-        label: 'İnsan Gücü',
-        detail: `Yedek insan gücü: ${formatTroops(Math.floor(playerNation.manpower || 0))}`,
-      },
-    ];
-  }, [
-    capitalTerritory,
-    ownedTerritories.length,
-    onFocusTerritory,
-    councilRegiments,
-    councilEconomySummary,
-    playerEconomy,
-    techMetrics.techLevel,
-    playerNation.unlockedTechs,
-    playerNation.stability,
-    playerNation.manpower,
-    playerNation.taxRate,
-    totalTechNodes,
-    treasury,
-    totalPlayerPop,
-    onClose,
-    onOpenTechTree,
-    playerWorldRank,
-    playerNation.aggressiveExpansion,
-    playerNation.warExhaustion,
-    playerNation.completedFocusIds,
-    totalFocusNodes,
-    unlockedLegacyTiers,
-    unspentAdvPoints,
-  ]);
+      }),
+    [
+      playerNation,
+      capitalTerritory,
+      ownedTerritories.length,
+      totalPlayerPop,
+      treasury,
+      playerWorldRank,
+      techMetrics.techLevel,
+      totalTechNodes,
+      totalFocusNodes,
+      unlockedLegacyTiers,
+      unspentAdvPoints,
+      councilEconomySummary,
+      councilRegiments,
+      councilConstructionCap,
+      playerEconomy,
+      onFocusTerritory,
+      onClose,
+      onOpenTechTree,
+    ]
+  );
 
   const candidates = useMemo(() => {
     if (!subPicker || subPicker.kind !== 'ADVISOR') return [];

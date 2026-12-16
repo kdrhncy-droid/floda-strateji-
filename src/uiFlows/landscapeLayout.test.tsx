@@ -349,8 +349,13 @@ test('Landscape: TitleMenuModal switches to a side-by-side landscape layout with
     assert.ok(hasClass(commandCol, 'landscape:h-full'), 'command column spans viewport height');
     assert.ok(hasClass(commandCol, 'overflow-y-auto'), 'command column scrolls internally instead of overflowing');
     assert.ok(hasClass(commandCol, 'portrait:max-w-md'), 'portrait keeps the centred panel');
+    const { UI_MODS_ENABLED } = await import('../data/modProfiles');
     const modsShortcut = root.querySelector('[data-testid="menu-mods-btn"]') as HTMLElement | null;
-    assert.ok(modsShortcut?.className.includes('flex-col'), 'Modlar label sits below its icon in the rail');
+    if (UI_MODS_ENABLED) {
+      assert.ok(modsShortcut?.className.includes('flex-col'), 'Modlar label sits below its icon in the rail');
+    } else {
+      assert.equal(modsShortcut, null, 'Modlar button is hidden while UI mods are temporarily disabled');
+    }
     // Landscape-only decorations exist and are gated behind the variant
     assert.ok(countClass(root, 'landscape:block') >= 1, 'landscape-only overlay layers present');
     assert.ok(countClass(root, 'lg:landscape:flex') >= 1, 'scenario plaque only on large landscape');
@@ -402,12 +407,12 @@ test('Landscape: TopHudBar and SelectedProvinceBar expose the hooks the landscap
     const header = hud.container.querySelector('.hud-header[data-modern-top-hud="true"]') as HTMLElement | null;
     assert.ok(header, '.hud-header[data-modern-top-hud="true"] renders (the landscape CSS targets it)');
     const strip = hud.container.querySelector('[data-testid="hud-metrics-dock"]') as HTMLElement | null;
-    assert.ok(strip, 'unified 6-metric telemetry dock renders inside the HUD header');
-    assert.equal(strip.children.length, 6, 'all six indicators are direct grid cells');
-    for (const testId of ['hud-treasury-btn', 'hud-population-btn', 'hud-research-btn', 'hud-legacy-btn', 'hud-army-btn', 'hud-manpower-btn']) {
+    assert.ok(strip, 'unified 4-metric telemetry dock renders inside the HUD header');
+    assert.equal(strip.children.length, 4, 'all four indicators are direct grid cells');
+    for (const testId of ['hud-treasury-btn', 'hud-research-btn', 'hud-legacy-btn', 'hud-army-btn']) {
       assert.ok(strip.querySelector(`[data-testid="${testId}"]`), `${testId} remains directly visible in the metrics dock`);
     }
-    assert.ok(hud.container.querySelectorAll('.modern-hud-metric-sub').length >= 3, 'daily gold / manpower / research sub-labels remain visible');
+    assert.ok(hud.container.querySelectorAll('.modern-hud-metric-sub').length >= 3, 'monthly gold / manpower / research sub-labels remain visible');
     const playPauseBtn = hud.container.querySelector('[data-testid="modern-hud-playpause-btn"]') as HTMLElement | null;
     assert.ok(playPauseBtn, 'the pause/resume top button remains reachable in landscape');
     assert.ok(playPauseBtn.querySelector('svg'), 'play/pause button renders its icon');

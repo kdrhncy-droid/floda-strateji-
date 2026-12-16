@@ -45,7 +45,7 @@ import {
   GameStoreSlice,
   GameStoreState,
 } from '../storeTypes';
-import { getActiveModProfile, MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
+import { getRuntimeActiveModProfile, MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
 import { loadModernModPrefs } from '../../data/modernModFeatures';
 
 type MilitaryAndMovementSliceKeys =
@@ -337,7 +337,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
     }
     set((s) => {
       const bypassEquipment =
-        getActiveModProfile().id === MODERN_UI_PROFILE_ID &&
+        getRuntimeActiveModProfile().id === MODERN_UI_PROFILE_ID &&
         loadModernModPrefs().streamlinedMilitary;
       const patch = withSoundCue(recruitUnitDomain({
         territoryId, unitType, amount, baseGoldCost, territories: s.territories,

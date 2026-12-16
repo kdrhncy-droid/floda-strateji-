@@ -190,7 +190,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             </span>
             <span
               className={`modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-bold mt-0.5 truncate ${
-                playerEconomy.netDailyGold >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                !dailyGoldSigned.startsWith('-') ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
               {dailyGoldSigned}/ay

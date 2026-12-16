@@ -37,7 +37,7 @@ import { SaveManagerModal } from './modals/SaveManagerModal';
 import { StrategyTipsModal } from './modals/StrategyTipsModal';
 import { MainMenuSettingsModal } from './modals/MainMenuSettingsModal';
 import { ModernTitleMenuHome } from './modals/ModernTitleMenuHome';
-import { MODERN_UI_PROFILE_ID } from '../data/modProfiles';
+import { MODERN_UI_PROFILE_ID, UI_MODS_ENABLED } from '../data/modProfiles';
 import { useModProfiles } from '../hooks/useModProfiles';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
@@ -213,12 +213,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           onOpenMultiplayer={onOpenMultiplayer} onOpenSaveManager={() => setShowSaveManager(true)}
           onOpenMapPicker={() => setMenuView('MAP_PICKER')} onOpenTimelapse={() => setShowTimelapseArchive(true)}
           onOpenSettings={() => setShowSettingsModal(true)} onOpenTips={() => setShowTipsModal(true)}
-          onOpenMods={() => setMenuView('MODS')} onOpenFeedback={() => setShowFeedbackModal(true)}
+          onOpenMods={() => {
+            if (UI_MODS_ENABLED) setMenuView('MODS');
+          }} onOpenFeedback={() => setShowFeedbackModal(true)}
           onOpenVersionInfo={() => setShowVersionModal(true)}
         />
       )}
 
-      {menuView === 'MODS' && <ModManagerView onBack={() => setMenuView('HOME')} />}
+      {UI_MODS_ENABLED && menuView === 'MODS' && <ModManagerView onBack={() => setMenuView('HOME')} />}
 
       {/* ====================================================================
           STAGE 2: LIVE MAP PICKER OVERLAY (AoH3 Warm Bronze Theme)

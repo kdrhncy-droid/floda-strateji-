@@ -156,9 +156,9 @@ export interface NationConstructionCapacity {
 }
 
 /** Starting concurrent construction-site cap for every nation (before tech/scale/investment bonuses). */
-export const BASE_CONSTRUCTION_SITES = 15;
-/** Hard ceiling for the national concurrent construction-site cap. */
-export const MAX_CONSTRUCTION_SITES = 50;
+export const BASE_CONSTRUCTION_SITES = 20;
+/** Hard ceiling for the national concurrent construction-site cap (supports 300+ province empires). */
+export const MAX_CONSTRUCTION_SITES = 125;
 
 export const CONSTRUCTION_CAPACITY_TECH_BONUSES: Record<string, number> = {
   eco_2: 1,
@@ -173,8 +173,8 @@ export const CONSTRUCTION_CAPACITY_TECH_BONUSES: Record<string, number> = {
 
 /**
  * Computes a nation's National Concurrent Construction Site Cap (Şantiye Limiti).
- * Shared identically by BOTH human players and AI so construction speed is fair and early-game
- * 80-province spam is replaced by strategic prioritization.
+ * Shared identically by BOTH human players and AI so construction speed scales fairly
+ * from small starting realms (20 sites) all the way up to 300+ province empires (max 125 sites).
  */
 export function computeNationConstructionCapacity(
   nation: Pick<
@@ -212,8 +212,8 @@ export function computeNationConstructionCapacity(
   }
 
   const techs = nation.unlockedTechs || [];
-  // Scale bonus: +2 sites per 7 provinces, capped +10 — 35+ provinces reach 15 + 10 = 25 sites.
-  const scaleBonus = Math.min(10, Math.floor((effectiveProvs * 2) / 7));
+  // Scale bonus: +1 site per 4 provinces, capped +75 — 300+ provinces reach 20 + 75 = 95 base sites before office/tech/investments (max 125).
+  const scaleBonus = Math.min(75, Math.floor(effectiveProvs * 0.25));
   let techBonus = 0;
   for (const [techId, bonus] of Object.entries(CONSTRUCTION_CAPACITY_TECH_BONUSES)) {
     if (techs.includes(techId)) {
@@ -313,7 +313,7 @@ export function computeProvinceBuildingSlots(
     (techs.includes('adm_6') ? 1 : 0) +
     (techs.includes('eco_8') ? 1 : 0);
 
-  const maxSlots = Math.max(5, Math.min(15, 5 + gdpSlots + popSlots + capSlots + techSlots));
+  const maxSlots = Math.max(6, Math.min(18, 6 + gdpSlots + popSlots + capSlots + techSlots));
   const usedSlots = occupiedTypes.size;
   return {
     usedSlots,

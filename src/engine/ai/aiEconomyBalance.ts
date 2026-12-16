@@ -15,6 +15,15 @@ import {
   NationalSupplyCapacityProfile,
 } from '../nationalSupplyEngine';
 import { computeNationEnergyProfile } from '../energyAndConstructionEngine';
+import {
+  computeEmpireEconomyScale,
+  dampenStackedIncomeMultiplier,
+  DOMESTIC_TRADE_COEFF,
+  PRODUCTION_INCOME_COEFF,
+  STRAIT_TOLL_SCALE_LARGE,
+  STRAIT_TOLL_SCALE_SMALL,
+  TAX_INCOME_COEFF,
+} from '../core/economyBalanceConstants';
 
 export interface AiWeeklyEconomyInput {
   nation: Nation;
@@ -92,10 +101,7 @@ export function computeAiWeeklyEconomyNet(
   }
 
   const safeEffProvs = Math.max(1, effectiveEmpireProvs);
-  const empireScale =
-    safeEffProvs <= 2
-      ? 1.0
-      : Math.max(0.18, 1.56 / Math.pow(safeEffProvs, 0.68));
+  const empireScale = computeEmpireEconomyScale(safeEffProvs);
   const baseProduction = rawBaseProduction * empireScale;
   const mintTaxBase = mintTaxBoost * empireScale;
 
@@ -121,37 +127,48 @@ export function computeAiWeeklyEconomyNet(
     (economyTechModifiers.productionMultiplier - 1);
 
   const taxRateFactor = (nation.taxRate || 25) / 25;
+  const stackedTaxBonusMult = dampenStackedIncomeMultiplier(
+    taxTechMult * legMods.taxMult * advMods.taxProductionMult,
+    1.65,
+    0.42,
+    2.55
+  );
   const dailyTax =
     (baseProduction + mintTaxBase) *
-    0.42 *
+    TAX_INCOME_COEFF *
     taxRateFactor *
-    taxTechMult *
-    legMods.taxMult *
-    advMods.taxProductionMult *
+    stackedTaxBonusMult *
     aiDiffIncomeMult *
     warEconomyDrag *
     crimeEconomyMultiplier;
 
   const energyProfile = computeNationEnergyProfile(nation, ownedTerrs);
+  const stackedProdBonusMult = dampenStackedIncomeMultiplier(
+    prodTechMult * legMods.productionMult * advMods.taxProductionMult,
+    1.65,
+    0.42,
+    2.55
+  );
   const dailyProd =
     baseProduction *
-    0.34 *
-    prodTechMult *
+    PRODUCTION_INCOME_COEFF *
+    stackedProdBonusMult *
     energyProfile.productionMultiplier *
-    legMods.productionMult *
-    advMods.taxProductionMult *
     aiDiffIncomeMult *
     warEconomyDrag *
     crimeEconomyMultiplier;
 
-  const dailyDomesticTrade = baseProduction * 0.16 * legMods.tradeMult;
+  const dailyDomesticTrade =
+    baseProduction *
+    DOMESTIC_TRADE_COEFF *
+    dampenStackedIncomeMultiplier(legMods.tradeMult, 1.6, 0.4, 2.45);
   const scaledWeeklyStraitTolls =
-    weeklyStraitTolls * (provCount > 6 ? 0.65 : 1.0);
+    weeklyStraitTolls * (provCount > 6 ? STRAIT_TOLL_SCALE_LARGE : STRAIT_TOLL_SCALE_SMALL);
   const dailyVassalIncome = vassalCount * 55;
 
   const grossWeeklyGain =
     Math.max(
-      260,
+      140,
       (dailyTax + dailyProd + dailyDomesticTrade + dailyVassalIncome) * 7
     ) + scaledWeeklyStraitTolls;
 
@@ -207,12 +224,13 @@ export function computeAiWeeklyEconomyNet(
   );
 
   if (netWeeklyGain > 0) {
-    if (nation.treasury > 38_000) {
-      netWeeklyGain = Math.round(netWeeklyGain * 0.1);
-    } else if (nation.treasury > 22_000) {
-      netWeeklyGain = Math.round(netWeeklyGain * 0.25);
-    } else if (nation.treasury > 11_000) {
-      netWeeklyGain = Math.round(netWeeklyGain * 0.55);
+    const empireTreasuryScale = Math.max(1, Math.min(4.5, safeEffProvs / 30));
+    if (nation.treasury > 26_000 * empireTreasuryScale) {
+      netWeeklyGain = Math.round(netWeeklyGain * 0.16);
+    } else if (nation.treasury > 15_000 * empireTreasuryScale) {
+      netWeeklyGain = Math.round(netWeeklyGain * 0.34);
+    } else if (nation.treasury > 7_500 * empireTreasuryScale) {
+      netWeeklyGain = Math.round(netWeeklyGain * 0.62);
     }
   }
 

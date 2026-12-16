@@ -8,6 +8,7 @@ import {
   computeNationManpowerCap,
   computeNationRegimentStats,
 } from "../../engine/simulationEngine";
+import { getUnifiedActiveTroops } from "../../engine/core/menuStatsLedger";
 import { sound } from "../../utils/soundEngine";
 import { cleanProvinceName, formatTroopsShort } from "../../utils/formatters";
 import {
@@ -177,15 +178,15 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
         }
       }
     }
-    return (
+    const fallbackStanding =
       ownedGarrisons +
       stationedTroops +
       playerSeaArmies.reduce((sum, s) => sum + (s.troops || 0), 0) +
       relevantMovements
         .filter((m) => m.ownerId === playerNation.id)
-        .reduce((sum, m) => sum + (m.troops || 0), 0)
-    );
-  }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
+        .reduce((sum, m) => sum + (m.troops || 0), 0);
+    return getUnifiedActiveTroops(playerEconomy, fallbackStanding);
+  }, [territories, playerSeaArmies, relevantMovements, playerNation.id, playerEconomy]);
 
   const navalUpkeepInfo = useMemo(
     () => computeNationNavalUpkeep(playerNation.id, navalFleets),
@@ -236,7 +237,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
           branch: "MILITARY" as const,
           title: "Asker Toplama",
           subtitle: `Ordu ${formatTroopsShort(
-            playerEconomy.totalGarrison
+            totalStandingArmy
           )} · İnsan Gücü ${(playerNation.manpower / 1000).toFixed(0)}/${(
             manpowerCap / 1000
           ).toFixed(0)}B`,
