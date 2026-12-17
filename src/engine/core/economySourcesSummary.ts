@@ -1,6 +1,22 @@
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import { Nation, ResourceType, Territory } from "../../types/game";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
+import {
+  BUILDING_INCOME_SCALE,
+  CENTRAL_BANK_TAX_FRAC,
+  CENTRAL_BANK_TRADE_WEIGHT,
+  dampenStackedIncomeMultiplier,
+  DOMESTIC_TRADE_COEFF,
+  INVESTED_GDP_EXPONENT,
+  INVESTED_GDP_FACTOR,
+  MINT_TAX_FRAC,
+  PALACE_TAX_FRAC,
+  PRODUCTION_INCOME_COEFF,
+  ROAD_NETWORK_TRADE_WEIGHT,
+  SHIPYARD_INCOME_WEIGHT,
+  TAX_INCOME_COEFF,
+  TRADE_HUB_INCOME_WEIGHT,
+} from "./economyBalanceConstants";
 import { calculateProvinceDevelopment } from "./provinceDevelopmentCalc";
 import { getTerritoryAssimilationEfficiency } from "./riseAndAssimilationHelpers";
 
@@ -40,10 +56,103 @@ export interface NationEconomySourcesSummary {
   investmentBreakdown: NationEconomyInvestmentLine[];
 }
 
+export interface EconomySummaryCoeffs {
+  taxIncomeCoeff: number;
+  productionIncomeCoeff: number;
+  domesticTradeCoeff: number;
+  investedGdpExponent: number;
+  investedGdpFactor: number;
+  buildingIncomeScale: number;
+  tradeHubWeight: number;
+  shipyardWeight: number;
+  roadNetworkWeight: number;
+  mintTaxFrac: number;
+  palaceTaxFrac: number;
+  centralBankTaxFrac: number;
+  centralBankTradeWeight: number;
+}
+
+export const DEFAULT_ECONOMY_SUMMARY_COEFFS: EconomySummaryCoeffs = {
+  taxIncomeCoeff: TAX_INCOME_COEFF,
+  productionIncomeCoeff: PRODUCTION_INCOME_COEFF,
+  domesticTradeCoeff: DOMESTIC_TRADE_COEFF,
+  investedGdpExponent: INVESTED_GDP_EXPONENT,
+  investedGdpFactor: INVESTED_GDP_FACTOR,
+  buildingIncomeScale: BUILDING_INCOME_SCALE,
+  tradeHubWeight: TRADE_HUB_INCOME_WEIGHT,
+  shipyardWeight: SHIPYARD_INCOME_WEIGHT,
+  roadNetworkWeight: ROAD_NETWORK_TRADE_WEIGHT,
+  mintTaxFrac: MINT_TAX_FRAC,
+  palaceTaxFrac: PALACE_TAX_FRAC,
+  centralBankTaxFrac: CENTRAL_BANK_TAX_FRAC,
+  centralBankTradeWeight: CENTRAL_BANK_TRADE_WEIGHT,
+};
+
+function resolveSummaryCoeffs(
+  overrides?: Partial<EconomySummaryCoeffs>
+): EconomySummaryCoeffs {
+  if (!overrides) return DEFAULT_ECONOMY_SUMMARY_COEFFS;
+  return { ...DEFAULT_ECONOMY_SUMMARY_COEFFS, ...overrides };
+}
+
+function computeNationalEconomyScaling(
+  nation: Nation,
+  owned: readonly Territory[],
+  coeffs: EconomySummaryCoeffs
+) {
+  let effectiveProvs = 0;
+  for (let i = 0; i < owned.length; i++) {
+    const t = owned[i];
+    if (t && t.ownerId === nation.id) {
+      effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
+    }
+  }
+  const effectiveEmpireProvs = Math.max(1, effectiveProvs);
+  // Gentle administrative scaling so 150-province colonial empires don't artificially dwarf industrial heartlands
+  const macroAdminScale =
+    effectiveEmpireProvs <= 22
+      ? 1.0
+      : Math.max(0.46, Math.pow(22 / effectiveEmpireProvs, 0.36));
+
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const coeffSum = Math.max(
+    0.01,
+    coeffs.taxIncomeCoeff +
+      coeffs.productionIncomeCoeff +
+      coeffs.domesticTradeCoeff
+  );
+  const taxShare = coeffs.taxIncomeCoeff / coeffSum;
+  const prodShare = coeffs.productionIncomeCoeff / coeffSum;
+  const tradeShare = coeffs.domesticTradeCoeff / coeffSum;
+
+  const rawNationalEconMult =
+    taxShare * legMods.taxMult +
+    prodShare * legMods.productionMult +
+    tradeShare * legMods.tradeMult;
+  const nationalEconMult = dampenStackedIncomeMultiplier(
+    rawNationalEconMult,
+    1.65,
+    0.42,
+    2.55
+  );
+
+  return {
+    macroAdminScale,
+    legMods,
+    taxShare,
+    prodShare,
+    tradeShare,
+    nationalEconMult,
+    combinedMult: macroAdminScale * nationalEconMult,
+  };
+}
+
 export function computeNationEconomySummary(
   nation: Nation,
-  territories: Record<string, Territory>
+  territories: Record<string, Territory>,
+  coeffOverrides?: Partial<EconomySummaryCoeffs>
 ): NationEconomySourcesSummary {
+  const coeffs = resolveSummaryCoeffs(coeffOverrides);
   const owned: Territory[] = [];
   for (const tid in territories) {
     const t = territories[tid];
@@ -60,27 +169,21 @@ export function computeNationEconomySummary(
 
   let factoryLvl = 0;
   let factoryContrib = 0;
+  let investedProvCount = 0;
+  let economyInvestContrib = 0;
   let tradeHubLvl = 0;
   let shipyardLvl = 0;
+  let roadNetworkLvl = 0;
   let tradeContrib = 0;
   let mintLvl = 0;
   let granaryLvl = 0;
+  let centralBankLvl = 0;
   let mintGranaryContrib = 0;
   let eduAndPalaceLvl = 0;
   let eduContrib = 0;
 
-  const effectiveEmpireProvs = Math.max(
-    1,
-    owned.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.15 : 1), 0)
-  );
-  // Gentle administrative scaling so 150-province colonial empires don't artificially dwarf industrial heartlands
-  const macroAdminScale =
-    effectiveEmpireProvs <= 22
-      ? 1.0
-      : Math.max(0.46, Math.pow(22 / effectiveEmpireProvs, 0.36));
-  const legMods = computeCivilizationLegacyModifiers(nation);
-  const nationalEconMult =
-    ((legMods.taxMult + legMods.productionMult) * 0.5);
+  const { legMods, taxShare, prodShare, tradeShare, combinedMult } =
+    computeNationalEconomyScaling(nation, owned, coeffs);
 
   for (const t of owned) {
     const dev = calculateProvinceDevelopment(t, nation);
@@ -88,19 +191,16 @@ export function computeNationEconomySummary(
     const subWeight = t.isDenseSubDistrict ? 0.45 : 1.0;
     const weightedGdp = Math.max(
       8,
-      Math.round(
-        dev.effectiveDailyGdp *
-          assimEff *
-          subWeight *
-          macroAdminScale *
-          nationalEconMult
-      )
+      Math.round(dev.effectiveDailyGdp * assimEff * subWeight * combinedMult)
     );
     currentEconomyValue += weightedGdp;
     techMultSum += dev.techInvestmentMult;
     invMultSum += dev.totalInvestmentMult;
 
-    const prev = byResource.get(t.resource) || { provinceCount: 0, totalValue: 0 };
+    const prev = byResource.get(t.resource) || {
+      provinceCount: 0,
+      totalValue: 0,
+    };
     byResource.set(t.resource, {
       provinceCount: prev.provinceCount + 1,
       totalValue: prev.totalValue + weightedGdp,
@@ -119,38 +219,136 @@ export function computeNationEconomySummary(
       monument: 0,
       nationalMuseum: 0,
     };
+
+    const resMeta = RESOURCE_INFO[t.resource] || RESOURCE_INFO.TAHIL;
+    const resGdpMult = resMeta?.gdpMultiplier ?? 1.12;
+    const unrestPenalty = Math.max(0.35, 1 - (t.unrest || 0) * 0.006);
+    const provinceScale = assimEff * subWeight * combinedMult * unrestPenalty;
+
+    const rawInvested = Math.max(0, t.economyInvested || 0);
+    const temperedInvested =
+      rawInvested > 0
+        ? Math.pow(rawInvested, coeffs.investedGdpExponent) *
+          coeffs.investedGdpFactor
+        : 0;
+    const coreUninvestedGdp = Math.max(8, (t.baseGdp || 40) - rawInvested);
+    const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvested;
+
+    if (rawInvested > 0) {
+      investedProvCount += 1;
+      economyInvestContrib += temperedInvested * resGdpMult * provinceScale;
+    }
+
     const fL = b.factory || 0;
+    const indL = b.industrialComplex || 0;
+    const artL = b.artilleryFoundry || 0;
+    const fusL = b.fusionReactor || 0;
+    const industryLevels = fL + indL + artL + fusL;
+
     const thL = b.tradeHub || 0;
     const syL = b.shipyard || 0;
+    const rnL = b.roadNetwork || 0;
+
     const mL = b.mint || 0;
     const gL = b.granary || 0;
-    const eL =
-      (b.school || 0) +
-      (b.highSchool || 0) +
-      (b.university || 0) +
-      (b.capitalPalace || 0) +
-      (b.nationalMuseum || 0) +
-      (b.monument || 0);
+    const cbL = b.centralBankBranch || 0;
 
-    factoryLvl += fL;
+    const uniL = b.university || 0;
+    const obsL = b.observatory || 0;
+    const resCenterL = b.researchCenter || 0;
+    const hsL = b.highSchool || 0;
+    const schL = b.school || 0;
+    const palL = b.capitalPalace || 0;
+    const musL = b.nationalMuseum || 0;
+    const monL = b.monument || 0;
+    const embL = b.diplomaticEmbassy || 0;
+    const eL =
+      uniL + obsL + resCenterL + hsL + schL + palL + musL + monL + embL;
+
+    factoryLvl += industryLevels;
     tradeHubLvl += thL;
     shipyardLvl += syL;
+    roadNetworkLvl += rnL;
     mintLvl += mL;
     granaryLvl += gL;
+    centralBankLvl += cbL;
     eduAndPalaceLvl += eL;
 
-    const unitBase = dev.baseResourceValue * 0.25;
-    factoryContrib += fL * 0.36 * unitBase + (t.economyInvested || 0);
-    tradeContrib += (thL * 0.22 + syL * 0.24) * unitBase;
-    mintGranaryContrib += (mL * 0.16 + gL * 0.15) * unitBase;
-    eduContrib +=
-      ((b.university || 0) * 0.12 +
-        (b.highSchool || 0) * 0.1 +
-        (b.school || 0) * 0.06 +
-        (b.capitalPalace || 0) * 0.18 +
-        (b.nationalMuseum || 0) * 0.1 +
-        (b.monument || 0) * 0.05) *
-      unitBase;
+    const bScale = coeffs.buildingIncomeScale;
+    const resOutputUnit = dev.baseResourceValue * 0.48;
+
+    if (industryLevels > 0) {
+      const gdpBonusPart =
+        (fL * 0.1 + indL * 0.18 + artL * 0.06 + fusL * 0.06) *
+        bScale *
+        effectiveBaseGdpForProd *
+        resGdpMult;
+      const resPart =
+        (fL * 0.12 + indL * 0.18 + artL * 0.09 + fusL * 0.08) *
+        bScale *
+        resOutputUnit;
+      factoryContrib +=
+        (gdpBonusPart + resPart) *
+        provinceScale *
+        (0.625 + prodShare * legMods.productionMult);
+    }
+
+    if (thL + syL + rnL > 0) {
+      const tradeResPart =
+        (thL * 0.12 + syL * 0.12 + rnL * 0.07) * bScale * resOutputUnit +
+        rnL * 0.06 * bScale * effectiveBaseGdpForProd * resGdpMult;
+      const domesticTradePart =
+        dev.effectiveDailyGdp *
+        (thL * coeffs.tradeHubWeight +
+          syL * coeffs.shipyardWeight +
+          rnL * coeffs.roadNetworkWeight) *
+        tradeShare *
+        legMods.tradeMult;
+      tradeContrib += (tradeResPart + domesticTradePart) * provinceScale;
+    }
+
+    if (mL + gL + cbL > 0) {
+      const fiscalResPart =
+        (mL * 0.11 + gL * 0.1 + cbL * 0.13) * bScale * resOutputUnit;
+      const taxBoostPart =
+        dev.effectiveDailyGdp *
+        (mL * coeffs.mintTaxFrac + cbL * coeffs.centralBankTaxFrac) *
+        taxShare *
+        legMods.taxMult;
+      const bankTradePart =
+        dev.effectiveDailyGdp *
+        (cbL * coeffs.centralBankTradeWeight) *
+        tradeShare *
+        legMods.tradeMult;
+      mintGranaryContrib +=
+        (fiscalResPart + taxBoostPart + bankTradePart) * provinceScale;
+    }
+
+    if (eL > 0) {
+      const eduResPart =
+        (uniL * 0.09 +
+          obsL * 0.09 +
+          resCenterL * 0.11 +
+          hsL * 0.07 +
+          schL * 0.05 +
+          palL * 0.14 +
+          musL * 0.08 +
+          monL * 0.04 +
+          embL * 0.06) *
+        bScale *
+        resOutputUnit;
+      const eduGdpPart =
+        (hsL * 0.05 + musL * 0.04) *
+        bScale *
+        effectiveBaseGdpForProd *
+        resGdpMult;
+      const palaceTaxPart =
+        dev.effectiveDailyGdp *
+        (palL * coeffs.palaceTaxFrac) *
+        taxShare *
+        legMods.taxMult;
+      eduContrib += (eduResPart + eduGdpPart + palaceTaxPart) * provinceScale;
+    }
   }
 
   const denom = Math.max(1, currentEconomyValue);
@@ -177,43 +375,58 @@ export function computeNationEconomySummary(
 
   const investments: NationEconomyInvestmentLine[] = [];
   if (factoryLvl > 0) {
+    const perLevelGdpPct = Math.round(10 * coeffs.buildingIncomeScale);
     investments.push({
-      buildingId: 'factory',
-      id: 'factory',
-      label: 'Sanayi & İmalathane Yatırımı',
+      buildingId: "factory",
+      id: "factory",
+      label: "Sanayi & İmalathane Yatırımı",
       totalLevels: factoryLvl,
       estimatedEconomyValue: Math.max(1, Math.round(factoryContrib)),
-      boostSummary: `+%${factoryLvl * 25} üretim tabanı`,
+      boostSummary: `Sv.${factoryLvl} · +%${perLevelGdpPct}/sv GSYİH`,
     });
   }
-  if (tradeHubLvl + shipyardLvl > 0) {
+  if (investedProvCount > 0) {
     investments.push({
-      buildingId: 'trade',
-      id: 'trade',
-      label: 'Ticaret & Tersane Ağı',
-      totalLevels: tradeHubLvl + shipyardLvl,
+      buildingId: "economy_investment",
+      id: "economy_investment",
+      label: "Eyalet Ekonomi Yatırımı",
+      totalLevels: investedProvCount,
+      estimatedEconomyValue: Math.max(1, Math.round(economyInvestContrib)),
+      boostSummary: `${investedProvCount} eyalet · ×${coeffs.investedGdpFactor.toFixed(2)} GSYİH`,
+    });
+  }
+  const totalTradeLevels = tradeHubLvl + shipyardLvl + roadNetworkLvl;
+  if (totalTradeLevels > 0) {
+    const roadSuffix = roadNetworkLvl > 0 ? ` · Sv.${roadNetworkLvl} Yol` : "";
+    investments.push({
+      buildingId: "trade",
+      id: "trade",
+      label: "Ticaret & Tersane Ağı",
+      totalLevels: totalTradeLevels,
       estimatedEconomyValue: Math.max(1, Math.round(tradeContrib)),
-      boostSummary: `Sv.${tradeHubLvl} Ticaret · Sv.${shipyardLvl} Tersane`,
+      boostSummary: `Sv.${tradeHubLvl} Ticaret · Sv.${shipyardLvl} Tersane${roadSuffix}`,
     });
   }
-  if (mintLvl + granaryLvl > 0) {
+  const totalFiscalLevels = mintLvl + granaryLvl + centralBankLvl;
+  if (totalFiscalLevels > 0) {
+    const bankSuffix = centralBankLvl > 0 ? ` · Sv.${centralBankLvl} MB` : "";
     investments.push({
-      buildingId: 'mint_granary',
-      id: 'mint_granary',
-      label: 'Darphane & Tarım Ambarları',
-      totalLevels: mintLvl + granaryLvl,
+      buildingId: "mint_granary",
+      id: "mint_granary",
+      label: "Darphane & Tarım Ambarları",
+      totalLevels: totalFiscalLevels,
       estimatedEconomyValue: Math.max(1, Math.round(mintGranaryContrib)),
-      boostSummary: `Sv.${mintLvl} Darphane · Sv.${granaryLvl} Ambar`,
+      boostSummary: `Sv.${mintLvl} Darphane · Sv.${granaryLvl} Ambar${bankSuffix}`,
     });
   }
   if (eduAndPalaceLvl > 0) {
     investments.push({
-      buildingId: 'edu_palace',
-      id: 'edu_palace',
-      label: 'Medrese, Üniversite & Saray',
+      buildingId: "edu_palace",
+      id: "edu_palace",
+      label: "Medrese, Üniversite & Saray",
       totalLevels: eduAndPalaceLvl,
       estimatedEconomyValue: Math.max(1, Math.round(eduContrib)),
-      boostSummary: `Sv.${eduAndPalaceLvl} bilim/yönetim yatırımı`,
+      boostSummary: `Sv.${eduAndPalaceLvl} bilim & yönetim`,
     });
   }
 
@@ -244,19 +457,11 @@ export function computeNationEconomySummary(
  */
 export function computeNationTotalEconomyFast(
   nation: Nation,
-  owned: readonly Territory[]
+  owned: readonly Territory[],
+  coeffOverrides?: Partial<EconomySummaryCoeffs>
 ): number {
-  let effectiveProvs = 0;
-  for (let i = 0; i < owned.length; i++) {
-    const t = owned[i];
-    if (t && t.ownerId === nation.id) effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
-  }
-  const effectiveEmpireProvs = Math.max(1, effectiveProvs);
-  const macroAdminScale =
-    effectiveEmpireProvs <= 22 ? 1.0 : Math.max(0.46, Math.pow(22 / effectiveEmpireProvs, 0.36));
-  const legMods = computeCivilizationLegacyModifiers(nation);
-  const nationalEconMult = (legMods.taxMult + legMods.productionMult) * 0.5;
-  const combinedMult = macroAdminScale * nationalEconMult;
+  const coeffs = resolveSummaryCoeffs(coeffOverrides);
+  const { combinedMult } = computeNationalEconomyScaling(nation, owned, coeffs);
 
   let currentEconomyValue = 0;
   for (let i = 0; i < owned.length; i++) {
@@ -265,7 +470,10 @@ export function computeNationTotalEconomyFast(
     const dev = calculateProvinceDevelopment(t, nation);
     const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
     const subWeight = t.isDenseSubDistrict ? 0.45 : 1.0;
-    currentEconomyValue += Math.max(8, Math.round(dev.effectiveDailyGdp * assimEff * subWeight * combinedMult));
+    currentEconomyValue += Math.max(
+      8,
+      Math.round(dev.effectiveDailyGdp * assimEff * subWeight * combinedMult)
+    );
   }
   return Math.round(currentEconomyValue);
 }

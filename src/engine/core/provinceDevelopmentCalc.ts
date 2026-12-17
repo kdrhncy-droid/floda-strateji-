@@ -1,6 +1,9 @@
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import { Nation, Territory } from "../../types/game";
-import { INVESTED_GDP_EXPONENT, INVESTED_GDP_FACTOR } from "./economyBalanceConstants";
+import {
+  BUILDING_INCOME_SCALE,
+  computeTemperedInvestedGdp,
+} from "./economyBalanceConstants";
 
 export interface ProvinceDevelopmentBreakdown {
   developmentScore: number;
@@ -165,7 +168,7 @@ export function calculateProvinceDevelopment(
     (bld.centralBankBranch || 0) * 0.13 +
     (bld.researchCenter || 0) * 0.11 +
     (bld.diplomaticEmbassy || 0) * 0.06;
-  const rawBuildingMult = 1 + rawBuildingSum * 0.9;
+  const rawBuildingMult = 1 + rawBuildingSum * BUILDING_INCOME_SCALE;
 
   const temperedBuildingMult = applyDiminishingReturns(rawBuildingMult, 1.8);
   const buildingInvestmentMult = Math.round(temperedBuildingMult * 100) / 100;
@@ -188,9 +191,7 @@ export function calculateProvinceDevelopment(
   const coreUninvestedGdp = Math.max(8, baseGdp - rawInvested);
   // Ondalık hassasiyet: tam sayı yuvarlaması küçük yatırım adımlarını yutup
   // marjinal GSYİH'yi 0'a çeviriyordu (ROI "ölçülemez" gösteriyordu).
-  const temperedInvestedGdp = Number(
-    (Math.pow(rawInvested, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR).toFixed(2)
-  );
+  const temperedInvestedGdp = computeTemperedInvestedGdp(rawInvested);
   const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvestedGdp;
   const rawGdpBldBonusSum =
     (bld.factory || 0) * 0.1 +
@@ -201,7 +202,7 @@ export function calculateProvinceDevelopment(
     (bld.highSchool || 0) * 0.05 +
     (bld.nationalMuseum || 0) * 0.04;
   // Gelir kısıtı: GSYİH bina bonusu da %10 azaltıldı (parite: rawBuildingSum).
-  const rawGdpBldBonus = rawGdpBldBonusSum * 0.9;
+  const rawGdpBldBonus = rawGdpBldBonusSum * BUILDING_INCOME_SCALE;
   const temperedGdpBldBonus = applyDiminishingReturns(rawGdpBldBonus, 0.45, 0.45, 0.85);
   const rawDailyGdp = Number(
     (

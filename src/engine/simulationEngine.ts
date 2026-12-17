@@ -292,7 +292,7 @@ import {
   calculateProvinceDevelopment,
   type ProvinceDevelopmentBreakdown,
 } from "./core/provinceDevelopmentCalc";
-import { calculateOverextensionUpkeep, CARAVAN_TRADE_SCALE_LARGE, CARAVAN_TRADE_SCALE_SMALL, computeEmpireEconomyScale, dampenStackedIncomeMultiplier, DOMESTIC_TRADE_COEFF, PRODUCTION_INCOME_COEFF, STRAIT_TOLL_SCALE_LARGE, STRAIT_TOLL_SCALE_SMALL, TAX_INCOME_COEFF } from "./core/economyBalanceConstants";
+import { calculateOverextensionUpkeep, CARAVAN_TRADE_SCALE_LARGE, CARAVAN_TRADE_SCALE_SMALL, computeEmpireEconomyScale, dampenStackedIncomeMultiplier, DOMESTIC_TRADE_COEFF, MINT_TAX_FRAC, PALACE_TAX_FRAC, PRODUCTION_INCOME_COEFF, ROAD_NETWORK_TRADE_WEIGHT, SHIPYARD_INCOME_WEIGHT, STRAIT_TOLL_SCALE_LARGE, STRAIT_TOLL_SCALE_SMALL, TAX_INCOME_COEFF, TRADE_HUB_INCOME_WEIGHT } from "./core/economyBalanceConstants";
 import {
   computeNationEconomySummary,
   type NationEconomyInvestmentLine,
@@ -568,8 +568,8 @@ export function calculateNationEconomy(
     hospitalManpower += (bld.hospital || 0) * 75 * assimEff;
     manpowerInvestmentDailyBonus += (t.manpowerInvested || 0) * 18 * assimEff;
     // Gelir kısıtı (2026-12-17): ticaret/tersane/vergi inşaat çarpanları ~%7–10 azaltıldı.
-    tradeHubBonus += ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.09 : 0.17) + (bld.roadNetwork || 0) * 0.08) * assimEff + advBld.extraTradeWeight;
-    shipyardBonus += (bld.shipyard || 0) * (isBlockadedByFleet ? 0.07 : 0.18) * assimEff;
+    tradeHubBonus += ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.09 : TRADE_HUB_INCOME_WEIGHT) + (bld.roadNetwork || 0) * ROAD_NETWORK_TRADE_WEIGHT) * assimEff + advBld.extraTradeWeight;
+    shipyardBonus += (bld.shipyard || 0) * (isBlockadedByFleet ? 0.07 : SHIPYARD_INCOME_WEIGHT) * assimEff;
     tradeHubLevels += bld.tradeHub || 0;
     mintLevels += bld.mint || 0;
     courthouseAdminDiscountSum += Math.min(0.6, (bld.courthouse || 0) * 0.12) + advBld.extraAdminDiscount;
@@ -577,7 +577,7 @@ export function calculateNationEconomy(
     advancedInflationRelief += advBld.extraInflationRelief;
     // Not: taxEfficiencyInvested katsayısı 0,08'de tutuldu —0,07'ye düşürmek küçük
     // yatırım adımlarında tam sayı yuvarlamasıyla vergi gelirini hiç artırmıyordu (test).
-    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.13 + (bld.capitalPalace || 0) * 0.11 + (t.taxEfficiencyInvested || 0) * 0.08 + advBld.extraTaxFraction);
+    mintTaxBoost += effectiveProd * ((bld.mint || 0) * MINT_TAX_FRAC + (bld.capitalPalace || 0) * PALACE_TAX_FRAC + (t.taxEfficiencyInvested || 0) * 0.08 + advBld.extraTaxFraction);
 
     const resourceEffect = RESOURCE_ECONOMIC_EFFECTS[t.resource];
     if (resourceEffect && !claimedResourceBonuses.has(t.resource)) {

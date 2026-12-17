@@ -235,14 +235,14 @@ export const EconomySourcesPopover: React.FC<EconomySourcesPopoverProps> = ({
                     key={inv.buildingId}
                     className="rounded-xl bg-[#18130e] border border-[#caa15a]/25 px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
                   >
-                    <div className="min-w-0">
-                      <div className="font-bold text-[#f3ead7] truncate">
-                        {inv.label}
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#f3ead7] truncate">
+                          {inv.label}
+                        </div>
+                        <div className="text-[10px] text-[#b8a990] font-mono-num leading-snug break-words">
+                          {inv.boostSummary || `Toplam Sv.${inv.totalLevels}`}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-[#b8a990] font-mono-num">
-                        Toplam Sv.{inv.totalLevels}
-                      </div>
-                    </div>
                     <span className="font-mono-num font-bold text-emerald-300 shrink-0">
                       +{inv.estimatedEconomyValue.toLocaleString('tr-TR')}
                     </span>

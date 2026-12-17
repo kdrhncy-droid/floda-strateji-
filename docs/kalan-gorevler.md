@@ -20,15 +20,13 @@
 | P1-1 Yapısal düzeltme sonrası 6 yıllık koşu + §4.6 hedef bandı revizyonu (A yolu: medyan Y0 1.500–2.500 / Y6 2.500–4.000, 400+ il mega-imparatorluk il başına gelir bandı, aktif oyuncu notu) — ölçüm: Y0 medyan **2.160**, Y6 medyan **3.060**, Fransa/Britanya 6 yıl pozitif, pasif Türkiye 80 ille sağ kaldı | `docs/balance-1934-6yil-structural.json`, `docs/ekonomi-ve-odak-plani.md` (§1.10, §4.6) |
 | P1-2 Erken oyun negatif bütçeleri & denge kalanları: (1) Portekiz 1934 hedefli kalibrasyonu (`targetGdp` 460→780 + tarihsel sömürge eskort filosu `{0,1,2}`): canlı Y0 bütçesi **+120/ay** ve başlangıç filoları dâhil 76/76 devlet pozitif; (2) `WW2_1934` barış skoru maliyet ve eşik çarpanı **×1.25** + tam ilhak güvenlik kilidi (`galip il >= 2 × hedef il`, 1 illi mikro devlet hariç); (3) 4 kademeli zafer puanı (`0–100`, kıta/GSYİH/dünya payı — Bölgesel → Kıtasal → Küresel Süper Güç 75p / Büyük Cihan %45) motoru + `WorldRankingsModal` & `CampaignOutcomeModal` paneli | `src/data/json/scenario1934.json`, `src/engine/navalFleetEngine.ts`, `src/engine/actions/provincePeaceScoreCost.ts`, `src/engine/ai/aiPeaceSettlements.ts`, `src/engine/core/victoryProgress.ts`, `src/components/modals/CampaignVictoryProgressPanel.tsx`, `src/engine/p1BalanceAndPeaceGuardrails.test.ts` |
 | P1-3 "Kendi Ülkeni Kur" P2 paketi (P2-6…P2-12): (1) `extraTechCount` gerçek değere bağlandı (+1 vs +2); (2) ordu önizlemesi tüm illerin gerçek toplam garnizonunu gösteriyor; (3) 0 ilde alt bar "Oyna" kilitlendi (`disabled`, sessiz fallback yok); (4) 0 ilde etiket tutarlılığı (`Haritadan eyalet seçin`); (5) kopuk toprak uyarısı + opsiyonel `Sadece Komşu İl Seç` modu; (6) ilhak edilen devletlere −40 başlangıç ilişkisi (çoklu il/başkentte ek ceza); (7) `customNationDraft` `localStorage` kalıcılığı | `src/engine/world/customNationBuilder.ts`, `src/store/slices/customNationSlice.ts`, `src/components/modals/CustomNationCreatorPanel.tsx`, `src/components/modals/NewGameMapSetupOverlay.tsx`, `src/engine/world/customNationBuilder.test.ts` |
+| P1-4 `economySourcesSummary` katsayı senkronizasyonu: `economyBalanceConstants` tek doğruluk kaynağına bağlandı (`0.51` yatırım GSYİH üssü `0.78`, `0.08` iç ticaret, `0.9` bina gelir nerfi, darphane/saray/ticaret ağırlıkları ve yumuşatılmış miras çarpanı); eyalet ekonomi yatırımı kendi satırına ayrıldı, ileri binalar ve asimilasyon/huzursuzluk ölçeği eklendi, `EconomySourcesPopover` güncel özet metinlerini gösteriyor, `computeNationTotalEconomyFast` bit-düzeyinde eşleşiyor | `src/engine/core/economyBalanceConstants.ts`, `src/engine/core/economySourcesSummary.ts`, `src/engine/core/provinceDevelopmentCalc.ts`, `src/engine/simulationEngine.ts`, `src/components/common/EconomySourcesPopover.tsx`, `src/engine/core/economySourcesSummary.test.ts` |
 
 ---
 
 ## P1 — Bu ay (sıralı)
 
-###4. `economySourcesSummary` katsayı ölçeklenmemesi
-- Özet ekranı katsayı değişimlerini (0.51 yatırım GSYİH,0.08 ticaret, gelir nerf'leri) yansıtmıyor — kaynak listesi formüllerini güncel katsayılarla senkronla.
-
-###5. "Savaş ortasında ordular eriyor" şikâyeti (beklemede)
+### 5. "Savaş ortasında ordular eriyor" şikâyeti (beklemede)
 - Mini artık temizliği düzeldi (PR #62); büyük ordu erimesi için **kullanıcıdan ekran görüntüsü** bekleniyor (YZ Komutanı açıkken eyalet/ordu sayıları).
 
 ---

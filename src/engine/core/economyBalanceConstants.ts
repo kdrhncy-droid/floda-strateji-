@@ -21,6 +21,30 @@ export const INVESTED_GDP_EXPONENT = 0.78;
 // Gelir kısıtı (2026-12-17): ekonomi yatırımının GSYİH katkısı 0,56 → 0,51 (~%9).
 export const INVESTED_GDP_FACTOR = 0.51;
 
+// Gelir kısıtı (2026-12-17): inşaat kaynaklı gelir/GSYİH katkısı %10 azaltıldı (×0,9).
+export const BUILDING_INCOME_SCALE = 0.9;
+
+// Gelir kısıtı (2026-12-17): ticaret/tersane/vergi inşaat ağırlıkları (simulationEngine & summary paritesi).
+export const TRADE_HUB_INCOME_WEIGHT = 0.17;
+export const SHIPYARD_INCOME_WEIGHT = 0.18;
+export const ROAD_NETWORK_TRADE_WEIGHT = 0.08;
+export const MINT_TAX_FRAC = 0.13;
+export const PALACE_TAX_FRAC = 0.11;
+export const CENTRAL_BANK_TAX_FRAC = 0.2;
+export const CENTRAL_BANK_TRADE_WEIGHT = 0.14;
+
+/**
+ * Diminishing-return province economy investment contribution to daily GDP
+ * (`Math.pow(rawInvested, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR`).
+ */
+export function computeTemperedInvestedGdp(rawInvested: number): number {
+  const safe = Math.max(0, rawInvested || 0);
+  if (safe <= 0) return 0;
+  return Number(
+    (Math.pow(safe, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR).toFixed(2)
+  );
+}
+
 export function computeEmpireEconomyScale(effectiveEmpireProvs: number): number {
   const safeProvs = Math.max(1, effectiveEmpireProvs);
   if (safeProvs <= 2) return 1.0;
