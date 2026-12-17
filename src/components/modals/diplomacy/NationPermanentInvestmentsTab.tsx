@@ -133,8 +133,8 @@ export const NationPermanentInvestmentsTab: React.FC<
       activeEffect:
         capitalCost.currentTier > 0
           ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 0.8).toFixed(1)} Vergi · +${capitalCost.currentTier} Azami Bina`
-          : 'Miras, vergi, tavan ve bina üst sınırı',
-      nextDelta: '+0.5/ay Miras · +%0.8 Vergi · +5 Tavan · +1 Azami Bina',
+          : 'Miras, vergi ve bina üst sınırı',
+      nextDelta: '+0.5/ay Miras · +%0.8 Vergi · +1 Azami Bina',
       expandableByTech: true,
       featured: true,
       onUpgrade: readOnly ? undefined : onInvestInCapitalDevelopment,
@@ -196,9 +196,9 @@ export const NationPermanentInvestmentsTab: React.FC<
       legacyCost: researchCost.legacyCost,
       activeEffect:
         researchCost.currentTier > 0
-          ? `+${(researchCost.currentTier * 3.5).toFixed(1)}/ay Bilim · +${researchCost.currentTier * 6} Tavan`
-          : 'Aylık araştırma ve bilim tavanı',
-      nextDelta: '+3.5/ay Bilim · +6 Tavan',
+          ? `+${(researchCost.currentTier * 3.5).toFixed(1)}/ay Bilim`
+          : 'Aylık araştırma hızı',
+      nextDelta: '+3.5/ay Bilim',
       onUpgrade: readOnly ? undefined : onInvestInResearchAcademy,
     },
     {

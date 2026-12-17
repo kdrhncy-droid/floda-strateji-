@@ -829,7 +829,8 @@ test('Unified Permanent Investments: Capital Development, Military Academy (Atta
   assert.equal(afterLogMods.manpowerRecoveryMult, 1.04);
   assert.equal(afterLogMods.armyUpkeepMult, 0.975);
 
-  // 3. Capital Development upgrade (+0.5/mo Legacy, +1.5% Tax/Prod, +5 Research Cap, +4 Capital GDP, +12 Capital Pop)
+  // 3. Capital Development upgrade (+0.5/mo Legacy, +1.5% Tax/Prod, +4 Capital GDP, +12 Capital Pop)
+  //    — araştırma tavanı katkısı kaldırıldı (2026-12-17): yatırım tavan vermez, hız verir.
   const preCapLegacy = computeNationLegacyBreakdown(
     logRes.nations!['792'],
     world.territories
@@ -866,9 +867,11 @@ test('Unified Permanent Investments: Capital Development, Military Academy (Atta
     postCapMods.productionTradeBonusPct,
     Number((preCapMods.productionTradeBonusPct + 0.8).toFixed(2))
   );
+  // Tavan kısıtı (2026-12-17): başkent yatırımı artık aylık araştırma tavanını değiştirmiyor.
   assert.equal(
     postCapMods.researchCapBonus,
-    preCapMods.researchCapBonus + 5
+    preCapMods.researchCapBonus,
+    'Capital Development must no longer raise the research cap'
   );
 
   // 4. Guards: insufficient treasury and max tier (10/10)
