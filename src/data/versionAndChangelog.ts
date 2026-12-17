@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.11.6';
-export const APP_BUILD_DATE = '16 Aralık 2026';
+export const APP_VERSION = '1.11.7';
+export const APP_BUILD_DATE = '17 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -20,10 +20,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.7',
+    title: 'Casusluk Güvenliği, Araştırma Tavanı Sadeleşmesi, Sömürge Ekonomisi Düzeltmesi ve Müttefik Cephesi',
+    dateLabel: '17 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Casusluk Dosyası Çökmesi Giderildi (P0): Diplomasi ekranında istihbarat dosyası açılırken oyunu çökerten motor hatası ve ana daldaki8 tip hatası düzeltildi; casusluk testi ve çalışma zamanı doğrulaması eklendi.',
+      'Araştırma Tavanından Yatırım ve Bina Payı Kaldırıldı: Bilim Akademisi ve Başkent yatırımları ile bilim binaları artık aylık araştırma TAVANINI değil, araştırma hızını (Bilim/gün) artırır; İnovasyon mirası, avantaj kademesi ve reformlar tavan kaynağı olarak kalır.',
+      'Sömürge İmparatorluk Ekonomisi: Assimilmemiş illerde huzursuzluk artışı doyuma bağlandı, suç katsayıları ve aşırı il gideri düşürüldü — Fransa/Britanya Y6 iflası ve Portekiz\'in negatif açılış bütçesi giderildi (ölçümle doğrulandı).',
+      'Müttefik Orduları Cephede Kalıyor: Savaşta aynı cephedeki müttefik orduları, kuşatma/savaş yokken ülkenizden anında tahliye edilmiyor; barıştan sonra normal şekilde evlerine dönüyor.',
+      'Barış Ekranında Bizim Müttefikler: Canlı barış dock\'ında artık yalnız düşman müttefikleri değil, savaşta yanımızdaki müttefikler de bayraklarıyla listeleniyor.',
+      'YZ Komutanı Artık Temizlik Yapıyor: Savaş sonrası eyaletlerde kalan0–4 askerlik mini artık yığınları da birleştirilerek dağınık ordular görünümü azaltıldı.',
+    ],
+  },
+  {
     version: '1.11.6',
     title: 'Genişletilmiş Ulusal Odaklar, Sakin Dünya Diplomasisi ve Bayrak Odaklı İlişkiler',
     dateLabel: '16 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Uzun ve Açıklayıcı Ulusal Odak Ağaçları: Tüm evrensel ve tarihi odak süreleri %60 uzatılarak daha stratejik bir tempo sağlandı; evrensel ve 1934 ağaçlarına yeni dallar eklendi ve her odak için "Bu Odak Ne Sağlar?" bölümü netleştirildi.',
       'Dünya Pakt Haberi Kalabalığı Kaldırıldı: Yapay zekâ devletlerinin kendi aralarındaki savunma paktı, ittifak, koalisyon ve ambargo haberleri artık bildirimleri ve çan sayacını doldurmaz.',

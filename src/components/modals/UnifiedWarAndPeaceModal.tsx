@@ -737,7 +737,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     const costMap = Object.fromEntries(provinceEntries.map((p) => [p.territory.id, p.pointCost]));
     const submitDemands = () => onResolvePeaceConference({ warId: war.id, mode: "PEACE_DEMANDS", demandedTerritoryIds: validSelectedIds, recipientByTerritoryId, grantAllyOccupationsToAllies, demandVassal: demandVassal && !isFullAnnexSelected, demandTribute, demandReparations, demandArmyCap: demandArmyCap && !isFullAnnexSelected, fullAnnexation: unconditionalFullAnnexSelected });
     return <LiveMapPeaceDock
-      war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} enemyAllies={enemyAllies} territories={territories}
+      war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} enemyAllies={enemyAllies} ourAllies={warAllies} territories={territories}
       warBalanceScore={warBalanceScore} effectivePeaceScore={effectivePeaceScore} ourCasualties={ourCasualties ?? 0} enemyCasualties={enemyCasualties ?? 0}
       callableAllies={callableAllies} availableBudget={availableBudget} maxBudgetCapacity={maxBudgetCapacity} spentPoints={totalSpentPoints} canDemandTerritory={canDemandTerritory}
       isOverBudget={isOverBudget} selectedTerritoryIds={validSelectedIds} provinceCostById={costMap} provincePointCost={rawTerritoryCost}
