@@ -29,8 +29,13 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = `${VERSION_RELEASES[0].title}\n${VERSION_RELEASES[0].highlights.join('\n')}`;
+  assert.ok(latestNotes.length > 0);
+  // Konu listeleri sürüme sabitlenir: yeni sürüm eklendiğinde "son sürüm" çapası
+  //1.11.6'nın konularını aramamalı (1.11.7 bump'ında yeniden çapalandı).
+  const v1116Notes = VERSION_RELEASES.find((release) => release.version === '1.11.6')!;
+  const v1116Text = `${v1116Notes.title}\n${v1116Notes.highlights.join('\n')}`;
   for (const topic of ['Uzun ve Açıklayıcı Ulusal Odak Ağaçları', 'Dünya Pakt Haberi Kalabalığı Kaldırıldı', '2 Seçenekli Ülke Bayrağı Olay Uyarıları', 'Bayraklı Diplomasi Sekmesi', '1934 Tarihi Başlangıç Paktları']) {
-    assert.ok(latestNotes.includes(topic), `Latest ${APP_VERSION} release should describe ${topic}`);
+    assert.ok(v1116Text.includes(topic), `1.11.6 release should describe ${topic}`);
   }
   const v1115Notes = VERSION_RELEASES.find((release) => release.version === '1.11.5')!;
   const v1115Text = `${v1115Notes.title}\n${v1115Notes.highlights.join('\n')}`;

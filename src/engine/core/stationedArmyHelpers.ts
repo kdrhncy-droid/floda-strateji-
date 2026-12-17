@@ -233,8 +233,17 @@ export function evacuateInvalidStationedArmies(params: {
 
       // AI allies must withdraw their armies from the player's (or any foreign ally's) territory
       // once any active siege or battle on that province is over, so allied AI armies never stay parked in the player's country.
+      // İstisna (2026-12-17): aynı savaşın aynı cephesindeki müttefikler savaş boyunca üslenmeye
+      // devam edebilir — barıştan sonra ortak cepheğiği kalkınca zaten tahliye edilirler.
+      // (Eski davranış müttefik ordularını her an ülkeye geri fırlatıyordu: "müttefik ordu yollamıyor".)
+      const sameWarSide = wars.some(
+        (w) =>
+          (w.attackers.includes(st.ownerId) && w.attackers.includes(updatedTerr.ownerId)) ||
+          (w.defenders.includes(st.ownerId) && w.defenders.includes(updatedTerr.ownerId))
+      );
       const isAiArmyIdleInForeignTerritory =
         Boolean(playerNationId) &&
+        !sameWarSide &&
         st.ownerId !== playerNationId &&
         updatedTerr.ownerId !== 'UNCLAIMED' &&
         !updatedTerr.isUnclaimed &&

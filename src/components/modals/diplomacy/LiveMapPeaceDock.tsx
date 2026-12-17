@@ -14,6 +14,8 @@ export interface LiveMapPeaceDockProps {
   playerNation: Nation;
   enemyNation: Nation;
   enemyAllies?: Nation[];
+  /** Savaşta bizim cephesimizdeki müttefikler (barış dock'ında kendi müttefiklerimiz de görünsün). */
+  ourAllies?: Nation[];
   territories: Record<string, Territory>;
   warBalanceScore: number;
   effectivePeaceScore: number;
@@ -65,6 +67,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   playerNation,
   enemyNation,
   enemyAllies = [],
+  ourAllies = [],
   territories,
   warBalanceScore,
   effectivePeaceScore,
@@ -245,6 +248,32 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
               <div data-testid="peace-live-enemy-casualties" className="rounded-lg bg-rose-950/35 border border-rose-500/25 px-2 py-1 text-rose-200">
                 Karşı cephe kayıpları: <strong className="font-mono-num">{enemyCasualties.toLocaleString('tr-TR')}</strong>
               </div>
+            </div>
+
+            <div
+              data-testid="peace-live-our-allies"
+              className="flex items-center gap-1.5 min-w-0"
+            >
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 shrink-0">
+                <Users className="w-3 h-3" />
+                <span>Bizim müttefikler{ourAllies.length > 0 ? ` (${ourAllies.length})` : ''}</span>
+              </span>
+              {ourAllies.length === 0 ? (
+                <span className="text-[10px] text-[#9b8e78] truncate">Yalnız savaşıyoruz</span>
+              ) : (
+                <div className="flex items-center gap-1 overflow-x-auto min-w-0 no-scrollbar">
+                  {ourAllies.map((ally) => (
+                    <span
+                      key={ally.id}
+                      data-testid={`peace-live-our-ally-${ally.id}`}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-950/45 border border-emerald-500/30 text-[10px] font-semibold text-emerald-100 whitespace-nowrap shrink-0"
+                    >
+                      <NationFlagCanvasBadge nationId={ally.id} flagCode={ally.flagCode} color={ally.color} width={16} height={11} />
+                      <span className="max-w-[88px] truncate">{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div

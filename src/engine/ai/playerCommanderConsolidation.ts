@@ -16,8 +16,8 @@ import {
 import { findArmyRouteAStar, sphericalDegDist } from '../pathfindingEngine';
 import { isAiMergeableStack } from './armyConsolidation';
 
-/** Minimum remnant size worth marching to consolidate (5 soldiers = 0.005K). */
-export const PLAYER_AI_CONSOLIDATE_MIN_TROOPS = 5;
+/** Minimum remnant size worth marching to consolidate (1 soldier — sub-5 fragments were never cleaned up). */
+export const PLAYER_AI_CONSOLIDATE_MIN_TROOPS = 1;
 
 /**
  * Any idle player army strictly below 1,000 soldiers (e.g. 0.1, 0.2, 0.5 stacks)
