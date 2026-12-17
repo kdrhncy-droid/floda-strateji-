@@ -20,9 +20,10 @@ test('province economy diminishing returns never inflate a multiplier above its 
   });
   const development = calculateProvinceDevelopment(province, nation);
 
-  // Raw building multiplier is 1 + 7 × 0.12 = 1.84; the 1.8 threshold
-  // applies a 50% marginal return, yielding 1.82 rather than inflating it.
-  assert.equal(development.buildingInvestmentMult, 1.82);
+  // Raw building multiplier is 1 + 7 × 0.12 × 0.9 = 1.756 after the income
+  // constraint (inşaat geliri %10 kısıldı); it stays under the 1.8 threshold,
+  // so it rounds to 1.76 without tempering.
+  assert.equal(development.buildingInvestmentMult, 1.76);
   assert.ok(development.totalInvestmentMult <= development.buildingInvestmentMult * development.techInvestmentMult);
 });
 

@@ -18,7 +18,8 @@ export const EMPIRE_SCALE_EXPONENT = 0.7;
 export const EMPIRE_SCALE_FLOOR = 0.13;
 
 export const INVESTED_GDP_EXPONENT = 0.78;
-export const INVESTED_GDP_FACTOR = 0.56;
+// Gelir kısıtı (2026-12-17): ekonomi yatırımının GSYİH katkısı 0,56 → 0,51 (~%9).
+export const INVESTED_GDP_FACTOR = 0.51;
 
 export function computeEmpireEconomyScale(effectiveEmpireProvs: number): number {
   const safeProvs = Math.max(1, effectiveEmpireProvs);

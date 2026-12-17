@@ -83,7 +83,7 @@ export const BUILDING_CATEGORY_MAP: Record<
   supplyDepot: ['MILITARY'],
   fortress: ['MILITARY'],
   artilleryFoundry: ['MILITARY'],
-  shipyard: ['MILITARY', 'ECONOMY'],
+  shipyard: ['MILITARY'],
   militaryAcademy: ['MILITARY'],
   airDefenseComplex: ['MILITARY'],
   school: ['SCIENCE'],
