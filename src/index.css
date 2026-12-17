@@ -381,8 +381,8 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     left: 5.15rem !important;
     right: auto !important;
     bottom: 0.75rem !important;
-    width: min(488px, calc(100vw - 21rem)) !important;
-    max-width: 492px !important;
+    width: min(512px, calc(100vw - 21rem)) !important;
+    max-width: 516px !important;
   }
 
   /* Expanded war-threat / diplomatic-offer cards clear the vertical left nav rail cleanly */

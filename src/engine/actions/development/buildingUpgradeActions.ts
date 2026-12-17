@@ -212,7 +212,11 @@ export function upgradeBuildingDomain(params: {
 
   const currentLvl = t.buildings[building] || 0;
   const maxLvl = getEffectiveBuildingMaxLevel(def, p);
-  if (currentLvl >= maxLvl) return {};
+  if (currentLvl >= maxLvl) {
+    return {
+      toastMessage: `${cleanProvinceName(t.name)}: ${buildingTitle} zaten azami seviyede (Sv.${currentLvl}/${maxLvl}).`,
+    };
+  }
 
   const targetLvl = currentLvl + 1;
   const reqLevelTechId = getBuildingLevelTechRequirement(building, targetLvl);

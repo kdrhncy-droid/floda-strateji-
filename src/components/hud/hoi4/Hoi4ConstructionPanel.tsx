@@ -6,6 +6,7 @@ import {
   SPECIALTY_PRODUCTION_OPTIONS,
   getSpecialtyTerritoryEligibility,
 } from '../../../engine/empireAndArmyActions';
+import { computeBuildingUpgradeCost } from '../../../engine/actions/development/buildingUpgradeActions';
 import { computeAffordableBatchPlan } from '../../../engine/constructionBatchHelper';
 import { isTerritoryCoastal } from '../../../engine/worldBuilder';
 import {
@@ -217,9 +218,10 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
           const bType = activeItem.buildingType;
           const currentLvl = t.buildings?.[bType] || 0;
           const queueIdx = queue.findIndex((x) => x.building === bType);
-          const cost = Math.max(
-            80,
-            Math.round(activeItem.baseCost * Math.pow(1.6, currentLvl) * buildCostMult)
+          const cost = computeBuildingUpgradeCost(
+            activeItem.baseCost,
+            currentLvl,
+            playerNation
           );
           const totalDays = calculateBuildingConstructionDays(
             activeItem.baseBuildDays,
@@ -281,8 +283,12 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
         }
       })
       .filter((r) => !r.hidden)
-      .sort((a, b) => Number(b.eligible) - Number(a.eligible) || Number(b.territory.id === selectedTerritory?.id) - Number(a.territory.id));
-  }, [activeItem, ownedTerritories, citySearch, buildCostMult, buildDurationMult, playerNation, cap.remainingSlots, selectedTerritory?.id]);
+      .sort(
+        (a, b) =>
+          Number(a.reason === 'Azami') - Number(b.reason === 'Azami') ||
+          Number(b.territory.id === selectedTerritory?.id) - Number(a.territory.id === selectedTerritory?.id)
+      );
+  }, [activeItem, ownedTerritories, citySearch, buildDurationMult, playerNation, cap.remainingSlots, selectedTerritory?.id]);
 
   const handleBatchBuild = () => {
     if (!activeItem || !activeBatchPlan || activeBatchPlan.affordableCount === 0) return;
@@ -346,7 +352,10 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
         <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
           {filteredItems.map((item) => {
             const isSel = activeItem?.id === item.id;
-            const cost = item.kind === 'BUILDING' ? Math.max(80, Math.round(item.baseCost * buildCostMult)) : item.baseCost;
+            const cost =
+              item.kind === 'BUILDING'
+                ? computeBuildingUpgradeCost(item.baseCost, 0, playerNation)
+                : item.baseCost;
             const days = item.kind === 'BUILDING' ? calculateBuildingConstructionDays(item.baseBuildDays, 0, buildDurationMult) : item.baseBuildDays;
             return (
               <button

@@ -1,16 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
-  Crown,
   Flag,
   Landmark,
   MapPin,
   Palette,
   Play,
-  RotateCcw,
   Shield,
   Sparkles,
-  Trash2,
   X,
 } from 'lucide-react';
 import { IDEOLOGIES } from '../../data/world2026Data';
@@ -26,6 +23,7 @@ import {
   CUSTOM_NATION_CLASSES,
   CustomNationClassId,
   CustomNationDraft,
+  analyzeCustomNationContiguity,
   computeCustomNationDraftPreview,
 } from '../../engine/world/customNationBuilder';
 import {
@@ -34,8 +32,9 @@ import {
   CUSTOM_NATION_COLOR_PALETTE,
 } from '../../map/customFlagRenderer';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
-import { cleanProvinceName, formatNumber, formatTroops } from '../../utils/formatters';
+import { formatNumber, formatTroops } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { CustomNationTerritoryTab } from './CustomNationTerritoryTab';
 
 interface CustomNationCreatorPanelProps {
   draft: CustomNationDraft;
@@ -77,7 +76,22 @@ export const CustomNationCreatorPanel: React.FC<CustomNationCreatorPanelProps> =
     [draft.provinceIds, territories]
   );
 
-  const canLaunch = draft.provinceIds.length > 0 && draft.countryName.trim().length > 0;
+  const contiguity = useMemo(
+    () =>
+      analyzeCustomNationContiguity(
+        draft.provinceIds,
+        territories,
+        draft.capitalTerritoryId
+      ),
+    [draft.provinceIds, territories, draft.capitalTerritoryId]
+  );
+
+  const disconnectedSet = useMemo(
+    () => new Set(contiguity.disconnectedProvinceIds),
+    [contiguity.disconnectedProvinceIds]
+  );
+
+  const canLaunch = selectedProvinces.length > 0 && draft.countryName.trim().length > 0;
 
   return (
     <aside
@@ -165,7 +179,7 @@ export const CustomNationCreatorPanel: React.FC<CustomNationCreatorPanelProps> =
           }`}
         >
           <MapPin className="w-3 h-3 shrink-0" />
-          <span className="truncate">Toprak ({draft.provinceIds.length})</span>
+          <span className="truncate">Toprak ({selectedProvinces.length})</span>
         </button>
       </div>
 
@@ -459,90 +473,16 @@ export const CustomNationCreatorPanel: React.FC<CustomNationCreatorPanelProps> =
         )}
 
         {activeTab === 'TERRITORY' && (
-          <>
-            <div className="p-2 rounded-lg bg-[#241b12] border border-[#c89d54]/45 text-[11px] text-[#f3e4c3] leading-snug">
-              Harita üzerinde eyaletlere tıklayarak ülke sınırlarını çiz. İlk seçtiğin veya taç simgesine bastığın eyalet başkent olur.
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold text-[#e6c580]">
-                Seçilen Topraklar ({selectedProvinces.length})
-              </span>
-              {selectedProvinces.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    onClearProvinces();
-                  }}
-                  className="px-2 py-1 rounded bg-[#2a1918] hover:bg-[#3c211f] border border-rose-500/40 text-[10px] font-bold text-rose-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Temizle</span>
-                </button>
-              )}
-            </div>
-
-            {selectedProvinces.length === 0 ? (
-              <div className="py-5 px-3 rounded-lg bg-[#1b1611] border border-dashed border-[#4a3c2c] text-center text-xs text-[#a89b86]">
-                Henüz eyalet seçilmedi. Sol taraftaki haritadan dilediğin topraklara tıkla.
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {selectedProvinces.map((terr) => {
-                  const isCap = draft.capitalTerritoryId === terr.id;
-                  return (
-                    <div
-                      key={terr.id}
-                      className={`px-2 py-1.5 rounded-lg border flex items-center justify-between gap-2 ${
-                        isCap
-                          ? 'bg-[#c89d54]/18 border-[#e6c580]'
-                          : 'bg-[#1c1611] border-[#342a1f]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#faf2e0] truncate flex items-center gap-1">
-                          {isCap && <Crown className="w-3 h-3 text-[#f3d182] shrink-0" />}
-                          <span>{cleanProvinceName(terr.name)}</span>
-                        </div>
-                        <div className="text-[10px] text-[#a89b86] font-mono-num">
-                          GSYH {formatNumber(terr.baseGdp)} · Nüfus {formatNumber(terr.population)}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            onSetCapital(terr.id);
-                          }}
-                          title="Başkent Yap"
-                          className={`px-1.5 py-1 rounded text-[10px] font-bold border cursor-pointer ${
-                            isCap
-                              ? 'bg-[#e6c580] text-[#15110d] border-[#f6e0a8]'
-                              : 'bg-[#14100c] text-[#d6b36c] border-[#453728] hover:border-[#e6c580]'
-                          }`}
-                        >
-                          {isCap ? 'Başkent' : 'Başkent Yap'}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`${cleanProvinceName(terr.name)} çıkar`}
-                          onClick={() => {
-                            sound.playClick();
-                            onToggleProvince(terr.id);
-                          }}
-                          className="w-6 h-6 rounded bg-[#2a1918] hover:bg-[#412220] border border-rose-500/35 text-rose-200 flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
+          <CustomNationTerritoryTab
+            draft={draft}
+            selectedProvinces={selectedProvinces}
+            contiguity={contiguity}
+            disconnectedSet={disconnectedSet}
+            onUpdateDraft={onUpdateDraft}
+            onToggleProvince={onToggleProvince}
+            onSetCapital={onSetCapital}
+            onClearProvinces={onClearProvinces}
+          />
         )}
       </div>
 
@@ -561,9 +501,19 @@ export const CustomNationCreatorPanel: React.FC<CustomNationCreatorPanelProps> =
               {formatTroops(preview.startingManpower)}
             </div>
           </div>
-          <div className="p-1 rounded bg-[#14100c] border border-[#2f261c]">
-            <div className="text-[9px] text-[#a89b86]">Ordu</div>
-            <div className="text-[11px] font-extrabold text-sky-300 font-mono-num">
+          <div
+            className="p-1 rounded bg-[#14100c] border border-[#2f261c]"
+            title={
+              preview.provinceCount > 1
+                ? `Toplam Garnizon: ${formatTroops(preview.startingArmy)} (Başkent: ${formatTroops(preview.capitalGarrison)})`
+                : `Başlangıç Ordusu: ${formatTroops(preview.startingArmy)}`
+            }
+          >
+            <div className="text-[9px] text-[#a89b86]">Toplam Ordu</div>
+            <div
+              data-testid="custom-nation-preview-army"
+              className="text-[11px] font-extrabold text-sky-300 font-mono-num"
+            >
               {formatTroops(preview.startingArmy)}
             </div>
           </div>
@@ -591,9 +541,9 @@ export const CustomNationCreatorPanel: React.FC<CustomNationCreatorPanelProps> =
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           <span>
-            {draft.provinceIds.length === 0
+            {selectedProvinces.length === 0
               ? 'Önce Haritadan Toprak Seç'
-              : `Kur & Oyuna Başla (${draft.provinceIds.length} İl)`}
+              : `Kur & Oyuna Başla (${selectedProvinces.length} İl)`}
           </span>
         </button>
       </div>

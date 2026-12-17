@@ -26,6 +26,7 @@ import {
   canFullAnnexTargetBySize, computeDictateTargetMaxProvs, countUnoccupiedOwnedProvinces,
   FULL_ANNEX_MIN_PROVINCE_RATIO, WW2_1934_PEACE_THRESHOLD_MULT,
 } from './peaceGuardrails';
+import { selectSmartAiPeaceTerritories } from './aiPeaceTerritorySelector';
 
 export { canFullAnnexTargetBySize, FULL_ANNEX_MIN_PROVINCE_RATIO, WW2_1934_PEACE_THRESHOLD_MULT };
 
@@ -227,51 +228,71 @@ export function evaluateAiVsAiPeaceSettlement(params: {
         : 0;
     let spentPeaceScore = 0;
 
-    // Strict 90% territory rule: NO nation (AI or player) may annex territory below 90% occupied balance
+    // Strict 90% territory rule: NO nation (AI or player) may annex territory below 90% occupied balance.
+    // Pick contiguous, border-connected provinces via frontier expansion instead of arbitrary map order.
     if (
       winnerBudgetInfo.canDemandTerritory &&
-      uniqueCandidates.length > 0
+      uniqueCandidates.length > 0 &&
+      maxProvsByScore > 0
     ) {
-      for (const cand of uniqueCandidates) {
-        if (demandedIds.length >= maxProvsByScore) break;
-        if (!aiMayFullAnnex && loserTotalProvinces > 1 && demandedIds.length + 1 >= loserTotalProvinces) {
-          break;
-        }
-        const isOccByWinnerSide =
-          Boolean(cand.isOccupied) && winningSideIds.has(cand.ownerId);
-        const provPeaceCost = calculateProvincePeaceScoreCost(
-          cand,
-          loser,
-          isOccByWinnerSide,
-          {
-            victorNation: winner,
-            victorProvinceCount: Math.max(1, winnerProvCount),
-            defeatedProvinceCount: Math.max(1, loserTotalProvinces),
-            gameMode,
-          }
-        );
-        if (spentPeaceScore + provPeaceCost > availablePeaceBudget) {
-          continue;
-        }
-        const trialIds = [...demandedIds, cand.id];
-        const trialFullAnnex = trialIds.length >= loserTotalProvinces;
-        const aeTrial = calculateProjectedPeaceAE({
-          territories,
-          demandedTerritoryIds: trialIds,
-          isFullAnnex: trialFullAnnex,
-          conquerorNation: winner,
-          isDefensiveWar: isDefensivePeaceWinner(aiLedWar, winner.id),
-        });
-        if (
-          aeTrial.projectedTotal <= maxDesiredAE ||
-          (demandedIds.length === 0 && recklessOverreach)
-        ) {
-          demandedIds.push(cand.id);
-          spentPeaceScore += provPeaceCost;
-        } else {
-          break;
-        }
-      }
+      const effectiveMax =
+        !aiMayFullAnnex && loserTotalProvinces > 1
+          ? Math.min(maxProvsByScore, loserTotalProvinces - 1)
+          : maxProvsByScore;
+      const picked = selectSmartAiPeaceTerritories({
+        winnerId: winner.id,
+        loserId: loser.id,
+        loserCapitalId: aiLedWar.originalCapitalIds?.[loser.id] ?? loser.capitalTerritoryId,
+        territories,
+        candidates: uniqueCandidates,
+        maxProvinces: effectiveMax,
+        allowFullAnnex: aiMayFullAnnex,
+        canPickCandidate: (cand, alreadyPickedIds) => {
+          const isOccByWinnerSide =
+            Boolean(cand.isOccupied) && winningSideIds.has(cand.ownerId);
+          const provPeaceCost = calculateProvincePeaceScoreCost(
+            cand,
+            loser,
+            isOccByWinnerSide,
+            {
+              victorNation: winner,
+              victorProvinceCount: Math.max(1, winnerProvCount),
+              defeatedProvinceCount: Math.max(1, loserTotalProvinces),
+              gameMode,
+            }
+          );
+          if (spentPeaceScore + provPeaceCost > availablePeaceBudget) return false;
+          const trialIds = [...alreadyPickedIds, cand.id];
+          const trialFullAnnex = trialIds.length >= loserTotalProvinces;
+          const aeTrial = calculateProjectedPeaceAE({
+            territories,
+            demandedTerritoryIds: trialIds,
+            isFullAnnex: trialFullAnnex,
+            conquerorNation: winner,
+            isDefensiveWar: isDefensivePeaceWinner(aiLedWar, winner.id),
+          });
+          return (
+            aeTrial.projectedTotal <= maxDesiredAE ||
+            (alreadyPickedIds.length === 0 && recklessOverreach)
+          );
+        },
+        onPickCandidate: (cand) => {
+          const isOccByWinnerSide =
+            Boolean(cand.isOccupied) && winningSideIds.has(cand.ownerId);
+          spentPeaceScore += calculateProvincePeaceScoreCost(
+            cand,
+            loser,
+            isOccByWinnerSide,
+            {
+              victorNation: winner,
+              victorProvinceCount: Math.max(1, winnerProvCount),
+              defeatedProvinceCount: Math.max(1, loserTotalProvinces),
+              gameMode,
+            }
+          );
+        },
+      });
+      for (const p of picked) demandedIds.push(p.id);
     }
 
     const demandedSet = new Set(demandedIds);
@@ -373,6 +394,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
         workingTerrs[tId] = {
           ...prov,
           ownerId: rightfulOwner,
+          isCapital: nations[rightfulOwner]?.capitalTerritoryId === tId || prov.isCapital,
           isOccupied: false,
           occupiedById: undefined,
           occupiedFromId: undefined,
@@ -676,31 +698,6 @@ export function buildEnemyPeaceDictateOffer(params: {
 
   if (playerHomelandProvs.length === 0) return null;
 
-  // Prioritize: winner cores -> provinces directly bordering winner -> occupied by winner -> highest GDP
-  const sortedCandidates = [...playerHomelandProvs].sort((a, b) => {
-    const aCore = a.coreOwnerId === winnerNationId ? 1 : 0;
-    const bCore = b.coreOwnerId === winnerNationId ? 1 : 0;
-    if (aCore !== bCore) return bCore - aCore;
-
-    const aBorders = a.neighbors.some(
-      (nId) => territories[nId]?.ownerId === winnerNationId && !territories[nId]?.isOccupied
-    )
-      ? 1
-      : 0;
-    const bBorders = b.neighbors.some(
-      (nId) => territories[nId]?.ownerId === winnerNationId && !territories[nId]?.isOccupied
-    )
-      ? 1
-      : 0;
-    if (aBorders !== bBorders) return bBorders - aBorders;
-
-    const aOccByWin = a.isOccupied && a.ownerId === winnerNationId ? 1 : 0;
-    const bOccByWin = b.isOccupied && b.ownerId === winnerNationId ? 1 : 0;
-    if (aOccByWin !== bOccByWin) return bOccByWin - aOccByWin;
-
-    return (b.baseGdp || 0) - (a.baseGdp || 0);
-  });
-
   const maxDesiredAE =
     winnerPersonality === 'CONQUEROR' || winnerPersonality === 'REVANCHIST'
       ? 98
@@ -719,24 +716,28 @@ export function buildEnemyPeaceDictateOffer(params: {
     gameMode,
   });
 
-  const annexedIds: string[] = [];
-  for (const cand of sortedCandidates) {
-    if (annexedIds.length >= targetMaxProvs) break;
-    const trialIds = [...annexedIds, cand.id];
-    const isTrialFull = trialIds.length >= playerHomelandProvs.length;
-    const aeCalc = calculateProjectedPeaceAE({
-      territories,
-      demandedTerritoryIds: trialIds,
-      isFullAnnex: isTrialFull,
-      conquerorNation: winner,
-      isDefensiveWar: isDefensivePeaceWinner(war, winnerNationId),
-    });
-    if (annexedIds.length === 0 || aeCalc.projectedTotal <= maxDesiredAE) {
-      annexedIds.push(cand.id);
-    } else {
-      break;
-    }
-  }
+  // Pick contiguous border-connected provinces via frontier expansion (no isolated enclaves / bordergore).
+  const annexedIds = selectSmartAiPeaceTerritories({
+    winnerId: winnerNationId,
+    loserId: playerNationId,
+    loserCapitalId: war.originalCapitalIds?.[playerNationId] ?? player.capitalTerritoryId,
+    territories,
+    candidates: playerHomelandProvs,
+    maxProvinces: targetMaxProvs,
+    allowFullAnnex: mayFullAnnexPlayer,
+    canPickCandidate: (cand, alreadyPickedIds) => {
+      const trialIds = [...alreadyPickedIds, cand.id];
+      const isTrialFull = trialIds.length >= playerHomelandProvs.length;
+      const aeCalc = calculateProjectedPeaceAE({
+        territories,
+        demandedTerritoryIds: trialIds,
+        isFullAnnex: isTrialFull,
+        conquerorNation: winner,
+        isDefensiveWar: isDefensivePeaceWinner(war, winnerNationId),
+      });
+      return alreadyPickedIds.length === 0 || aeCalc.projectedTotal <= maxDesiredAE;
+    },
+  }).map((t) => t.id);
 
   const remainingAfter = Math.max(0, playerHomelandProvs.length - annexedIds.length);
   const vassalizePlayer =
@@ -941,7 +942,9 @@ export function applyEnemyPeaceDictateDomain(params: {
       }
       const restoredGar = Math.max(900, Math.min(prov.garrison, 1500));
       nextTerritories[tId] = {
-        ...nextTerritories[tId], ownerId: rightfulOwner, isOccupied: false,
+        ...nextTerritories[tId], ownerId: rightfulOwner,
+        isCapital: nextNations[rightfulOwner]?.capitalTerritoryId === tId || prov.isCapital,
+        isOccupied: false,
         occupiedById: undefined, occupiedFromId: undefined, siege: null,
         garrison: restoredGar, units: { infantry: restoredGar, armor: 0, airDrone: 0 },
       };

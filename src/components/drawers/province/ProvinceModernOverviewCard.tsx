@@ -383,45 +383,39 @@ export const ProvinceModernOverviewCard: React.FC<
           </div>
         </div>
 
-        {/* Visual Flow Strip: Production Chain & Rebellion Risk Meter */}
+        {/* Compact Production & Stability Summary Bar */}
         <div
           data-testid="province-visual-flow-strip"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5"
+          className="rounded-xl bg-[#100d0a] border border-[#caa15a]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
         >
-          <div className="rounded-xl bg-[#100d0a] border border-[#caa15a]/25 px-2.5 py-2 space-y-1">
-            <div className="flex items-center justify-between gap-1 text-[10.5px]">
-              <span className="font-bold text-[#f3ead7]">Şehir Katkı Zinciri</span>
-              <span className="font-mono-num font-bold text-[#e0b86e]">
-                {provDev.tierLabel}
-              </span>
-            </div>
-            <div className="text-[10px] text-[#c7b9a1] leading-snug">
-              {resMeta.name} + {totalBuildings} Yapı → <strong className="text-[#f0cb75]">+{provDev.effectiveResourceValue} Altın/gün</strong> ve <strong className="text-emerald-300">+{formatPopulation(dailyPopEstimate)} Nüfus/ay</strong>
-            </div>
+          <div className="flex items-center gap-1.5 min-w-0 font-mono-num tabular-nums">
+            <span className="font-sans font-bold text-[#c7b9a1]">Şehir Katkı Zinciri</span>
+            <span className="text-[#6e604c]">·</span>
+            <span className="font-sans font-bold text-[#e0b86e]">{provDev.tierLabel}</span>
+            <span className="text-[#6e604c]">·</span>
+            <span className="text-[#f0cb75] font-bold">+{provDev.effectiveResourceValue}A/g</span>
+            <span className="text-[#6e604c]">·</span>
+            <span className="text-emerald-300 font-semibold">+{formatPopulation(dailyPopEstimate)}/ay</span>
           </div>
-
-          <div className="rounded-xl bg-[#100d0a] border border-[#caa15a]/25 px-2.5 py-2 space-y-1">
-            <div className="flex items-center justify-between gap-1 text-[10.5px]">
-              <span className="font-bold text-[#f3ead7]">İsyan &amp; Asimilasyon Eşiği</span>
-              <span
-                className={`font-mono-num font-bold ${
-                  territory.unrest >= 65
-                    ? 'text-rose-300'
-                    : !isCore
-                    ? 'text-amber-300'
-                    : 'text-emerald-300'
-                }`}
-              >
-                {territory.unrest >= 85
-                  ? 'İsyan Tehlikesi'
-                  : territory.unrest >= 50
-                  ? 'Gergin'
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`font-mono-num font-bold ${
+                territory.unrest >= 65
+                  ? 'text-rose-300'
                   : !isCore
-                  ? `Öz Vatan %${Math.round(territory.assimilation ?? 30)}`
-                  : 'İstikrarlı'}
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-[#1c1610] overflow-hidden">
+                  ? 'text-amber-300'
+                  : 'text-emerald-300'
+              }`}
+            >
+              {territory.unrest >= 85
+                ? 'İsyan Riski'
+                : territory.unrest >= 50
+                ? 'Gergin'
+                : !isCore
+                ? `Öz Vatan %${Math.round(territory.assimilation ?? 30)}`
+                : 'İstikrarlı'}
+            </span>
+            <div className="w-16 h-1.5 rounded-full bg-[#1c1610] overflow-hidden">
               <div
                 className={`h-full rounded-full ${
                   territory.unrest >= 70
@@ -432,11 +426,6 @@ export const ProvinceModernOverviewCard: React.FC<
                 }`}
                 style={{ width: `${Math.min(100, Math.max(6, territory.unrest))}%` }}
               />
-            </div>
-            <div className="text-[10px] text-[#c7b9a1] leading-snug">
-              {isCore
-                ? 'Öz vatan toprağı · İsyan riski en düşük seviyede.'
-                : 'Asimilasyon %100 olunca vergi tam gelir ve isyan riski düşer.'}
             </div>
           </div>
         </div>

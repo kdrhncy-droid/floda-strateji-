@@ -434,7 +434,7 @@ export function runOnMapBattlesPhase(ctx: TickContext): void {
 
   const { input, isSubDayMode, nextTick } = ctx;
   const ongoingBattles: ActiveBattle[] = [];
-  const roundsToSimulate = isSubDayMode ? 1 : 4;
+  const roundsToSimulate = isSubDayMode ? 1 : 2;
   const battleDefenderOwners = new Set<string>();
   for (const btl of ctx.nextBattles) {
     const tOwner = ctx.nextTerritories[btl.territoryId]?.ownerId;
@@ -583,15 +583,19 @@ export function runOnMapBattlesPhase(ctx: TickContext): void {
 
     // Battle concluded on the map!
     const attackerRouted =
-      sim.attTroops <= 400 ||
+      sim.attTroops <= sim.attRoutThreshold ||
       (sim.attMorale <= 15 && sim.defMorale > sim.attMorale + 2);
     const defenderRouted =
-      sim.defTroops <= 400 ||
+      sim.defTroops <= sim.defRoutThreshold ||
       (sim.defMorale <= 15 && sim.attMorale > sim.defMorale + 2);
     const attackerWon =
-      !attackerRouted &&
-      (defenderRouted ||
-        (sim.attTroops > 400 && sim.attPowerFinal > sim.defPowerFinal * 1.04));
+      (!attackerRouted &&
+        (defenderRouted ||
+          (sim.attTroops > sim.attRoutThreshold &&
+            sim.attPowerFinal > sim.defPowerFinal * 1.04))) ||
+      (attackerRouted &&
+        defenderRouted &&
+        sim.attPowerFinal > sim.defPowerFinal * 1.04);
 
     const attInitial = btl.attackerInitialTroops || btl.attackerTroops;
     const defInitial = btl.defenderInitialTroops || btl.defenderTroops;

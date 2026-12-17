@@ -12,7 +12,6 @@ import {
   getUnifiedActiveTroops,
 } from '../../../engine/core/menuStatsLedger';
 import { estimateProvinceEconomyInvestmentRoi } from '../../../engine/core/economyInvestmentRoi';
-import { computeNationIndustrialEquipmentProfile } from '../../../engine/industrialEquipmentEngine';
 import { evaluateActiveStraits } from '../../../engine/straitsAndTradeEngine';
 import { cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
@@ -35,7 +34,6 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
   onSetActiveTab,
   onUpdateTaxRate,
   onUpdateBudget,
-  onUpdateMilitaryFactoryShare,
   onCentralBankIntervention,
   onIssueWarBonds,
   onTakeLoan,
@@ -63,18 +61,6 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
   const economySummary = useMemo(
     () => computeNationEconomySummary(playerNation, territories),
     [playerNation, territories]
-  );
-
-  const equipmentProfile = useMemo(
-    () =>
-      computeNationIndustrialEquipmentProfile({
-        nation: playerNation,
-        territories: ownedTerritories,
-        wars,
-        energyProductionMult: playerEconomy.energyProfile?.productionMultiplier ?? 1.0,
-        gameMode,
-      }),
-    [playerNation, ownedTerritories, wars, playerEconomy.energyProfile?.productionMultiplier, gameMode]
   );
 
   const provinceInvestRows = useMemo(() => {
@@ -136,8 +122,6 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
     0
   );
   const taxPct = Math.round(playerNation.taxRate ?? 25);
-  const milShare = Math.round(equipmentProfile.militaryFactoryShare);
-  const civShare = Math.max(0, 100 - milShare);
   const budgetLedger = useMemo(
     () => buildNationBudgetLedger(playerEconomy, playerNation),
     [playerEconomy, playerNation]
@@ -243,11 +227,7 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
           </label>
 
           {(
-            [
-              { key: 'military' as const, label: 'Askerî Harcama' },
-              { key: 'research' as const, label: 'Bilim & Ar-Ge' },
-              { key: 'economy' as const, label: 'Ekonomi & Yatırım' },
-            ] as const
+            [{ key: 'military' as const, label: 'Askerî Harcama' }] as const
           ).map(({ key, label }) => {
             const val = Math.round(playerNation.budget?.[key] ?? 30);
             return (
@@ -333,49 +313,6 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
           <span className="font-mono-num text-sky-300 font-bold">
             {totalFactories} Fab · {totalWorkshops} Tesis
           </span>
-        </div>
-
-        {/* Military vs Civilian Share */}
-        <div className="p-2 rounded bg-[#0d1219] border border-slate-700/60 space-y-1.5">
-          <div className="flex items-center justify-between text-[10.5px] font-bold">
-            <span className="text-sky-300">Sivil: %{civShare}</span>
-            <span className="font-mono-num text-emerald-300">
-              Hazırlık %{equipmentProfile.readinessPct}
-            </span>
-            <span className="text-rose-300">Askerî: %{milShare}</span>
-          </div>
-          <div className="h-2.5 rounded-full bg-slate-900 border border-slate-700 overflow-hidden flex">
-            <div className="bg-sky-500 h-full" style={{ width: `${civShare}%` }} />
-            <div className="bg-rose-500 h-full" style={{ width: `${milShare}%` }} />
-          </div>
-          {onUpdateMilitaryFactoryShare && (
-            <input
-              type="range"
-              min={15}
-              max={85}
-              step={5}
-              aria-label="Askerî fabrika üretim payı"
-              value={milShare}
-              onChange={(e) => onUpdateMilitaryFactoryShare(Number(e.target.value))}
-              className="w-full accent-amber-400 cursor-pointer"
-            />
-          )}
-          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono-num">
-            <div className="px-2 py-1 rounded bg-[#141a24] border border-slate-700/60 flex justify-between">
-              <span className="text-slate-400">Hafif Teç.</span>
-              <span className="font-bold text-slate-100">
-                {equipmentProfile.netDailyLight >= 0 ? '+' : ''}
-                {equipmentProfile.netDailyLight}/g
-              </span>
-            </div>
-            <div className="px-2 py-1 rounded bg-[#141a24] border border-slate-700/60 flex justify-between">
-              <span className="text-slate-400">Ağır Teç.</span>
-              <span className="font-bold text-amber-300">
-                {equipmentProfile.netDailyHeavy >= 0 ? '+' : ''}
-                {equipmentProfile.netDailyHeavy}/g
-              </span>
-            </div>
-          </div>
         </div>
 
         {/* Province Search + Direct Investment Picker */}

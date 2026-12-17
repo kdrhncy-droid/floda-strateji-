@@ -1,6 +1,7 @@
 import type { InitialWorldBundle } from '../core/worldTypes';
 import type {
   CultureId,
+  DiplomaticRelation,
   GameModeId,
   IdeologyId,
   Nation,
@@ -10,12 +11,17 @@ import type {
 import { getScenarioStartYear } from '../../data/scenarioRegistry';
 import { getTechTreeForMode } from '../../data/world2026Data';
 import {
+  getOrCreateRelation,
+  relationKey,
+} from '../core/diplomacyHelpers';
+import {
   CustomFlagEmblem,
   CustomFlagPattern,
   encodeCustomFlagCode,
 } from '../../map/customFlagRenderer';
 
 export const CUSTOM_PLAYER_NATION_ID = 'CUSTOM_PLAYER';
+export const CUSTOM_ANNEX_BASE_RELATION_PENALTY = -40;
 
 export type CustomNationClassId =
   | 'BALANCED'
@@ -139,6 +145,7 @@ export interface CustomNationDraft {
   flagEmblem: CustomFlagEmblem;
   provinceIds: string[];
   capitalTerritoryId: string | null;
+  contiguousOnly?: boolean;
 }
 
 export function createDefaultCustomNationDraft(): CustomNationDraft {
@@ -158,6 +165,160 @@ export function createDefaultCustomNationDraft(): CustomNationDraft {
     flagEmblem: 'CRESCENT_STAR',
     provinceIds: [],
     capitalTerritoryId: null,
+    contiguousOnly: false,
+  };
+}
+
+export interface CustomNationContiguityReport {
+  isContiguous: boolean;
+  componentCount: number;
+  disconnectedProvinceIds: string[];
+}
+
+export function isProvinceAdjacentToSelection(
+  candidateId: string,
+  selectedProvinceIds: string[],
+  territories: Record<string, Territory>
+): boolean {
+  if (selectedProvinceIds.length === 0) return true;
+  if (selectedProvinceIds.includes(candidateId)) return true;
+  const candidate = territories[candidateId];
+  if (!candidate) return false;
+  const selectedSet = new Set(selectedProvinceIds);
+  if ((candidate.neighbors || []).some((nId) => selectedSet.has(nId))) {
+    return true;
+  }
+  return selectedProvinceIds.some((selId) =>
+    (territories[selId]?.neighbors || []).includes(candidateId)
+  );
+}
+
+export function analyzeCustomNationContiguity(
+  provinceIds: string[],
+  territories: Record<string, Territory>,
+  capitalTerritoryId?: string | null
+): CustomNationContiguityReport {
+  const validIds = provinceIds.filter((id) => Boolean(territories[id]));
+  if (validIds.length <= 1) {
+    return {
+      isContiguous: true,
+      componentCount: validIds.length,
+      disconnectedProvinceIds: [],
+    };
+  }
+
+  const pickedSet = new Set(validIds);
+  const adjacency = new Map<string, Set<string>>();
+  for (const id of validIds) {
+    adjacency.set(id, new Set<string>());
+  }
+  for (const id of validIds) {
+    const neighbors = territories[id]?.neighbors || [];
+    for (const nId of neighbors) {
+      if (pickedSet.has(nId)) {
+        adjacency.get(id)?.add(nId);
+        adjacency.get(nId)?.add(id);
+      }
+    }
+  }
+
+  const rootId =
+    capitalTerritoryId && pickedSet.has(capitalTerritoryId)
+      ? capitalTerritoryId
+      : validIds[0];
+
+  const visited = new Set<string>();
+  const bfs = (startId: string): Set<string> => {
+    const comp = new Set<string>([startId]);
+    const queue = [startId];
+    visited.add(startId);
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const next of adjacency.get(cur) || []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          comp.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return comp;
+  };
+
+  const rootComponent = bfs(rootId);
+  let componentCount = 1;
+  for (const id of validIds) {
+    if (!visited.has(id)) {
+      bfs(id);
+      componentCount += 1;
+    }
+  }
+
+  const disconnectedProvinceIds = validIds.filter((id) => !rootComponent.has(id));
+  return {
+    isContiguous: componentCount <= 1,
+    componentCount,
+    disconnectedProvinceIds,
+  };
+}
+
+export interface CustomNationGarrisonPlan {
+  capitalId: string | null;
+  capitalGarrison: number;
+  secondaryGarrison: number;
+  garrisonsByProvinceId: Record<string, number>;
+  totalArmy: number;
+}
+
+export function computeCustomNationGarrisonPlan(
+  draft: CustomNationDraft,
+  territories: Record<string, Territory>
+): CustomNationGarrisonPlan {
+  const cls = CUSTOM_NATION_CLASSES[draft.classId] || CUSTOM_NATION_CLASSES.BALANCED;
+  const validIds = draft.provinceIds.filter((id) => Boolean(territories[id]));
+  if (validIds.length === 0) {
+    return {
+      capitalId: null,
+      capitalGarrison: 0,
+      secondaryGarrison: 0,
+      garrisonsByProvinceId: {},
+      totalArmy: 0,
+    };
+  }
+
+  const pickedSet = new Set(validIds);
+  const capitalId =
+    draft.capitalTerritoryId && pickedSet.has(draft.capitalTerritoryId)
+      ? draft.capitalTerritoryId
+      : validIds[0];
+
+  const rawBaseArmy = validIds.reduce(
+    (acc, id) => acc + Math.max(800, territories[id]?.garrison || 0),
+    0
+  );
+  const capitalGarrison = Math.max(
+    4500,
+    Math.round(Math.max(rawBaseArmy, validIds.length * 3200) * (1 + cls.armyBonusRatio))
+  );
+  const secondaryGarrison =
+    validIds.length > 1
+      ? Math.max(1200, Math.round(capitalGarrison / Math.max(2, validIds.length * 2)))
+      : 0;
+
+  const garrisonsByProvinceId: Record<string, number> = {};
+  let totalArmy = 0;
+  for (const pid of validIds) {
+    const g = pid === capitalId ? capitalGarrison : secondaryGarrison;
+    garrisonsByProvinceId[pid] = g;
+    totalArmy += g;
+  }
+
+  return {
+    capitalId,
+    capitalGarrison,
+    secondaryGarrison,
+    garrisonsByProvinceId,
+    totalArmy,
   };
 }
 
@@ -168,6 +329,8 @@ export interface CustomNationDraftPreview {
   startingTreasury: number;
   startingManpower: number;
   startingArmy: number;
+  capitalGarrison: number;
+  startingTechCount: number;
   className: string;
   flagCode: string;
 }
@@ -183,7 +346,7 @@ export function computeCustomNationDraftPreview(
     .filter((t): t is Territory => Boolean(t));
   const totalPopulation = picked.reduce((acc, t) => acc + (t.population || 0), 0);
   const totalGdp = picked.reduce((acc, t) => acc + (t.baseGdp || 0), 0);
-  const rawBaseArmy = picked.reduce((acc, t) => acc + Math.max(800, t.garrison || 0), 0);
+  const garrisonPlan = computeCustomNationGarrisonPlan(draft, territories);
 
   const startingTreasury = Math.round(
     (550 + totalGdp * 6.5) * cls.treasuryMultiplier + cls.bonusGold
@@ -191,13 +354,6 @@ export function computeCustomNationDraftPreview(
   const startingManpower = Math.round(
     Math.max(8000, totalPopulation * 28 + picked.length * 4500) * cls.manpowerMultiplier
   );
-  const startingArmy =
-    picked.length > 0
-      ? Math.max(
-          4500,
-          Math.round(Math.max(rawBaseArmy, picked.length * 3200) * (1 + cls.armyBonusRatio))
-        )
-      : 0;
 
   return {
     provinceCount: picked.length,
@@ -205,7 +361,9 @@ export function computeCustomNationDraftPreview(
     totalGdp,
     startingTreasury,
     startingManpower,
-    startingArmy,
+    startingArmy: garrisonPlan.totalArmy,
+    capitalGarrison: garrisonPlan.capitalGarrison,
+    startingTechCount: Math.max(0, cls.extraTechCount),
     className: cls.name,
     flagCode: encodeCustomFlagCode({
       pattern: draft.flagPattern,
@@ -230,11 +388,11 @@ export function applyCustomNationToWorldBundle(params: {
     return { bundle, customNationId: Object.keys(bundle.nations)[0] };
   }
 
-  const pickedSet = new Set(validProvinceIds);
-  const capitalId =
-    draft.capitalTerritoryId && pickedSet.has(draft.capitalTerritoryId)
-      ? draft.capitalTerritoryId
-      : validProvinceIds[0];
+  const garrisonPlan = computeCustomNationGarrisonPlan(
+    { ...draft, provinceIds: validProvinceIds },
+    bundle.territories
+  );
+  const capitalId = garrisonPlan.capitalId || validProvinceIds[0];
 
   const preview = computeCustomNationDraftPreview(
     { ...draft, provinceIds: validProvinceIds, capitalTerritoryId: capitalId },
@@ -244,17 +402,27 @@ export function applyCustomNationToWorldBundle(params: {
 
   const nextTerritories: Record<string, Territory> = { ...bundle.territories };
   const affectedOwners = new Set<string>();
+  const annexedCountByOwner = new Map<string, number>();
+  const lostCapitalOwners = new Set<string>();
 
   for (const pid of validProvinceIds) {
     const prev = nextTerritories[pid];
     if (!prev) continue;
     if (prev.ownerId && prev.ownerId !== CUSTOM_PLAYER_NATION_ID) {
       affectedOwners.add(prev.ownerId);
+      annexedCountByOwner.set(
+        prev.ownerId,
+        (annexedCountByOwner.get(prev.ownerId) || 0) + 1
+      );
+      if (
+        prev.isCapital ||
+        bundle.nations[prev.ownerId]?.capitalTerritoryId === prev.id
+      ) {
+        lostCapitalOwners.add(prev.ownerId);
+      }
     }
     const isCap = pid === capitalId;
-    const garrison = isCap
-      ? preview.startingArmy
-      : Math.max(1200, Math.round(preview.startingArmy / Math.max(2, validProvinceIds.length * 2)));
+    const garrison = garrisonPlan.garrisonsByProvinceId[pid] ?? garrisonPlan.capitalGarrison;
     const armor = Math.round(garrison * 0.16);
     const airDrone = Math.round(garrison * 0.06);
     const infantry = Math.max(0, garrison - armor - airDrone);
@@ -273,6 +441,9 @@ export function applyCustomNationToWorldBundle(params: {
   }
 
   const nextNations: Record<string, Nation> = { ...bundle.nations };
+  const nextRelations: Record<string, DiplomaticRelation> = {
+    ...(bundle.relations || {}),
+  };
   const ownedCounts = new Map<string, Territory[]>();
   for (const terr of Object.values(nextTerritories)) {
     if (!terr || !terr.ownerId || terr.ownerId === CUSTOM_PLAYER_NATION_ID) continue;
@@ -281,7 +452,8 @@ export function applyCustomNationToWorldBundle(params: {
     ownedCounts.set(terr.ownerId, list);
   }
 
-  // Reassign fallback capital or mark eliminated if an AI lost all provinces
+  // Reassign fallback capital or mark eliminated if an AI lost all provinces,
+  // and record diplomatic hostility from every surviving nation whose lands were annexed.
   for (const prevOwnerId of affectedOwners) {
     const owner = nextNations[prevOwnerId];
     if (!owner) continue;
@@ -292,7 +464,10 @@ export function applyCustomNationToWorldBundle(params: {
         isEliminated: true,
         vassalOf: null,
       };
-    } else if (!remaining.some((t) => t.id === owner.capitalTerritoryId && t.isCapital)) {
+      continue;
+    }
+
+    if (!remaining.some((t) => t.id === owner.capitalTerritoryId && t.isCapital)) {
       const sorted = [...remaining].sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
       const newCap = sorted[0];
       nextTerritories[newCap.id] = { ...newCap, isCapital: true };
@@ -301,12 +476,29 @@ export function applyCustomNationToWorldBundle(params: {
         capitalTerritoryId: newCap.id,
       };
     }
+
+    const takenCount = annexedCountByOwner.get(prevOwnerId) || 1;
+    const extraProvincePenalty = Math.max(0, takenCount - 1) * 8;
+    const capitalPenalty = lostCapitalOwners.has(prevOwnerId) ? 15 : 0;
+    const startingScore = Math.max(
+      -85,
+      CUSTOM_ANNEX_BASE_RELATION_PENALTY - extraProvincePenalty - capitalPenalty
+    );
+    const relKey = relationKey(CUSTOM_PLAYER_NATION_ID, prevOwnerId);
+    const baseRel = getOrCreateRelation(
+      nextRelations,
+      CUSTOM_PLAYER_NATION_ID,
+      prevOwnerId
+    );
+    nextRelations[relKey] = {
+      ...baseRel,
+      score: Math.min(baseRel.score, startingScore),
+    };
   }
 
   const techTree = getTechTreeForMode(gameMode);
-  const starterTechs = techTree
-    .slice(0, Math.max(2, cls.extraTechCount))
-    .map((t) => t.id);
+  const starterTechCount = Math.max(0, cls.extraTechCount);
+  const starterTechs = techTree.slice(0, starterTechCount).map((t) => t.id);
 
   const cleanName = draft.countryName.trim() || 'Yeni İmparatorluk';
   const cleanTag =
@@ -390,6 +582,7 @@ export function applyCustomNationToWorldBundle(params: {
       ...bundle,
       nations: nextNations,
       territories: nextTerritories,
+      relations: nextRelations,
     },
   };
 }

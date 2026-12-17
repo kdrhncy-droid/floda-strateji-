@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
-import { EconomyIndustryCard } from "./EconomyIndustryCard";
 import { EconomyBudgetLedgerCard } from "./economy/EconomyBudgetLedgerCard";
 import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyInvestCard";
-import { AoH3BulkInvestmentHud } from "./economy/AoH3BulkInvestmentHud";
 import { StraitPolicySection } from "./economy/StraitPolicySection";
+import { ChevronRight } from "lucide-react";
+import {
+  computeNationalTaxInfrastructureCost,
+  getNationInvestmentMaxTier,
+} from "../../engine/civilizationLegacyEngine";
+import { sound } from "../../utils/soundEngine";
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import {
   calculateProvinceDevelopment,
@@ -35,7 +39,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
   const {
     playerNation,
     playerEconomy,
-    selectedTerritory,
     territories,
     nations,
     relations,
@@ -45,7 +48,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
     onTakeLoan,
     onRepayLoan,
     onInvestInProvinceEconomy,
-    onInvestInResearchAcademy,
     onOpenPlayerInvestments,
     onSelectTerritory,
     onDiplomaticAction,
@@ -259,7 +261,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           {activeProfile.id === MODERN_UI_PROFILE_ID && (
             <ModernEconomyBoosterCard playerNation={playerNation} playerEconomy={playerEconomy} />
           )}
-          {/* Income & Expense Breakdown */}
+          {/* Pure Fiscal Balance, Monetary Policy & Loans (no duplicate equipment or bulk tech/economy investment here) */}
           <EconomyBudgetLedgerCard
             playerNation={playerNation}
             playerEconomy={playerEconomy}
@@ -276,42 +278,43 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
               onRepayLoan={onRepayLoan}
             />
           </EconomyBudgetLedgerCard>
-          {/* Askerî teçhizat yükseltmesi artık yalnız Askerî çekmecesinde (MilitaryIndustryEquipmentSection);
-              ekonomi ekranı yalnız sivil bütçe/üretim/ticaret konularına bakar. */}
-          <EconomyIndustryCard
-            playerNation={playerNation}
-            ownedTerritories={ownedTerritories}
-            wars={wars}
-            gameMode={gameMode}
-            energyProductionMult={1.0}
-          />
 
-          {/* AoH3 Bulk Economy & Technology Investment HUD */}
-          {(onInvestInProvinceEconomy || onOpenPlayerInvestments || onInvestInResearchAcademy) &&
+          {onOpenPlayerInvestments &&
             (() => {
-              const focusProvince =
-                selectedTerritory &&
-                selectedTerritory.ownerId === playerNation.id &&
-                !selectedTerritory.isOccupied
-                  ? selectedTerritory
-                  : ownedTerritories
-                      .filter((t) => !t.isOccupied)
-                      .sort(
-                        (a, b) =>
-                          Number(b.isCapital) - Number(a.isCapital) ||
-                          b.baseGdp - a.baseGdp
-                      )[0];
-
+              const taxInfra = computeNationalTaxInfrastructureCost(playerNation);
+              const constructionOfficeMaxTier = getNationInvestmentMaxTier(
+                playerNation,
+                "construction"
+              );
               return (
-                <AoH3BulkInvestmentHud
-                  playerNation={playerNation}
-                  territories={territories}
-                  focusProvince={focusProvince}
-                  dailyResearch={playerEconomy.dailyResearch}
-                  onInvestInProvinceEconomy={onInvestInProvinceEconomy}
-                  onInvestInResearchAcademy={onInvestInResearchAcademy}
-                  onOpenPlayerInvestments={onOpenPlayerInvestments}
-                />
+                <button
+                  type="button"
+                  data-testid="eco-open-permanent-investments-btn"
+                  onClick={() => {
+                    sound.playClick();
+                    onOpenPlayerInvestments();
+                  }}
+                  className="w-full rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/35 hover:border-[#e0b86e] p-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AoH3PaintedEmblem id="bank_vault" size="xs" />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1.5">
+                        <AoH3GlyphSvg
+                          name="fortress"
+                          className="w-3 h-3 text-[#e0b86e] shrink-0"
+                        />
+                        <span>Vergi, Şantiye &amp; Kalıcı Devlet Yatırımları</span>
+                      </div>
+                      <div className="text-[10px] text-[#b8a990] font-mono-num">
+                        Vergi Altyapısı ({taxInfra.currentTier}/{taxInfra.maxTier}) · Şantiye
+                        Teşkilatı ({playerNation.constructionOfficeTier ?? 0}/
+                        {constructionOfficeMaxTier})
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                </button>
               );
             })()}
         </div>
@@ -462,23 +465,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
 
       {activeTab === "CITIES" && (
         <div className="space-y-3">
-          {onInvestInProvinceEconomy && (
-            <AoH3BulkInvestmentHud
-              playerNation={playerNation}
-              territories={territories}
-              focusProvince={
-                selectedTerritory &&
-                selectedTerritory.ownerId === playerNation.id &&
-                !selectedTerritory.isOccupied
-                  ? selectedTerritory
-                  : ownedTerritories.filter((t) => !t.isOccupied)[0]
-              }
-              dailyResearch={playerEconomy.dailyResearch}
-              onInvestInProvinceEconomy={onInvestInProvinceEconomy}
-              onInvestInResearchAcademy={onInvestInResearchAcademy}
-              onOpenPlayerInvestments={onOpenPlayerInvestments}
-            />
-          )}
           <ProvinceEconomyCitiesList
             rows={ownedTerritoryDevRows}
             playerNation={playerNation}

@@ -2,12 +2,7 @@ import { BuildingType, Nation, Territory } from '../types/game';
 import { BUILDINGS } from '../data/world2026Data';
 import { isTerritoryCoastal } from './worldBuilder';
 import { compareConstructionBatchPriority } from './constructionBatchPriority';
-import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
-import {
-  computeBuildingLegacyCost,
-  computeCivilizationLegacyModifiers,
-  getNationLegacyPoints,
-} from './civilizationLegacyEngine';
+import { computeBuildingUpgradeCost } from './actions/development/buildingUpgradeActions';
 import {
   getSpecialtyTerritoryEligibility,
   SpecialtyProductionOption,
@@ -18,6 +13,11 @@ import {
   getBuildingLevelTechRequirement,
   getEffectiveBuildingMaxLevel,
 } from './energyAndConstructionEngine';
+
+import {
+  computeBuildingLegacyCost,
+  getNationLegacyPoints,
+} from './civilizationLegacyEngine';
 
 /** Press-and-hold duration (ms) on a construction card to build in all affordable cities. */
 export const HOLD_BUILD_DURATION_MS = 1350;
@@ -30,19 +30,6 @@ export interface AffordableBatchBuildPlan {
   totalLegacyCost: number;
   firstCityCost: number;
   remainingConstructionSlots: number;
-}
-
-function computeBuildingBuildCostMult(nation: Nation): number {
-  const advMods = computeTechAdvantageModifiers(nation);
-  const legMods = computeCivilizationLegacyModifiers(nation);
-  let m = advMods.buildCostMult * legMods.buildCostMult;
-  const techs = nation.unlockedTechs || [];
-  if (techs.includes('eco_2b')) m *= 0.88;
-  if (techs.includes('adm_1b')) m *= 0.9;
-  if (techs.includes('sci_4b')) m *= 0.85;
-  if (techs.includes('sci_6b')) m *= 0.9;
-  if (techs.includes('sci_11b')) m *= 0.88;
-  return Math.max(0.58, m);
 }
 
 /**
@@ -99,8 +86,6 @@ export function computeAffordableBatchPlan(params: {
       };
     }
 
-    const costMult = computeBuildingBuildCostMult(playerNation);
-
     for (const t of sortedOwned) {
       if (def.requiresCapital && !t.isCapital && t.id !== playerNation.capitalTerritoryId) {
         continue;
@@ -117,10 +102,7 @@ export function computeAffordableBatchPlan(params: {
       if (!canAddBuildingToProvinceSlot(t, buildingType, playerNation).allowed) continue;
 
       eligibleCount += 1;
-      const cost = Math.max(
-        80,
-        Math.round(def.baseCost * Math.pow(1.6, currentLvl) * costMult)
-      );
+      const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, playerNation);
       const legCost = computeBuildingLegacyCost(buildingType, currentLvl);
       if (firstCityCost === 0 || cost < firstCityCost) {
         firstCityCost = cost;

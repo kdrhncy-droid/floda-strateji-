@@ -1900,16 +1900,29 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     openPermBtn.click();
   });
   assert.equal(ecoTriggeredInvestments, true);
-  const ecoHudCard = econView.container.querySelector(
-    '[data-testid="aoh3-economy-invest-hud-card"]'
+  assert.equal(
+    econView.container.querySelector('[data-testid="economy-industry-card"]'),
+    null,
+    'Duplicate Teçhizat / Industry card must be removed from EconomyDrawer Budget tab'
   );
-  assert.ok(ecoHudCard, 'EconomyDrawer must render AoH3 Economy Investment HUD card');
+  assert.equal(
+    econView.container.querySelector('[data-testid="aoh3-economy-invest-hud-card"]'),
+    null,
+    'Bulk Economy & Tech Investment HUD card must be removed from EconomyDrawer Budget tab'
+  );
+  const citiesTabBtn = econView.container.querySelector(
+    '[data-testid="eco-tab-cities"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(citiesTabBtn, 'EconomyDrawer must render Cities tab button');
+  await act(async () => {
+    citiesTabBtn.click();
+  });
   const provInvBtn = econView.container.querySelector(
-    '[data-testid="aoh3-invest-province-economy-btn"]'
+    '[data-testid="eco-city-invest-792"]'
   ) as HTMLButtonElement | null;
   assert.ok(
     provInvBtn,
-    'EconomyDrawer must render AoH3 Invest in Province Economy button'
+    'EconomyDrawer Cities tab must render per-city economy investment button for capital'
   );
   const prevGdp = useGameStore.getState().territories['792'].baseGdp;
   await act(async () => {
@@ -1917,7 +1930,7 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
   });
   assert.ok(
     useGameStore.getState().territories['792'].baseGdp > prevGdp,
-    'Clicking Invest in Economy must raise capital baseGdp'
+    'Clicking per-city Invest in Economy must raise capital baseGdp'
   );
   assert.equal(
     econView.container.querySelector('input[type="range"]'),

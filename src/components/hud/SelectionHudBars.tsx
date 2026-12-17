@@ -94,6 +94,7 @@ export function SelectionHudBars({
         playerNationId={playerNationId}
         nations={nations}
         territories={territories}
+        battles={battles}
         gameMode={gameMode}
         armyOrderSourceId={armyOrderSourceId}
         redirectOrderActive={
@@ -120,6 +121,7 @@ export function SelectionHudBars({
           onClearInspectedArmy();
           actions.selectTerritoryOnMap(tId);
         }}
+        onInspectNation={onInspectNation}
         onFocusCoords={onFocusCoords}
         onClear={() => {
           onClearInspectedArmy();

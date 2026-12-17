@@ -16,6 +16,7 @@ import {
 
 export interface CatalogItemStats {
   builtCount: number;
+  maxedCount?: number;
   eligibleTotal: number;
   queuedCount: number;
   maxPct: number;
@@ -88,6 +89,15 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
   onToggleInfo,
 }) => {
   const hasActiveBuild = stats.queuedCount > 0;
+  const isAllMaxed =
+    stats.eligibleTotal > 0 &&
+    (stats.maxedCount ?? 0) >= stats.eligibleTotal &&
+    stats.batchPlan.eligibleCount === 0 &&
+    stats.queuedCount === 0;
+  const isAllQueued =
+    stats.eligibleTotal > 0 &&
+    stats.batchPlan.eligibleCount === 0 &&
+    stats.queuedCount > 0;
   const primaryCategoryLabel = CATEGORY_LABEL_MAP[item.categories[0]] || 'Ekonomi';
   const maint =
     item.kind === 'BUILDING'
@@ -187,37 +197,52 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
         </div>
 
-        {/* Clean Compact Footer: Price, Construction Duration & City Picker Cue */}
+        {/* Clean Compact Footer: Price, Construction Duration, or Completed/In-Progress State */}
         <div
           data-testid={`construction-card-footer-${item.id}`}
           className={`w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#14100b] border-t border-[#caa15a]/25 ${
             hasBatchQuickBtn ? 'pr-[104px]' : ''
           }`}
         >
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
-            <span className="inline-flex items-center gap-1.5 text-[#f3d285] font-extrabold">
-              <AoH3PaintedEmblem id="gold" size="2xs" />
+          {isAllMaxed ? (
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>Tüm Uygun Şehirlerde Tamamlandı (Azami)</span>
+            </div>
+          ) : isAllQueued ? (
+            <div className="flex items-center gap-1.5 text-[11px] font-mono-num tabular-nums font-bold text-emerald-300">
+              <Hammer className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>
-                {item.kind === 'BUILDING' ? 'Sv.1: ' : ''}
-                {displayCost} A
+                {stats.queuedCount} Şehirde İnşada
+                {stats.maxPct > 0 ? ` (%${stats.maxPct})` : ''}
               </span>
-            </span>
-            <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
-            <span className="inline-flex items-center gap-1 font-bold text-[#efe4cf]">
-              <Clock className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
-              <span>{displayDays}g</span>
-            </span>
-            {hasActiveBuild && (
-              <>
-                <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
-                <span className="text-emerald-300 font-bold text-[10.5px]">
-                  {stats.queuedCount} İnşada
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
+              <span className="inline-flex items-center gap-1.5 text-[#f3d285] font-extrabold">
+                <AoH3PaintedEmblem id="gold" size="2xs" />
+                <span>
+                  {item.kind === 'BUILDING' ? 'Sv.1: ' : ''}
+                  {displayCost} Altın
                 </span>
-              </>
-            )}
-          </div>
+              </span>
+              <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
+              <span className="inline-flex items-center gap-1 font-bold text-[#efe4cf]">
+                <Clock className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+                <span>{displayDays} gün</span>
+              </span>
+              {hasActiveBuild && (
+                <>
+                  <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
+                  <span className="text-emerald-300 font-bold text-[10.5px]">
+                    {stats.queuedCount} İnşada
+                  </span>
+                </>
+              )}
+            </div>
+          )}
 
-          {!hasBatchQuickBtn && (
+          {!hasBatchQuickBtn && !isAllMaxed && (
             <ChevronRight className="w-4 h-4 text-[#f3d285] shrink-0" />
           )}
         </div>

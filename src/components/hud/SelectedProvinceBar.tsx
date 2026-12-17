@@ -156,11 +156,13 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   const [splitOpen, setSplitOpen] = useState(false);
   const [disbandOpen, setDisbandOpen] = useState(false);
   const [recruitOpen, setRecruitOpen] = useState(false);
+  const [moreArmyToolsOpen, setMoreArmyToolsOpen] = useState(false);
   const [quickUnitType, setQuickUnitType] = useState<UnitType>('infantry');
 
   useEffect(() => {
     setSplitOpen(false);
     setDisbandOpen(false);
+    setMoreArmyToolsOpen(false);
   }, [territory.id]);
 
   const visibleIds = useMemo(
@@ -233,6 +235,10 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     TERRAIN_INFO[territory.terrain || 'OVA'] || TERRAIN_INFO.OVA;
   const resMeta = RESOURCE_INFO[territory.resource] || RESOURCE_INFO.TAHIL;
   const dev = calculateProvinceDevelopment(territory, owner);
+  const armyGen = getArmyGenerationInfo(
+    gameMode,
+    getNationModernizedTier(nations[playerNationId] || owner)
+  );
   const quickEconInvest =
     isPlayerOwned && onInvestInProvinceEconomy
       ? estimateProvinceEconomyInvestmentRoi(territory, owner, territories)
@@ -253,16 +259,6 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     battles.some((b) => b.territoryId === territory.id) ||
     Boolean(territory.siege);
   const sendableTroops = computeSendableTroops(territory.garrison);
-
-  const infK = (
-    (territory.units?.infantry ?? territory.garrison) / 1000
-  ).toFixed(1);
-  const armK = ((territory.units?.armor ?? 0) / 1000).toFixed(1);
-  const airK = ((territory.units?.airDrone ?? 0) / 1000).toFixed(1);
-  const armyGen = getArmyGenerationInfo(
-    gameMode,
-    getNationModernizedTier(owner)
-  );
   const provinceWeather = getProvinceWeather(territory, tick, gameMode);
   const nationalSupply = isPlayerOwned ? playerEconomy?.nationalSupply : undefined;
   const provSupplyContrib = computeProvinceSupplyContribution(territory, {
@@ -323,7 +319,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   return (
     <div
       data-testid="selected-province-bar"
-      className="hud-province-quickbar aoh3-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[432px] sm:max-w-[440px] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/50 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2"
+      className="hud-province-quickbar aoh3-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[492px] sm:max-w-[504px] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/50 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2"
     >
       {supplyStatusProfile && (
         <div
@@ -526,8 +522,8 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate min-w-0 flex items-center gap-1">
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate min-w-0 inline-flex items-center gap-1">
                   {territory.isCapital && (
                     <AoH3GlyphSvg name="star" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                   )}
@@ -542,67 +538,41 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                     <AoH3GlyphSvg name="revolt" className="w-2.5 h-2.5 text-rose-300 shrink-0" />
                     <span>İsyan</span>
                   </span>
-                ) : straitBadge ? (
-                  <span className="px-1.5 py-0.5 rounded bg-[#caa15a]/15 text-[#e0b86e] border border-[#caa15a]/45 shrink-0 inline-flex items-center gap-1 text-[9px] font-extrabold">
-                    <AoH3PaintedEmblem
-                      id="strait_customs"
-                      size="2xs"
-                      className="w-3 h-3"
-                      fallback={<AoH3GlyphSvg name="anchor" className="w-2.5 h-2.5 shrink-0" />}
-                    />
-                    <span>+{straitBadge.dailyTollShare}G</span>
-                  </span>
-                ) : isPlayerOwned ? (
-                  (!territory.constructionQueue || territory.constructionQueue.length === 0) && (
-                    <span className="hidden sm:inline-flex text-[9.5px] font-extrabold text-[#e0b86e] shrink-0 items-center gap-1">
-                      <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 shrink-0" />
-                      <span>Bizim</span>
-                    </span>
-                  )
-                ) : atWar ? (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-500/55 shrink-0 inline-flex items-center gap-1 text-[9px] font-extrabold">
-                    <AoH3PaintedEmblem
-                      id="war"
-                      size="2xs"
-                      className="w-3 h-3"
-                      fallback={<AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 shrink-0" />}
-                    />
-                    <span>Düşman</span>
-                  </span>
-                ) : isAllied ? (
-                  <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold text-emerald-300 shrink-0">
-                    <AoH3GlyphSvg name="handshake" className="w-2.5 h-2.5 shrink-0" />
-                    <span>Müttefik</span>
-                  </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-[#b8a990] shrink-0">
-                    <AoH3GlyphSvg name="flag" className="w-2.5 h-2.5 shrink-0" />
-                    <span>Tarafsız</span>
-                  </span>
-                )}
-                {territory.isAssimilating && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#caa15a]/15 text-[#e0b86e] border border-[#caa15a]/45 shrink-0 inline-flex items-center gap-0.5 text-[9px] font-extrabold">
-                    <AoH3GlyphSvg name="globe" className="w-2.5 h-2.5 shrink-0" />
-                    <span>Asimile %{Math.round(territory.assimilation ?? 30)}</span>
-                  </span>
-                )}
-                {territory.constructionQueue && territory.constructionQueue.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#caa15a]/15 text-[#e0b86e] border border-[#caa15a]/45 shrink-0 inline-flex items-center gap-1 text-[9px] font-extrabold whitespace-nowrap">
-                    <AoH3PaintedEmblem
-                      id="nav_construction"
-                      size="2xs"
-                      className="w-3 h-3"
-                      fallback={<AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 shrink-0" />}
-                    />
-                    <span>İnşa ({Math.max(1, territory.constructionQueue[0].totalDays - territory.constructionQueue[0].progressDays)}g)</span>
+                  <span
+                    className={`text-[10px] font-bold shrink-0 ${
+                      atWar
+                        ? 'text-rose-300'
+                        : isAllied
+                        ? 'text-emerald-300'
+                        : isPlayerOwned
+                        ? 'text-[#e0b86e]'
+                        : 'text-[#a79880]'
+                    }`}
+                  >
+                    ·{' '}
+                    {straitBadge
+                      ? `Boğaz +${straitBadge.dailyTollShare}A`
+                      : isPlayerOwned
+                      ? territory.constructionQueue && territory.constructionQueue.length > 0
+                        ? `İnşa ${Math.max(1, territory.constructionQueue[0].totalDays - territory.constructionQueue[0].progressDays)}g`
+                        : territory.isAssimilating
+                        ? `Asimile %${Math.round(territory.assimilation ?? 30)}`
+                        : 'Bizim'
+                      : atWar
+                      ? 'Düşman'
+                      : isAllied
+                      ? 'Müttefik'
+                      : 'Tarafsız'}
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#d8cbb5] mt-0.5 font-mono-num">
-                <span className="text-[#c9b99c] truncate max-w-[110px] font-sans font-semibold">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#d8cbb5] mt-0.5 font-mono-num tabular-nums">
+                <span className="text-[#b8a990] truncate max-w-[105px] font-sans font-semibold">
                   {cleanOwnerName}
                 </span>
+                <span className="text-[#6e604c]">·</span>
                 <span
                   className={`font-bold shrink-0 inline-flex items-center gap-1 ${
                     isPlayerOwned
@@ -613,31 +583,27 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   }`}
                 >
                   <AoH3GlyphSvg name="users" className="w-2.5 h-2.5 shrink-0 opacity-85" />
-                  {hasIntel ? territory.garrison > 0 ? (
-                    <>
-                      <span>{formatTroopsShort(territory.garrison)}</span>
-                      <span className="hud-landscape-hide text-[9.5px] text-[#cfc3ae] font-sans">
-                        ({armyGen.infantryShort} {infK}B · {armyGen.armorShort} {armK}B · {armyGen.airArtilleryShort} {airK}B)
-                      </span>
-                    </>
-                  ) : (
-                    <span>Savunmasız</span>
-                  ) : (
-                    <span>?</span>
-                  )}
+                  <span>
+                    {hasIntel
+                      ? territory.garrison > 0
+                        ? formatTroopsShort(territory.garrison)
+                        : 'Savunmasız'
+                      : '?'}
+                  </span>
                 </span>
+                <span className="text-[#6e604c]">·</span>
                 <span
                   className="text-[#f0cb75] font-bold shrink-0 font-sans inline-flex items-center gap-0.5"
                   title={`${resMeta.name}: Yatırımlı +${dev.effectiveResourceValue} Altın/gün (×${dev.totalInvestmentMult} Çarpan)`}
                 >
                   <ResourceSvg resource={territory.resource} className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>{resMeta.shortName} +{dev.effectiveResourceValue}A/g</span>
+                  <span>+{dev.effectiveResourceValue}A/g</span>
                 </span>
                 <span
-                  className="hidden sm:inline-flex items-center gap-0.5 text-[#cfc3ae] font-sans shrink-0"
+                  className="hud-landscape-hide hidden sm:inline-flex items-center gap-0.5 text-[#c7b9a2] font-sans shrink-0"
                   title={`${terrainMeta.name}: Savunma +%${terrainMeta.defenseBonusPct}`}
                 >
-                  <AoH3GlyphSvg name="fortress" className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
+                  <span className="text-[#6e604c] mr-0.5">·</span>
                   <span>Sav +%{terrainMeta.defenseBonusPct}</span>
                 </span>
                 <span
@@ -968,15 +934,109 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
           </div>
         )}
 
-        {/* Bottom Row: Direct Army Actions + Province Controls */}
-        <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
+        {/* Expandable Secondary Army Tools Tray (Oran · Komşu Topla · Tümünü Topla · Asker Sil) */}
+        {isPlayerOwned && moreArmyToolsOpen && (
+          <div
+            data-testid="province-bar-army-tools-tray"
+            className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#0e0b08]/95 border border-[#caa15a]/30"
+          >
+            {territory.garrison >= 1500 && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  setDisbandOpen(false);
+                  setSplitOpen((prev) => !prev);
+                }}
+                title="Ordudan %25, %50 veya %75 oranında kuvvet ayırarak sevk et"
+                className={`min-h-[30px] px-2.5 rounded-lg border text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  splitOpen
+                    ? 'bg-[#caa15a]/25 border-[#e0b86e] text-[#faf3e3]'
+                    : 'bg-[#1b1510] hover:bg-[#261e16] border-[#caa15a]/30 text-[#e8dcc4]'
+                }`}
+              >
+                <AoH3GlyphSvg name="flag" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                <span>Oranla Sevk</span>
+              </button>
+            )}
+
+            {onMergeArmies && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onMergeArmies(territory.id);
+                }}
+                title="Komşu şehirlerdeki yedek birlikleri bu merkezde birleştir"
+                className="min-h-[30px] px-2.5 rounded-lg bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/30 text-[#e8dcc4] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                <span>Komşu Topla</span>
+              </button>
+            )}
+
+            {onGatherAllArmies && (
+              <button
+                type="button"
+                data-testid="province-bar-gather-all-btn"
+                onClick={() => {
+                  sound.playClick();
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onGatherAllArmies(territory.id, 1);
+                }}
+                title="Ülkenin tüm bölgelerindeki orduları tek tıkla bu eyalette topla"
+                className="min-h-[30px] px-2.5 rounded-lg bg-[#241c13] hover:bg-[#312518] border border-[#e0b86e]/50 text-[#f3ead7] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <AoH3GlyphSvg name="pin" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                <span>Tümünü Topla</span>
+              </button>
+            )}
+
+            {onDisbandArmy && territory.garrison > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  if (isUnderCombat) {
+                    onDisbandArmy(territory.id, 0.5);
+                    return;
+                  }
+                  setSplitOpen(false);
+                  setDisbandOpen((prev) => !prev);
+                }}
+                title={
+                  isUnderCombat
+                    ? 'Muharebe veya kuşatma sırasında asker silinemez'
+                    : 'Askerleri terhis edip %75 İnsan Gücü iadesi al'
+                }
+                className={`min-h-[30px] px-2.5 rounded-lg border text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  isUnderCombat
+                    ? 'bg-[#1b1510]/50 border-[#3a2f22] text-[#7e705a] cursor-not-allowed'
+                    : disbandOpen
+                    ? 'bg-rose-600/30 border-rose-400 text-rose-200'
+                    : 'bg-[#1b1510] hover:bg-rose-950/60 border-rose-500/35 text-rose-300'
+                }`}
+              >
+                <AoH3GlyphSvg name="ban" className="w-3 h-3 shrink-0" />
+                <span>Asker Sil</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Clean Primary Action Row */}
+        <div className="hud-province-actions flex items-center gap-1 shrink-0 flex-wrap">
           {isUnderCombat && onOpenBattleOverview && (
             <button
+              type="button"
               onClick={() => {
                 sound.playWarHorn();
                 onOpenBattleOverview();
               }}
-              className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-rose-700 to-[#8f6a34] hover:from-rose-600 hover:to-[#caa15a] text-[#faf3e3] text-[11px] font-bold flex items-center justify-center gap-1 shadow-lg animate-pulse transition-all whitespace-nowrap shrink-0"
+              className="min-h-[34px] px-2.5 rounded-xl bg-gradient-to-r from-rose-700 to-[#8f6a34] hover:from-rose-600 hover:to-[#caa15a] text-[#faf3e3] text-[11px] font-bold inline-flex items-center justify-center gap-1 shadow-lg animate-pulse transition-all whitespace-nowrap cursor-pointer"
             >
               {territory.siege ? (
                 <AoH3GlyphSvg name="fortress" className="w-3.5 h-3.5 shrink-0" />
@@ -999,6 +1059,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 sound.playClick();
                 setSplitOpen(false);
                 setDisbandOpen(false);
+                setMoreArmyToolsOpen(false);
                 onSetMoveRatio(1);
                 onStartArmyOrder(isOrderActive ? null : territory.id);
               }}
@@ -1007,7 +1068,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   ? `Seçili orduyu (${formatTroopsShort(activeSelectedStack.troops)}) hareket ettir`
                   : 'Ordunun tamamını (%100) doğrudan seçeceğiniz şehre hareket ettirin'
               }
-              className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[34px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                 isOrderActive
                   ? 'bg-[#f3ead7] text-[#14100c] animate-pulse'
                   : 'bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c]'
@@ -1028,151 +1089,6 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             </button>
           )}
 
-          {!isUnderCombat &&
-            onSplitProvinceArmy &&
-            ((isPlayerOwned && territory.garrison >= 2) ||
-              (!isPlayerOwned && stationedTroops >= 2)) && (
-              <button
-                type="button"
-                data-testid="province-bar-split-half-btn"
-                onClick={() => {
-                  setSplitOpen(false);
-                  setDisbandOpen(false);
-                  onSplitProvinceArmy(territory.id, activeSelectedStack?.id ?? null);
-                }}
-                title="Seçili orduyu aynı şehir içinde iki eşit bağımsız orduya (%50 / %50) ayır"
-                className="min-h-[36px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#e0b86e]/45 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                <span>İkiye Böl</span>
-              </button>
-            )}
-
-          {!isUnderCombat &&
-            selectablePlayerStacks.length >= 2 &&
-            onMergeProvinceArmies && (
-              <button
-                type="button"
-                data-testid="province-bar-merge-local-btn"
-                onClick={() => {
-                  setSplitOpen(false);
-                  setDisbandOpen(false);
-                  onMergeProvinceArmies(territory.id);
-                }}
-                title="Bu şehirde bekleyen tüm ayrı orduları tek komuta altında birleştir"
-                className="min-h-[36px] px-2.5 rounded-xl bg-amber-950/75 hover:bg-amber-900/75 border border-amber-400/70 text-amber-100 text-[11px] font-extrabold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Birleştir (×{selectablePlayerStacks.length})</span>
-              </button>
-            )}
-
-          {isPlayerOwned && territory.garrison >= 1500 && (
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                setDisbandOpen(false);
-                setSplitOpen((prev) => !prev);
-              }}
-              title="Ordudan %25, %50 veya %75 oranında kuvvet ayırarak başka şehre yürüt"
-              className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
-                splitOpen
-                  ? 'bg-[#caa15a]/25 border-[#e0b86e] text-[#f3ead7]'
-                  : 'bg-[#1b1510] hover:bg-[#261e16] border-[#caa15a]/35 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>Oran</span>
-            </button>
-          )}
-
-          {isPlayerOwned && onMergeArmies && (
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                setSplitOpen(false);
-                setDisbandOpen(false);
-                onMergeArmies(territory.id);
-              }}
-              title="Komşu şehirlerdeki güvenli yedek birlikleri bu merkezde birleştir"
-              className="min-h-[36px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
-            >
-              <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>
-                {selectablePlayerStacks.length >= 2 ? 'Komşu Topla' : 'Birleştir'}
-              </span>
-            </button>
-          )}
-
-          {isPlayerOwned && onGatherAllArmies && (
-            <button
-              type="button"
-              data-testid="province-bar-gather-all-btn"
-              onClick={() => {
-                sound.playClick();
-                setSplitOpen(false);
-                setDisbandOpen(false);
-                onGatherAllArmies(territory.id, 1);
-              }}
-              title="Ülkenin tüm bölgelerindeki orduları tek tıkla bu eyalette toplayıp tek orduda birleştir"
-              className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-[#2b2114] to-[#1f170e] hover:from-[#382b1a] hover:to-[#291f13] border border-[#e0b86e]/65 text-[#f3ead7] text-[11px] font-extrabold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
-            >
-              <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>Tümünü Topla</span>
-            </button>
-          )}
-
-          {isPlayerOwned && onDisbandArmy && territory.garrison > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                if (isUnderCombat) {
-                  onDisbandArmy(territory.id, 0.5);
-                  return;
-                }
-                setSplitOpen(false);
-                setDisbandOpen((prev) => !prev);
-              }}
-              title={
-                isUnderCombat
-                  ? 'Muharebe veya kuşatma sırasında asker silinemez'
-                  : 'Gereksiz askerleri terhis edip %75 İnsan Gücü iadesi al'
-              }
-              className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
-                isUnderCombat
-                  ? 'bg-[#1b1510]/50 border-[#3a2f22] text-[#7e705a] cursor-not-allowed'
-                  : disbandOpen
-                  ? 'bg-rose-600/30 border-rose-400 text-rose-200'
-                  : 'bg-[#1b1510] hover:bg-rose-950/60 border-rose-500/40 text-rose-300'
-              }`}
-            >
-              <AoH3GlyphSvg name="ban" className="w-3.5 h-3.5 shrink-0" />
-              <span>Asker Sil</span>
-            </button>
-          )}
-
-          {isPlayerOwned &&
-            onAssimilateTerritory &&
-            !territory.isOccupied &&
-            !territory.isAssimilating &&
-            (territory.coreOwnerId !== playerNationId ||
-              (territory.assimilation ?? 100) < 100) && (
-              <button
-                type="button"
-                onClick={() => {
-                  onAssimilateTerritory(territory.id);
-                }}
-                title="Fethedilen şehri asimile ederek %100 Öz Vatan (Core) yap ve isyan riskini düşür (180 Altın)"
-                className="min-h-[36px] px-2.5 rounded-xl bg-[#261d13] hover:bg-[#35281a] border border-[#caa15a]/55 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
-              >
-                <AoH3GlyphSvg name="globe" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                <span>Asimile Et (180A)</span>
-              </button>
-            )}
-
           {isPlayerOwned && (
             <button
               type="button"
@@ -1181,26 +1097,18 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 sound.playClick();
                 setSplitOpen(false);
                 setDisbandOpen(false);
+                setMoreArmyToolsOpen(false);
                 if (onRecruitUnit || onBatchRecruitUnits) {
                   setRecruitOpen((prev) => !prev);
                 } else {
                   onQuickRecruitInfantry(territory.id);
                 }
               }}
-              title={
-                gameMode === 'EMPIRES_1440' ||
-                gameMode === 'EMPIRES_1512' ||
-                gameMode === 'EMPIRES_1683' ||
-                gameMode === 'SICK_MAN_1876'
-                  ? 'Asker Bas: Piyade, Süvari, Topçu ve Toplu Asker Basma'
-                  : gameMode === 'WW2_1934'
-                    ? 'Asker Bas: Piyade, Zırhlı, Topçu/Hava ve Toplu Asker Basma'
-                    : 'Asker Bas: Piyade, Süvari/Zırhlı, Topçu/SİHA ve Toplu Asker Basma'
-              }
-              className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+              title="Bu şehirde asker eğit"
+              className={`min-h-[34px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer border ${
                 recruitOpen
                   ? 'bg-[#caa15a] text-[#14100c] border-[#f3ead7] shadow'
-                  : 'bg-[#2a2117] hover:bg-[#382b1d] text-[#f3ead7] border-[#caa15a]/55'
+                  : 'bg-[#261e15] hover:bg-[#33271a] text-[#f3ead7] border-[#caa15a]/45'
               }${
                 isTutorialHighlightTarget(tutorialState, 'province-recruit')
                   ? ' tutorial-spotlight-ring'
@@ -1213,7 +1121,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 className="w-3.5 h-3.5"
                 fallback={<AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />}
               />
-              <span>+Asker Bas</span>
+              <span>+Asker</span>
             </button>
           )}
 
@@ -1230,13 +1138,13 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               title={
                 quickEconCapped
                   ? 'Bu şehirdeki ekonomi yatırımı nüfus tavanına ulaştı'
-                  : `Tek tıkla ekonomiye yatırım (+${quickEconInvest.gainGdp} GSYİH · +${quickEconInvest.estimatedDailyGoldGain.toFixed(1)}A/g · ~${quickEconInvest.paybackDays}g geri dönüş)`
+                  : `Ekonomi yatırımı (+${quickEconInvest.gainGdp} GSYİH · +${quickEconInvest.estimatedDailyGoldGain.toFixed(1)}A/g)`
               }
-              className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
+              className={`min-h-[34px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap border ${
                 quickEconCapped
-                  ? 'bg-[#1a140e] border-[#e0b86e]/30 text-[#c9b386] cursor-default'
+                  ? 'bg-[#1a140e] border-[#e0b86e]/25 text-[#c9b386] cursor-default'
                   : canQuickEconInvest
-                  ? 'bg-[#2a2117] hover:bg-[#382b1d] text-[#f3ead7] border-[#caa15a]/55 cursor-pointer'
+                  ? 'bg-[#261e15] hover:bg-[#33271a] text-[#f3ead7] border-[#caa15a]/45 cursor-pointer'
                   : 'bg-[#17120d] border-[#caa15a]/20 text-[#7d705c] cursor-not-allowed'
               }`}
             >
@@ -1247,13 +1155,92 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 fallback={<AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />}
               />
               <span>+Yatırım</span>
-              <span className="font-mono-num text-[10px] text-[#e0b86e]">
-                {quickEconCapped
-                  ? 'Tavan'
-                  : `${quickEconInvest.goldCost}A·${quickEconInvest.legacyCost}M`}
+              <span className="font-mono-num tabular-nums text-[10px] text-[#e0b86e]">
+                {quickEconCapped ? 'Tavan' : `${quickEconInvest.goldCost}A`}
               </span>
             </button>
           )}
+
+          {!isUnderCombat &&
+            onSplitProvinceArmy &&
+            ((isPlayerOwned && territory.garrison >= 2) ||
+              (!isPlayerOwned && stationedTroops >= 2)) && (
+              <button
+                type="button"
+                data-testid="province-bar-split-half-btn"
+                onClick={() => {
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onSplitProvinceArmy(territory.id, activeSelectedStack?.id ?? null);
+                }}
+                title="Orduyu iki eşit bağımsız orduya (%50 / %50) ayır"
+                className="min-h-[34px] px-2 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/35 text-[#f3ead7] text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span>Böl</span>
+              </button>
+            )}
+
+          {!isUnderCombat &&
+            selectablePlayerStacks.length >= 2 &&
+            onMergeProvinceArmies && (
+              <button
+                type="button"
+                data-testid="province-bar-merge-local-btn"
+                onClick={() => {
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onMergeProvinceArmies(territory.id);
+                }}
+                title="Bu şehirdeki ayrı orduları tek orduda birleştir"
+                className="min-h-[34px] px-2.5 rounded-xl bg-amber-950/75 hover:bg-amber-900/75 border border-amber-400/65 text-amber-100 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Birleştir ×{selectablePlayerStacks.length}</span>
+              </button>
+            )}
+
+          {isPlayerOwned &&
+            onAssimilateTerritory &&
+            !territory.isOccupied &&
+            !territory.isAssimilating &&
+            (territory.coreOwnerId !== playerNationId ||
+              (territory.assimilation ?? 100) < 100) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onAssimilateTerritory(territory.id);
+                }}
+                title="Fethedilen şehri asimile et (180 Altın)"
+                className="min-h-[34px] px-2.5 rounded-xl bg-[#261d13] hover:bg-[#35281a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <AoH3GlyphSvg name="globe" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span>Asimile (180A)</span>
+              </button>
+            )}
+
+          {isPlayerOwned &&
+            (territory.garrison > 0 || onMergeArmies || onGatherAllArmies) && (
+              <button
+                type="button"
+                data-testid="province-bar-more-army-btn"
+                aria-expanded={moreArmyToolsOpen}
+                onClick={() => {
+                  sound.playClick();
+                  setRecruitOpen(false);
+                  setMoreArmyToolsOpen((prev) => !prev);
+                }}
+                title="Diğer ordu araçları: Oranla Sevk, Komşu Topla, Tümünü Topla, Asker Sil"
+                className={`min-h-[34px] px-2 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                  moreArmyToolsOpen || splitOpen || disbandOpen
+                    ? 'bg-[#caa15a]/25 border-[#e0b86e] text-[#faf3e3]'
+                    : 'bg-[#1b1510] hover:bg-[#261e16] border-[#caa15a]/30 text-[#d8cbb5]'
+                }`}
+              >
+                <span>Ordu</span>
+                <span className="text-[9px] text-[#e0b86e]">{moreArmyToolsOpen ? '▴' : '▾'}</span>
+              </button>
+            )}
 
           {!isPlayerOwned &&
             atWar &&
@@ -1271,11 +1258,11 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                     ? 'Atom Bombası Taarruzu: düşman garnizonunu ve tahkimatını yok eder (1500 Altın, +18 Agresiflik)'
                     : 'Nükleer Füze Saldırısı: düşman garnizonunu ve surlarını yok eder (1500 Altın, +18 Agresiflik)'
                 }
-                className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 border border-amber-300/70 text-[#faf3e3] text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-lg whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[34px] px-2.5 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 border border-amber-300/70 text-[#faf3e3] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 shadow-lg whitespace-nowrap cursor-pointer"
               >
                 <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {gameMode === 'WW2_1934' ? 'Atom Bombası' : 'Nükleer Füze'} ({NUCLEAR_STRIKE_GOLD_COST}A)
+                  {gameMode === 'WW2_1934' ? 'Atom Bombası' : 'Nükleer'} ({NUCLEAR_STRIKE_GOLD_COST}A)
                 </span>
               </button>
             )}
@@ -1288,8 +1275,8 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 onInspectNation(owner.id);
               }}
               aria-label={`${cleanOwnerName} diplomasi ağını incele`}
-              title={`${cleanOwnerName} ülkesinin savaşlarını, müttefiklerini ve paktlarını gör`}
-              className="flex-1 sm:flex-initial min-h-[36px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+              title={`${cleanOwnerName} ülkesinin diplomasisini ve savaşlarını gör`}
+              className="flex-1 sm:flex-initial min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <AoH3PaintedEmblem
                 id="nav_diplomacy"
@@ -1303,11 +1290,12 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
 
           {!isSpectatorMode && (
             <button
+              type="button"
               onClick={() => {
                 sound.playClick();
                 onOpenFullDrawer();
               }}
-              className="flex-1 sm:flex-initial min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[#f3ead7] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-initial min-h-[34px] px-2 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[#f3ead7] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
             >
               <AoH3PaintedEmblem
                 id="nav_province"

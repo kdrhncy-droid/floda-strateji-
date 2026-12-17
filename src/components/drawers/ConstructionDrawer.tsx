@@ -15,6 +15,7 @@ import {
   SPECIALTY_PRODUCTION_OPTIONS,
   getSpecialtyTerritoryEligibility,
 } from '../../engine/empireAndArmyActions';
+import { computeBuildingUpgradeCost } from '../../engine/actions/development/buildingUpgradeActions';
 import {
   computeAffordableBatchPlan,
   HOLD_BUILD_DURATION_MS,
@@ -39,10 +40,8 @@ import {
   REMOVED_ENERGY_BUILDING_TYPES,
 } from '../../engine/energyAndConstructionEngine';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
-import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import {
   computeBuildingLegacyCost,
-  computeCivilizationLegacyModifiers,
   getNationLegacyPoints,
 } from '../../engine/civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
@@ -130,32 +129,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     [territories, playerNation.id]
   );
 
-  const advMods = useMemo(
-    () => computeTechAdvantageModifiers(playerNation),
-    [playerNation.techAdvantages]
-  );
-
-  const legMods = useMemo(
-    () => computeCivilizationLegacyModifiers(playerNation),
-    [
-      playerNation.civilizationLegacies,
-      playerNation.economyInvestmentTier,
-      playerNation.researchInvestmentTier,
-    ]
-  );
-
   const playerLegacyPoints = getNationLegacyPoints(playerNation);
-
-  const buildCostMult = useMemo(() => {
-    let m = advMods.buildCostMult * legMods.buildCostMult;
-    const techs = playerNation.unlockedTechs || [];
-    if (techs.includes('eco_2b')) m *= 0.88;
-    if (techs.includes('adm_1b')) m *= 0.9;
-    if (techs.includes('sci_4b')) m *= 0.85;
-    if (techs.includes('sci_6b')) m *= 0.9;
-    if (techs.includes('sci_11b')) m *= 0.88;
-    return Math.max(0.58, m);
-  }, [playerNation.unlockedTechs, advMods.buildCostMult, legMods.buildCostMult]);
 
   const buildDurationMult = useMemo(
     () => getBuildingDurationMultiplier(playerNation, gameMode),
@@ -177,10 +151,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     defBaseBuildDays: number,
     currentLvl: number
   ) => {
-    const cost = Math.max(
-      80,
-      Math.round(defBaseCost * Math.pow(1.6, currentLvl) * buildCostMult)
-    );
+    const cost = computeBuildingUpgradeCost(defBaseCost, currentLvl, playerNation);
     const totalDays = calculateBuildingConstructionDays(defBaseBuildDays, currentLvl, buildDurationMult);
     return { cost, totalDays };
   };
@@ -245,6 +216,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
       string,
       {
         builtCount: number;
+        maxedCount: number;
         eligibleTotal: number;
         queuedCount: number;
         maxPct: number;
@@ -253,6 +225,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     > = {};
     for (const item of catalogItems) {
       let builtCount = 0;
+      let maxedCount = 0;
       let eligibleTotal = 0;
       let queuedCount = 0;
       let maxPct = 0;
@@ -266,9 +239,9 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
             (!item.requiresCoastal || isTerritoryCoastal(t));
           if (compat) {
             eligibleTotal += 1;
-            if ((t.buildings?.[item.buildingType] || 0) > 0) {
-              builtCount += 1;
-            }
+            const lvl = t.buildings?.[item.buildingType] || 0;
+            if (lvl > 0) builtCount += 1;
+            if (lvl >= item.maxLevel) maxedCount += 1;
           }
           const q = t.constructionQueue || [];
           q.forEach((job, idx) => {
@@ -288,6 +261,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
             eligibleTotal += 1;
             const elig = getSpecialtyTerritoryEligibility(t, item.option, playerNation);
             if (elig.currentLvl > 0) builtCount += 1;
+            if (elig.reason === 'MAXED') maxedCount += 1;
             if (elig.reason === 'IN_PROGRESS') queuedCount += 1;
           }
         }
@@ -301,7 +275,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
         ownedTerritories,
       });
 
-      map[item.id] = { builtCount, eligibleTotal, queuedCount, maxPct, batchPlan };
+      map[item.id] = { builtCount, maxedCount, eligibleTotal, queuedCount, maxPct, batchPlan };
     }
     return map;
   }, [catalogItems, ownedTerritories, playerNation]);
@@ -349,8 +323,8 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
   const activeItem =
     filteredItems.find((i) => i.id === selectedItemId) ??
-    visibleCatalogItems.find((i) => i.id === selectedItemId) ??
     filteredItems[0] ??
+    visibleCatalogItems[0] ??
     null;
 
   useEffect(() => {
@@ -359,11 +333,12 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     }
   }, [activeItem, selectedItemId]);
 
-  // Sync active construction selection to App so clicking a province on the open map immediately builds
   useEffect(() => {
     if (!onChangeConstructionSelection) return;
     if (!activeItem) {
-      onChangeConstructionSelection(null);
+      if (activeConstructionSelection !== null) {
+        onChangeConstructionSelection(null);
+      }
       return;
     }
     if (activeItem.kind === 'BUILDING') {
@@ -385,11 +360,13 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
         specialtyId: activeItem.option.id,
       });
     }
-  }, [
-    activeItem,
-    activeConstructionSelection,
-    onChangeConstructionSelection,
-  ]);
+  }, [activeItem, activeConstructionSelection, onChangeConstructionSelection]);
+
+  useEffect(() => {
+    return () => {
+      onChangeConstructionSelection?.(null);
+    };
+  }, [onChangeConstructionSelection]);
 
   const cancelHoldTimer = useCallback(() => {
     if (holdRafRef.current !== null) {
@@ -412,32 +389,30 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     (item: ConstructionCatalogItem) => {
       const plan = itemCountsAndStats[item.id]?.batchPlan;
       setSelectedItemId(item.id);
+      if (!plan || plan.affordableCount === 0 || plan.affordableTerritoryIds.length === 0) {
+        setCompletedFlash({ itemId: item.id, label: 'Bütçe / Uygun Şehir Yetersiz' });
+        if (flashTimerRef.current !== null) {
+          window.clearTimeout(flashTimerRef.current);
+        }
+        flashTimerRef.current = window.setTimeout(() => {
+          setCompletedFlash(null);
+        }, 1500);
+        return;
+      }
+
       if (item.kind === 'BUILDING') {
         if (onBatchUpgradeBuilding) {
           onBatchUpgradeBuilding(item.buildingType);
-        } else if (plan && plan.affordableTerritoryIds.length > 0) {
+        } else {
           plan.affordableTerritoryIds.forEach((tid) =>
             onUpgradeBuilding(tid, item.buildingType)
           );
         }
       } else if (onInvestSpecialtyProduction) {
-        if (plan && plan.affordableTerritoryIds.length > 0) {
-          onInvestSpecialtyProduction(plan.affordableTerritoryIds, item.option.id);
-        } else {
-          const fallbackIds = ownedTerritories
-            .filter((t) => t.resource === item.option.resource)
-            .slice(0, 1)
-            .map((t) => t.id);
-          if (fallbackIds.length > 0) {
-            onInvestSpecialtyProduction(fallbackIds, item.option.id);
-          }
-        }
+        onInvestSpecialtyProduction(plan.affordableTerritoryIds, item.option.id);
       }
 
-      const flashMsg =
-        plan && plan.affordableCount > 0
-          ? `${plan.affordableCount} Şehirde Başlatıldı (-${plan.totalGoldCost.toLocaleString('tr-TR')}A${plan.totalLegacyCost > 0 ? ` · ${plan.totalLegacyCost.toLocaleString('tr-TR')}M` : ''})`
-          : 'Bütçe / Uygun Şehir Yetersiz';
+      const flashMsg = `${plan.affordableCount} Şehirde Başlatıldı (-${plan.totalGoldCost.toLocaleString('tr-TR')}A${plan.totalLegacyCost > 0 ? ` · ${plan.totalLegacyCost.toLocaleString('tr-TR')}M` : ''})`;
       setCompletedFlash({ itemId: item.id, label: flashMsg });
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
@@ -650,7 +625,9 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
       })
       .filter((row) => !row.isHiddenIncompatible)
       .sort((a, b) => {
-        if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+        // Keep maxed cities at the bottom, but keep eligible & in-progress cities in a stable order
+        // so clicking "İnşa Et" immediately locks that exact row into "İnşada %0" right under the pointer.
+        if (a.isMaxed !== b.isMaxed) return a.isMaxed ? 1 : -1;
         return (
           Number(b.territory.isCapital) - Number(a.territory.isCapital) ||
           b.territory.baseGdp - a.territory.baseGdp
@@ -660,15 +637,21 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
     activeItem,
     ownedTerritories,
     playerNation,
-    buildCostMult,
     buildDurationMult,
     nationConstructionCap.activeCount,
     nationConstructionCap.maxConcurrent,
     nationConstructionCap.remainingSlots,
   ]);
 
-  const handleCityClick = (city: Territory) => {
-    if (!activeItem) return;
+  const handleCityClick = (row: (typeof cityRows)[number]) => {
+    if (!activeItem || !row.eligible) return;
+    const city = row.territory;
+    const queue = city.constructionQueue || [];
+    const targetBld =
+      activeItem.kind === 'BUILDING'
+        ? activeItem.buildingType
+        : activeItem.option.buildingBoost;
+    if (queue.some((q) => q.building === targetBld)) return;
     sound.playClick();
     if (activeItem.kind === 'BUILDING') {
       onUpgradeBuilding(city.id, activeItem.buildingType);
@@ -786,6 +769,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                 {section.items.map((item) => {
                   const stats = itemCountsAndStats[item.id] || {
                     builtCount: 0,
+                    maxedCount: 0,
                     eligibleTotal: 0,
                     queuedCount: 0,
                     maxPct: 0,
@@ -796,11 +780,12 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       totalGoldCost: 0,
                       totalLegacyCost: 0,
                       firstCityCost: 0,
+                      remainingConstructionSlots: nationConstructionCap.remainingSlots,
                     },
                   };
                   const displayCost =
                     item.kind === 'BUILDING'
-                      ? Math.max(80, Math.round(item.baseCost * buildCostMult))
+                      ? computeBuildingUpgradeCost(item.baseCost, 0, playerNation)
                       : item.baseCost;
                   const displayDays =
                     item.kind === 'BUILDING'
@@ -1004,7 +989,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         type="button"
                         data-testid={`construct-city-btn-${row.territory.id}`}
                         disabled={!clickable}
-                        onClick={() => handleCityClick(row.territory)}
+                        onClick={() => handleCityClick(row)}
                         className={`min-h-[38px] px-3 py-1.5 rounded-xl text-[11px] font-extrabold font-mono-num tabular-nums inline-flex items-center gap-1 shrink-0 transition-colors whitespace-nowrap ${
                           clickable
                             ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[#14100c] cursor-pointer shadow'

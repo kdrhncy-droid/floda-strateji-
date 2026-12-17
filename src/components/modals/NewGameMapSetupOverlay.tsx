@@ -500,19 +500,47 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          data-start="true"
-          data-testid="new-game-play-btn"
-          onClick={() => {
-            sound.playClick();
-            onStartNewGame();
-          }}
-          className="aoh3-menu-btn-primary min-h-[36px] px-4 sm:px-6 py-1.5 rounded-lg font-display text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer shadow-lg"
-        >
-          <Play className="w-3.5 h-3.5 fill-current" />
-          <span>Oyna</span>
-        </button>
+        {(() => {
+          const validCustomProvCount = customNationDraft.provinceIds.filter((id) =>
+            Boolean(territories[id])
+          ).length;
+          const isCustomPlayBlocked =
+            isCustomNationPickerActive &&
+            (validCustomProvCount === 0 ||
+              customNationDraft.countryName.trim().length === 0);
+          return (
+            <button
+              type="button"
+              data-start="true"
+              data-testid="new-game-play-btn"
+              disabled={isCustomPlayBlocked}
+              title={
+                isCustomPlayBlocked
+                  ? validCustomProvCount === 0
+                    ? 'Özel ülkeyi başlatmak için önce haritadan en az 1 eyalet seçin'
+                    : 'Özel ülke için bir ad girin'
+                  : 'Seferi Başlat'
+              }
+              onClick={() => {
+                if (isCustomPlayBlocked) return;
+                sound.playClick();
+                onStartNewGame();
+              }}
+              className={`min-h-[36px] px-4 sm:px-6 py-1.5 rounded-lg font-display text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-lg transition-all ${
+                isCustomPlayBlocked
+                  ? 'bg-[#2a2219] border border-[#453728] text-[#8f826d] cursor-not-allowed'
+                  : 'aoh3-menu-btn-primary cursor-pointer'
+              }`}
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>
+                {isCustomPlayBlocked && validCustomProvCount === 0
+                  ? 'Önce Toprak Seç'
+                  : 'Oyna'}
+              </span>
+            </button>
+          );
+        })()}
       </footer>
     </div>
   );

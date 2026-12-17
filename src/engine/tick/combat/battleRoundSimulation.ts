@@ -33,6 +33,20 @@ export interface SimulateBattleRoundsInput {
   gameMode: GameModeId;
 }
 
+export const MAX_LAND_BATTLE_ROUNDS = 14;
+
+/**
+ * Proportional rout floor so small skirmishes (e.g. 350 vs 54) actually fight
+ * instead of instantly routing at round 0, while large armies (>= 4,000) still
+ * shatter realistically at <= 400 troops.
+ */
+export function computeSideTroopRoutThreshold(initialTroops: number): number {
+  if (initialTroops <= 0) return 0;
+  if (initialTroops >= 4000) return 400;
+  if (initialTroops <= 15) return 0;
+  return Math.max(5, Math.floor(initialTroops * 0.1));
+}
+
 export interface SimulateBattleRoundsResult {
   attTroops: number;
   defTroops: number;
@@ -46,6 +60,8 @@ export interface SimulateBattleRoundsResult {
   wallHp: number;
   attPowerFinal: number;
   defPowerFinal: number;
+  attRoutThreshold: number;
+  defRoutThreshold: number;
   battleFinished: boolean;
 }
 
@@ -81,6 +97,11 @@ export function simulateBattleRounds(
   let defTuranPowerBonus = btl.defenderTuranPowerBonus ?? 0;
   let round = btl.round;
   let wallHp = target.castleWallHp ?? 100;
+
+  const attInitialRef = Math.max(btl.attackerInitialTroops || 0, btl.attackerTroops);
+  const defInitialRef = Math.max(btl.defenderInitialTroops || 0, btl.defenderTroops);
+  const attRoutThreshold = computeSideTroopRoutThreshold(attInitialRef);
+  const defRoutThreshold = computeSideTroopRoutThreshold(defInitialRef);
 
   const cWidth = btl.combatWidth || 25000;
   const attSupplyProfile = computeSupplyMoraleAndCombatPenalty(
@@ -129,11 +150,11 @@ export function simulateBattleRounds(
 
   for (let r = 0; r < roundsToSimulate; r++) {
     if (
-      attTroops <= 350 ||
-      defTroops <= 350 ||
+      attTroops <= attRoutThreshold ||
+      defTroops <= defRoutThreshold ||
       attMorale <= 12 ||
       defMorale <= 12 ||
-      round >= 5
+      round >= MAX_LAND_BATTLE_ROUNDS
     ) {
       break;
     }
@@ -219,21 +240,21 @@ export function simulateBattleRounds(
     const qualityRatioAttToDef =
       attEffectiveQuality / Math.max(0.2, defEffectiveQuality);
 
-    // Firepower & Quality-driven casualties
+    // Firepower & Quality-driven casualties (paced for multi-round clashes)
     const attStrikeMult = Math.min(
-      3.2,
+      2.6,
       Math.max(
-        0.22,
-        Math.pow(powerRatioAttToDef, 0.55) *
-          Math.pow(qualityRatioAttToDef, 0.65)
+        0.24,
+        Math.pow(powerRatioAttToDef, 0.5) *
+          Math.pow(qualityRatioAttToDef, 0.6)
       )
     );
     const defStrikeMult = Math.min(
-      3.2,
+      2.6,
       Math.max(
-        0.22,
-        Math.pow(1 / Math.max(0.05, powerRatioAttToDef), 0.55) *
-          Math.pow(1 / Math.max(0.05, qualityRatioAttToDef), 0.65)
+        0.24,
+        Math.pow(1 / Math.max(0.05, powerRatioAttToDef), 0.5) *
+          Math.pow(1 / Math.max(0.05, qualityRatioAttToDef), 0.6)
       )
     );
 
@@ -245,36 +266,44 @@ export function simulateBattleRounds(
       (1 + attQuality.casualtyReduction);
 
     const rawDefLoss =
-      (attFireBase * 0.165 * attStrikeMult) /
+      (attFireBase * 0.072 * attStrikeMult) /
       Math.max(0.65, defDamageReduction);
     const rawAttLoss =
-      (defFireBase * 0.165 * defStrikeMult) /
+      (defFireBase * 0.072 * defStrikeMult) /
       Math.max(0.65, attDamageReduction);
 
+    // Proportional cap (<= 24% per round) and >= 1 floor so small & large armies both fight multi-round battles
+    const maxDefRoundLoss = Math.max(1, Math.round(defTroops * 0.24));
+    const maxAttRoundLoss = Math.max(1, Math.round(attTroops * 0.24));
     const defLoss = Math.min(
-      Math.round(defTroops * 0.52),
-      Math.max(120, Math.round(rawDefLoss))
+      defTroops,
+      Math.min(maxDefRoundLoss, Math.max(1, Math.round(rawDefLoss)))
     );
     const attLoss = Math.min(
-      Math.round(attTroops * 0.52),
-      Math.max(120, Math.round(rawAttLoss))
+      attTroops,
+      Math.min(maxAttRoundLoss, Math.max(1, Math.round(rawAttLoss)))
     );
 
     const nextAtt = Math.max(0, attTroops - attLoss);
     const nextDef = Math.max(0, defTroops - defLoss);
 
-    // Morale shock
+    // Morale shock (casualty trauma + sustained combat fatigue, mitigated by Discipline)
+    const attQualityPressure = Math.min(
+      2.0,
+      Math.max(0.45, Math.pow(1 / Math.max(0.1, qualityRatioAttToDef), 0.55))
+    );
+    const defQualityPressure = Math.min(
+      2.0,
+      Math.max(0.45, Math.pow(qualityRatioAttToDef, 0.55))
+    );
     const attMoraleShock =
-      (attLoss / Math.max(1, attTroops)) *
-      (90 / Math.max(0.75, attQuality.disciplineMultiplier)) *
-      Math.min(
-        2.2,
-        Math.max(0.45, Math.pow(1 / Math.max(0.1, qualityRatioAttToDef), 0.55))
-      );
+      ((attLoss / Math.max(1, attTroops)) * 78 + 2.2) *
+      (1 / Math.max(0.75, attQuality.disciplineMultiplier)) *
+      attQualityPressure;
     const defMoraleShock =
-      (defLoss / Math.max(1, defTroops)) *
-      (90 / Math.max(0.75, defQuality.disciplineMultiplier)) *
-      Math.min(2.2, Math.max(0.45, Math.pow(qualityRatioAttToDef, 0.55)));
+      ((defLoss / Math.max(1, defTroops)) * 78 + 2.2) *
+      (1 / Math.max(0.75, defQuality.disciplineMultiplier)) *
+      defQualityPressure;
 
     attMorale = Math.max(0, attMorale - attMoraleShock);
     defMorale = Math.max(0, defMorale - defMoraleShock);
@@ -286,7 +315,7 @@ export function simulateBattleRounds(
     attTuranPowerBonus = 0;
     defTuranPowerBonus = 0;
 
-    const siegeHit = Math.round(6 + ((attUnits.airDrone || 0) > 0 ? 9 : 0));
+    const siegeHit = Math.round(3 + ((attUnits.airDrone || 0) > 0 ? 5 : 0));
     wallHp = Math.max(0, wallHp - siegeHit);
   }
 
@@ -309,11 +338,11 @@ export function simulateBattleRounds(
     encirclementDefMult;
 
   const battleFinished =
-    attTroops <= 400 ||
-    defTroops <= 400 ||
+    attTroops <= attRoutThreshold ||
+    defTroops <= defRoutThreshold ||
     attMorale <= 15 ||
     defMorale <= 15 ||
-    round >= 5;
+    round >= MAX_LAND_BATTLE_ROUNDS;
 
   return {
     attTroops,
@@ -328,6 +357,8 @@ export function simulateBattleRounds(
     wallHp,
     attPowerFinal,
     defPowerFinal,
+    attRoutThreshold,
+    defRoutThreshold,
     battleFinished,
   };
 }

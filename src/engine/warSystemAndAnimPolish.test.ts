@@ -16,7 +16,12 @@ import { renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
 import { renderLiveBattleWidgets } from '../map/labels/battleWidgetRenderer';
 import { ensureNationValidCapital } from './capitalRelocationEngine';
 import { resolvePeaceConferenceDomain } from './actions/peaceConferenceAction';
-import { applyEnemyPeaceDictateDomain } from './ai/aiPeaceSettlements';
+import {
+  applyEnemyPeaceDictateDomain,
+  buildEnemyPeaceDictateOffer,
+  evaluateAiVsAiPeaceSettlement,
+} from './ai/aiPeaceSettlements';
+import { selectSmartAiPeaceTerritories } from './ai/aiPeaceTerritorySelector';
 
 const emptyUnits = { infantry: 0, armor: 0, airDrone: 0 };
 
@@ -545,3 +550,263 @@ test('wartime capital occupation does NOT relocate capital; recapture or white p
   assert.equal(dictateRes.nations.P.capitalTerritoryId, 'IST');
   assert.equal(dictateRes.territories.IST.isCapital, true);
 });
+
+test('selectSmartAiPeaceTerritories expands contiguously along the frontier, smooths borders, and avoids isolated exclaves or partial capital sniping', () => {
+  // Layout:
+  //   WIN_1 (0,0) -- B1 (1,0) -- M1 (2,0) -- FAR_RICH (4,0)
+  //   WIN_2 (0,1) -- B2 (1,1) -- CAP (2,1)
+  //   B1 also borders WIN_2 (2 touches => corner/salient smoothing!)
+  const territories: Record<string, Territory> = {
+    FAR_RICH: makeProv('FAR_RICH', 'WIN', 0, ['M1'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 95,
+      centroid: [4, 0],
+    }),
+    CAP: makeProv('CAP', 'WIN', 0, ['B2', 'M1'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      isCapital: true,
+      baseGdp: 80,
+      centroid: [2, 1],
+    }),
+    M1: makeProv('M1', 'WIN', 0, ['B1', 'CAP', 'FAR_RICH'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 40,
+      centroid: [2, 0],
+    }),
+    B2: makeProv('B2', 'WIN', 0, ['WIN_2', 'B1', 'CAP'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 30,
+      centroid: [1, 1],
+    }),
+    B1: makeProv('B1', 'WIN', 0, ['WIN_1', 'WIN_2', 'B2', 'M1'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 25,
+      centroid: [1, 0],
+    }),
+    WIN_1: makeProv('WIN_1', 'WIN', 5000, ['B1', 'WIN_2'], { isCapital: true, centroid: [0, 0] }),
+    WIN_2: makeProv('WIN_2', 'WIN', 2000, ['WIN_1', 'B1', 'B2'], { centroid: [0, 1] }),
+  };
+
+  // Partial peace taking 2 provinces: must pick B1 (touches 2 winner tiles) and B2 (completes smooth frontier),
+  // NOT FAR_RICH (isolated inland exclave) and NOT CAP (loser capital)
+  const picked2 = selectSmartAiPeaceTerritories({
+    winnerId: 'WIN',
+    loserId: 'LOS',
+    loserCapitalId: 'CAP',
+    territories,
+    candidates: [territories.FAR_RICH, territories.CAP, territories.M1, territories.B2, territories.B1],
+    maxProvinces: 2,
+    allowFullAnnex: false,
+  });
+  assert.deepEqual(
+    picked2.map((t) => t.id),
+    ['B1', 'B2'],
+    'partial peace must take smooth frontier border provinces instead of inland exclaves or capital'
+  );
+
+  // Taking 3 provinces expands contiguously to M1 (avoiding CAP while non-capital contiguous M1 exists)
+  const picked3 = selectSmartAiPeaceTerritories({
+    winnerId: 'WIN',
+    loserId: 'LOS',
+    loserCapitalId: 'CAP',
+    territories,
+    candidates: [territories.FAR_RICH, territories.CAP, territories.M1, territories.B2, territories.B1],
+    maxProvinces: 3,
+    allowFullAnnex: false,
+  });
+  assert.deepEqual(picked3.map((t) => t.id), ['B1', 'B2', 'M1']);
+
+  // Overseas war (no land border with winner): starts at coastal beachhead and expands contiguously inland
+  const overseas: Record<string, Territory> = {
+    INLAND_RICH: makeProv('INLAND_RICH', 'WIN', 0, ['COAST'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      isCoastal: false,
+      baseGdp: 95,
+      centroid: [10, 0],
+    }),
+    INLAND_ISOLATED: makeProv('INLAND_ISOLATED', 'WIN', 0, [], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      isCoastal: false,
+      baseGdp: 120,
+      centroid: [15, 0],
+    }),
+    COAST: makeProv('COAST', 'WIN', 0, ['INLAND_RICH'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      isCoastal: true,
+      baseGdp: 30,
+      centroid: [9, 0],
+    }),
+    WIN_PORT: makeProv('WIN_PORT', 'WIN', 5000, [], {
+      isCapital: true,
+      isCoastal: true,
+      centroid: [0, 0],
+    }),
+  };
+  const overseasPick = selectSmartAiPeaceTerritories({
+    winnerId: 'WIN',
+    loserId: 'LOS',
+    territories: overseas,
+    candidates: [overseas.INLAND_ISOLATED, overseas.INLAND_RICH, overseas.COAST],
+    maxProvinces: 2,
+    allowFullAnnex: false,
+  });
+  assert.deepEqual(
+    overseasPick.map((t) => t.id),
+    ['COAST', 'INLAND_RICH'],
+    'overseas peace must anchor on coastal beachhead and expand contiguously inland'
+  );
+});
+
+test('AI-vs-AI peace settlement and AI-vs-Player dictate annex contiguous border provinces without scattered exclaves', () => {
+  const nations = {
+    WIN: mkFaz3Nation('WIN', { capitalTerritoryId: 'W_CAP', treasury: 3000, manpower: 5000 }),
+    LOS: mkFaz3Nation('LOS', { capitalTerritoryId: 'L_CAP', treasury: 2000, manpower: 3000 }),
+    OBS: mkFaz3Nation('OBS', { capitalTerritoryId: 'O_CAP', treasury: 2000, manpower: 3000 }),
+  };
+
+  // 10-province loser realm (9 occupied = 90% war balance; 1 unoccupied bridge L_BRIDGE separating
+  // isolated rich inland enclave L_FAR from the border). Deliberately put L_FAR first in object keys
+  // to prove map insertion order can never cause bordergore.
+  const makeWorld = (): Record<string, Territory> => ({
+    L_FAR: makeProv('L_FAR', 'WIN', 0, ['L_BRIDGE'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 95,
+      centroid: [5, 0],
+    }),
+    L_BRIDGE: makeProv('L_BRIDGE', 'LOS', 1800, ['L_MID1', 'L_FAR'], {
+      coreOwnerId: 'LOS',
+      isOccupied: false,
+      baseGdp: 30,
+      centroid: [4, 0],
+    }),
+    L_CAP: makeProv('L_CAP', 'WIN', 0, ['L_MID2', 'L_DEEP2'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      isCapital: true,
+      baseGdp: 85,
+      centroid: [3, 2],
+    }),
+    L_DEEP1: makeProv('L_DEEP1', 'WIN', 0, ['L_MID1', 'L_DEEP2'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 60,
+      centroid: [3, 0],
+    }),
+    L_DEEP2: makeProv('L_DEEP2', 'WIN', 0, ['L_MID2', 'L_DEEP1', 'L_CAP'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 55,
+      centroid: [3, 1],
+    }),
+    L_MID1: makeProv('L_MID1', 'WIN', 0, ['L_B1', 'L_MID2', 'L_DEEP1', 'L_BRIDGE'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 42,
+      centroid: [2, 0],
+    }),
+    L_MID2: makeProv('L_MID2', 'WIN', 0, ['L_B2', 'L_MID1', 'L_DEEP2', 'L_CAP'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 40,
+      centroid: [2, 1],
+    }),
+    L_B3: makeProv('L_B3', 'WIN', 0, ['W_CAP', 'L_B2'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 24,
+      centroid: [1, 2],
+    }),
+    L_B2: makeProv('L_B2', 'WIN', 0, ['W_CAP', 'L_B1', 'L_B3', 'L_MID2'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 28,
+      centroid: [1, 1],
+    }),
+    L_B1: makeProv('L_B1', 'WIN', 0, ['W_CAP', 'L_B2', 'L_MID1'], {
+      coreOwnerId: 'LOS',
+      isOccupied: true,
+      baseGdp: 26,
+      centroid: [1, 0],
+    }),
+    W_CAP: makeProv('W_CAP', 'WIN', 8000, ['L_B1', 'L_B2', 'L_B3'], {
+      isCapital: true,
+      centroid: [0, 0],
+    }),
+    O_CAP: makeProv('O_CAP', 'OBS', 5000, [], { isCapital: true, centroid: [30, 30] }),
+  });
+
+  // 1. AI-vs-Player dictate: WIN holds 9/10 provinces (90% war balance), must annex contiguous frontier tiles only
+  const dictateWar: ActiveWar = {
+    id: 'W_DICT',
+    name: 'Frontier War',
+    attackerId: 'WIN',
+    defenderId: 'LOS',
+    attackers: ['WIN'],
+    defenders: ['LOS'],
+    attackerWarScore: 90,
+    startedTick: 0,
+    casualtiesAttacker: 400,
+    casualtiesDefender: 3800,
+  };
+  const dictateOffer = buildEnemyPeaceDictateOffer({
+    war: dictateWar,
+    winnerNationId: 'WIN',
+    playerNationId: 'LOS',
+    nextTick: 40,
+    nations,
+    territories: makeWorld(),
+    gameMode: 'STANDARD_2026',
+  });
+  assert.ok(dictateOffer, 'winning AI should build a peace dictate offer at 90% war balance');
+  assert.ok(dictateOffer.annexedTerritoryIds.length >= 2, 'winning AI should annex border provinces');
+  assert.ok(
+    !dictateOffer.annexedTerritoryIds.includes('L_FAR'),
+    `dictate must not annex disconnected inland exclave L_FAR while border tiles exist (got ${dictateOffer.annexedTerritoryIds.join(',')})`
+  );
+  assert.ok(
+    dictateOffer.annexedTerritoryIds.every((id) => ['L_B1', 'L_B2', 'L_B3'].includes(id)),
+    `dictate must annex contiguous border-connected frontier provinces first (got ${dictateOffer.annexedTerritoryIds.join(',')})`
+  );
+
+  // 2. AI-vs-AI settlement (OBS is player): WIN settles partial victory against LOS
+  const aiWar: ActiveWar = {
+    ...dictateWar,
+    id: 'W_AIAI',
+    startedTick: 0,
+    attackerWarScore: 90,
+  };
+  const aiPeace = evaluateAiVsAiPeaceSettlement({
+    actorId: 'WIN',
+    playerNationId: 'OBS',
+    nextTick: 180,
+    nations,
+    territories: makeWorld(),
+    relations: {},
+    wars: [aiWar],
+    gameMode: 'STANDARD_2026',
+  });
+  assert.ok(aiPeace?.updatedTerritories, 'AI-vs-AI war should settle cleanly');
+  const tAfter = aiPeace.updatedTerritories;
+  assert.equal(
+    tAfter.L_FAR.ownerId,
+    'LOS',
+    'AI-vs-AI peace must return isolated inland enclave L_FAR instead of creating bordergore'
+  );
+  const aiAnnexedFrontierCount = ['L_B1', 'L_B2', 'L_B3'].filter(
+    (id) => tAfter[id].ownerId === 'WIN'
+  ).length;
+  assert.ok(
+    aiAnnexedFrontierCount >= 2,
+    `AI-vs-AI peace must annex contiguous border frontier provinces (annexed ${aiAnnexedFrontierCount})`
+  );
+});
+
