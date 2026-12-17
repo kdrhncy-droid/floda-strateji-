@@ -67,16 +67,19 @@ export function estimateProvinceEconomyInvestmentRoi(
     baseGdp: (territory.baseGdp || 20) + actualDelta,
     economyInvested: nextInvested,
   };
-  const currentDailyGdp = calculateProvinceDevelopment(territory, nation).effectiveDailyGdp;
-  const projectedDailyGdp = calculateProvinceDevelopment(projectedTerritory, nation).effectiveDailyGdp;
+  // Ondalık (yuvarlanmamış) GSYİH kullanılır: tam sayı yuvarlaması küçük yatırım
+  // adımlarını sıfıra yuvarlayıp ROI'yi "ölçülemez (0)" gösterebiliyordu.
+  const currentDailyGdp = calculateProvinceDevelopment(territory, nation).rawDailyGdp;
+  const projectedDailyGdp = calculateProvinceDevelopment(projectedTerritory, nation).rawDailyGdp;
   const marginalDailyGdp = Math.max(0, projectedDailyGdp - currentDailyGdp);
   const assimilationEfficiency = getTerritoryAssimilationEfficiency(territory, nation.id);
   const bld = territory.buildings || {};
   const legMods = computeCivilizationLegacyModifiers(nation);
   const taxRateFactor = (nation.taxRate || 25) / 25;
   const mintTaxFrac =
-    (bld.mint || 0) * 0.14 +
-    (bld.capitalPalace || 0) * 0.12 +
+    // Gelir kısıtı: simulationEngine.ts mintTaxBoost ile parite (0,13 / 0,11).
+    (bld.mint || 0) * 0.13 +
+    (bld.capitalPalace || 0) * 0.11 +
     (bld.centralBankBranch || 0) * 0.1;
 
   // Use the same rounded per-province GDP calculation as the economy tick. The monetary

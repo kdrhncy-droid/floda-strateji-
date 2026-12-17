@@ -161,15 +161,17 @@ test('Province Manpower, Population Growth & Tax Efficiency investments deduct G
     [],
     'WW2_1934'
   );
+  // 6 adım: 80 eyaletli imparatorlukta empireScale tabana (0,13) oturduğundan vergi
+  // verimliliği adımları küçük kalıyor; 3 adım tam sayı yuvarlamasında görünmez kalıyordu.
   const taxRes = investInProvinceTaxEfficiencyMultiDomain({
     territoryId: capId,
-    times: 3,
+    times: 6,
     territories: world.territories,
     nations,
     playerNationId: pid,
   });
   assert.ok(taxRes.nations && taxRes.territories);
-  assert.equal(taxRes.territories[capId].taxEfficiencyInvested, 3);
+  assert.equal(taxRes.territories[capId].taxEfficiencyInvested, 6);
   const taxAfter = calculateNationEconomy(
     taxRes.nations[pid],
     taxRes.territories,

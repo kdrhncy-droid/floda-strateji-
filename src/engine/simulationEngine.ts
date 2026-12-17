@@ -567,14 +567,17 @@ export function calculateNationEconomy(
     granaryManpower += (bld.granary || 0) * 90 * assimEff;
     hospitalManpower += (bld.hospital || 0) * 75 * assimEff;
     manpowerInvestmentDailyBonus += (t.manpowerInvested || 0) * 18 * assimEff;
-    tradeHubBonus += ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.1 : 0.18) + (bld.roadNetwork || 0) * 0.08) * assimEff + advBld.extraTradeWeight;
-    shipyardBonus += (bld.shipyard || 0) * (isBlockadedByFleet ? 0.08 : 0.2) * assimEff;
+    // Gelir kısıtı (2026-12-17): ticaret/tersane/vergi inşaat çarpanları ~%7–10 azaltıldı.
+    tradeHubBonus += ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.09 : 0.17) + (bld.roadNetwork || 0) * 0.08) * assimEff + advBld.extraTradeWeight;
+    shipyardBonus += (bld.shipyard || 0) * (isBlockadedByFleet ? 0.07 : 0.18) * assimEff;
     tradeHubLevels += bld.tradeHub || 0;
     mintLevels += bld.mint || 0;
     courthouseAdminDiscountSum += Math.min(0.6, (bld.courthouse || 0) * 0.12) + advBld.extraAdminDiscount;
     capitalPalaceLevels += bld.capitalPalace || 0;
     advancedInflationRelief += advBld.extraInflationRelief;
-    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.14 + (bld.capitalPalace || 0) * 0.12 + (t.taxEfficiencyInvested || 0) * 0.08 + advBld.extraTaxFraction);
+    // Not: taxEfficiencyInvested katsayısı 0,08'de tutuldu —0,07'ye düşürmek küçük
+    // yatırım adımlarında tam sayı yuvarlamasıyla vergi gelirini hiç artırmıyordu (test).
+    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.13 + (bld.capitalPalace || 0) * 0.11 + (t.taxEfficiencyInvested || 0) * 0.08 + advBld.extraTaxFraction);
 
     const resourceEffect = RESOURCE_ECONOMIC_EFFECTS[t.resource];
     if (resourceEffect && !claimedResourceBonuses.has(t.resource)) {

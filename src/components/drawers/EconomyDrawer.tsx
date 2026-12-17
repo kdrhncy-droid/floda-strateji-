@@ -44,7 +44,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
     onIssueWarBonds,
     onTakeLoan,
     onRepayLoan,
-    onOpenMilitaryEquipment,
     onInvestInProvinceEconomy,
     onInvestInResearchAcademy,
     onOpenPlayerInvestments,
@@ -277,13 +276,14 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
               onRepayLoan={onRepayLoan}
             />
           </EconomyBudgetLedgerCard>
+          {/* Askerî teçhizat yükseltmesi artık yalnız Askerî çekmecesinde (MilitaryIndustryEquipmentSection);
+              ekonomi ekranı yalnız sivil bütçe/üretim/ticaret konularına bakar. */}
           <EconomyIndustryCard
             playerNation={playerNation}
             ownedTerritories={ownedTerritories}
             wars={wars}
             gameMode={gameMode}
             energyProductionMult={1.0}
-            onOpenMilitaryEquipment={onOpenMilitaryEquipment}
           />
 
           {/* AoH3 Bulk Economy & Technology Investment HUD */}

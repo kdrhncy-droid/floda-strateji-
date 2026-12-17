@@ -16,6 +16,9 @@ export interface ProvinceDevelopmentBreakdown {
   totalInvestmentMult: number;
   effectiveResourceValue: number;
   effectiveDailyGdp: number;
+  /** Yuvarlanmamış (ondalık) günlük GSYİH — ROI marjinal hesapları küçük
+   *  yatırım adımlarının kaybolmaması için tam hassasiyet ister. */
+  rawDailyGdp: number;
   totalBuildingLevels: number;
 }
 
@@ -136,8 +139,8 @@ export function calculateProvinceDevelopment(
     (bld.diplomaticEmbassy || 0);
 
   // Local building investment multiplier with diminishing returns above 1.8x to prevent early-game snowball
-  const rawBuildingMult =
-    1 +
+  // Gelir kısıtı (2026-12-17): inşaat kaynaklı gelir katkısı %10 azaltıldı (1 + Σ×0,9).
+  const rawBuildingSum =
     (bld.factory || 0) * 0.12 +
     (bld.artilleryFoundry || 0) * 0.09 +
     (bld.tradeHub || 0) * 0.12 +
@@ -162,6 +165,7 @@ export function calculateProvinceDevelopment(
     (bld.centralBankBranch || 0) * 0.13 +
     (bld.researchCenter || 0) * 0.11 +
     (bld.diplomaticEmbassy || 0) * 0.06;
+  const rawBuildingMult = 1 + rawBuildingSum * 0.9;
 
   const temperedBuildingMult = applyDiminishingReturns(rawBuildingMult, 1.8);
   const buildingInvestmentMult = Math.round(temperedBuildingMult * 100) / 100;
@@ -182,11 +186,13 @@ export function calculateProvinceDevelopment(
   const baseGdp = territory.baseGdp || 40;
   const rawInvested = Math.max(0, territory.economyInvested || 0);
   const coreUninvestedGdp = Math.max(8, baseGdp - rawInvested);
-  const temperedInvestedGdp = Math.round(
-    Math.pow(rawInvested, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR
+  // Ondalık hassasiyet: tam sayı yuvarlaması küçük yatırım adımlarını yutup
+  // marjinal GSYİH'yi 0'a çeviriyordu (ROI "ölçülemez" gösteriyordu).
+  const temperedInvestedGdp = Number(
+    (Math.pow(rawInvested, INVESTED_GDP_EXPONENT) * INVESTED_GDP_FACTOR).toFixed(2)
   );
   const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvestedGdp;
-  const rawGdpBldBonus =
+  const rawGdpBldBonusSum =
     (bld.factory || 0) * 0.1 +
     (bld.industrialComplex || 0) * 0.18 +
     (bld.fusionReactor || 0) * 0.06 +
@@ -194,15 +200,17 @@ export function calculateProvinceDevelopment(
     (bld.roadNetwork || 0) * 0.06 +
     (bld.highSchool || 0) * 0.05 +
     (bld.nationalMuseum || 0) * 0.04;
+  // Gelir kısıtı: GSYİH bina bonusu da %10 azaltıldı (parite: rawBuildingSum).
+  const rawGdpBldBonus = rawGdpBldBonusSum * 0.9;
   const temperedGdpBldBonus = applyDiminishingReturns(rawGdpBldBonus, 0.45, 0.45, 0.85);
-  const effectiveDailyGdp = Math.max(
-    15,
-    Math.round(
+  const rawDailyGdp = Number(
+    (
       (effectiveBaseGdpForProd * resGdpMult * (1 + temperedGdpBldBonus) +
         (effectiveResourceValue - baseResourceValue) * 0.48) *
-        unrestPenalty
-    )
+      unrestPenalty
+    ).toFixed(2)
   );
+  const effectiveDailyGdp = Math.max(15, Math.round(rawDailyGdp));
 
   // Development score (Gelişim Puanı): combines base urbanization, buildings, tech investment, and stability
   const popTerm = Math.min(
@@ -278,6 +286,7 @@ export function calculateProvinceDevelopment(
     totalInvestmentMult,
     effectiveResourceValue,
     effectiveDailyGdp,
+    rawDailyGdp,
     totalBuildingLevels,
   };
 }

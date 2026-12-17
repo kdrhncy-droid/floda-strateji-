@@ -97,7 +97,8 @@ export function computeAiWeeklyEconomyNet(
     rawBaseProduction += effectiveProd;
     mintTaxBoost +=
       effectiveProd *
-      ((t.buildings?.mint || 0) * 0.14 + (t.buildings?.capitalPalace || 0) * 0.12);
+      // Gelir kısıtı: simulationEngine.ts mintTaxBoost ile parite (0,13 / 0,11).
+      ((t.buildings?.mint || 0) * 0.13 + (t.buildings?.capitalPalace || 0) * 0.11);
   }
 
   const safeEffProvs = Math.max(1, effectiveEmpireProvs);
