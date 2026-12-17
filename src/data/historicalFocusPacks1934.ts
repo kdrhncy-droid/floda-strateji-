@@ -42,7 +42,7 @@ function make1934(
     gridRow: opts?.gridRow ?? tier,
     title,
     subtitle,
-    durationDays,
+    durationDays: Math.round(durationDays * 1.6),
     prerequisites,
     mutuallyExclusiveGroup: opts?.mutuallyExclusiveGroup,
     anyPrerequisite: opts?.anyPrerequisite,
@@ -108,7 +108,7 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         'focus_34_tur_balkan',
         2,
         'Balkan Antantı & Sadâbâd Paktı',
-        'Doğu ve batı sınırlarında bölgesel saldırmazlık kuşağı kurar',
+        'Doğu ve batı sınırlarında bölgesel saldırmazlık kuşağı kurarak komşularla diplomatik güven sağlar.',
         40,
         ['focus_34_tur_inkilap'],
         '+45 Diplomasi · -4 Saldırganlık · +%7 Ticaret · Balkan & İran Saldırmazlık',
@@ -127,6 +127,21 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
             headline: 'Ankara öncülüğünde Balkan Antantı ve Sadâbâd Paktı imzalandı.',
           },
         }
+      ),
+      make1934(
+        'focus_34_tur_rail_industry',
+        2,
+        'Anadolu Demiryolu & Şeker Fabrikaları',
+        'İç pazarı ve maden havzalarını birbirine bağlayarak inşaat hızını ve sivil sanayiyi büyütür.',
+        40,
+        ['focus_34_tur_inkilap'],
+        '+420 Altın · +1 Yol Ağı · +1 Darphane · +%8 İnşaat · +%6 Vergi',
+        {
+          treasuryGold: 420,
+          grantBuilding: { building: 'roadNetwork', levels: 1 },
+        },
+        { constructionSpeedPct: 8, taxPct: 6 },
+        { gridCol: 2.3, gridRow: 2 }
       ),
       make1934(
         'focus_34_tur_hatay',
@@ -550,8 +565,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
           gridCol: 1,
           gridRow: 5,
           anyPrerequisite: true,
-          // Start ~50 days before 1 Sep 1939 so completion lands near Fall Weiss.
-          aiPreferredMinTick: 2019,
+          // Start ~80 days before 1 Sep 1939 so completion lands near Fall Weiss.
+          aiPreferredMinTick: 1989,
           aiAvoidWhileAtWar: true,
           aiWeightBoost: 14,
           geopolitics: {
@@ -583,8 +598,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 0,
           gridRow: 6,
-          // Start ~50 days before 10 May 1940.
-          aiPreferredMinTick: 2271,
+          // Start ~80 days before 10 May 1940.
+          aiPreferredMinTick: 2241,
           geopolitics: {
             declareWarOnNationIds: ['250', '056', '528'],
             warTitle: 'Batı Cephesi Yıldırım Harekatı',
@@ -605,8 +620,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 2,
           gridRow: 6,
-          // Start ~55 days before 22 Jun 1941.
-          aiPreferredMinTick: 2674,
+          // Start ~88 days before 22 Jun 1941.
+          aiPreferredMinTick: 2641,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             declareWarOnNationIds: ['643'],
@@ -707,8 +722,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 2,
           gridRow: 3,
-          // Start ~45 days before 30 Nov 1939.
-          aiPreferredMinTick: 2114,
+          // Start ~72 days before 30 Nov 1939.
+          aiPreferredMinTick: 2087,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             territorialDemands: [
@@ -772,8 +787,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 1,
           gridRow: 2,
-          // Start ~40 days before 3 Oct 1935.
-          aiPreferredMinTick: 600,
+          // Start ~64 days before 3 Oct 1935.
+          aiPreferredMinTick: 576,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             setAiPersonality: 'CONQUEROR',
@@ -857,8 +872,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
           gridCol: 1,
           gridRow: 4,
           anyPrerequisite: true,
-          // Start ~55 days before 28 Oct 1940.
-          aiPreferredMinTick: 2437,
+          // Start ~88 days before 28 Oct 1940.
+          aiPreferredMinTick: 2404,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             declareWarOnNationIds: ['300'],
@@ -900,8 +915,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 1,
           gridRow: 2,
-          // Start ~45 days before 7 Jul 1937.
-          aiPreferredMinTick: 1238,
+          // Start ~72 days before 7 Jul 1937.
+          aiPreferredMinTick: 1211,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             setAiPersonality: 'CONQUEROR',
@@ -1231,13 +1246,25 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         'focus_34_pol_home_army',
         3,
         'Ulusal Seferberlik & Süvari Tugayları',
-        'İki cepheli baskıya karşı ordu direncini zirveye taşır',
+        'İki cepheli baskıya karşı ordu direncini ve saha muharebe gücünü zirveye taşır.',
         55,
         ['focus_34_pol_intermarium', 'focus_34_pol_danzig_fort'],
         '+1 Avantaj · +240 Hafif · +%8 Savaş Gücü · -%6 Ordu Bakımı',
         { techAdvantagePoints: 1, equipmentLight: 240 },
         { combatPowerPct: 8, armyUpkeepReductionPct: 6 },
         { gridCol: 1, gridRow: 3, anyPrerequisite: true }
+      ),
+      make1934(
+        'focus_34_pol_gold_reserve',
+        4,
+        'Altın Rezervi & Sürgün İkmal Hattı',
+        'Devlet hazinesini güvenceye alır ve uzun savunma savaşları için lojistik dayanıklılık sağlar.',
+        50,
+        ['focus_34_pol_home_army'],
+        '+650 Altın · +5.000 İG · +%10 İkmal · +5 İstikrar',
+        { treasuryGold: 650, manpower: 5000, stability: 5 },
+        { supplyCapPct: 10, productionPct: 5 },
+        { gridCol: 1, gridRow: 4 }
       ),
     ],
   },

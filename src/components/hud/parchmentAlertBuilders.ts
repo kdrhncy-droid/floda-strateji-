@@ -132,6 +132,7 @@ export interface BuildParchmentAlertsInput {
 
 export interface ParchmentAlertSummary {
   items: ParchmentAlertItem[];
+  incidentAlerts?: ParchmentAlertItem[];
   totalCount: number;
   notificationCount: number;
   urgentCount: number;
@@ -166,10 +167,11 @@ export function buildImperialParchmentAlerts(
   } = input;
 
   if (!playerNation) {
-    return { items: [], totalCount: 0, notificationCount: 0, urgentCount: 0, hasUrgent: false };
+    return { items: [], incidentAlerts: [], totalCount: 0, notificationCount: 0, urgentCount: 0, hasUrgent: false };
   }
 
   const items: ParchmentAlertItem[] = [];
+  const incidentAlerts: ParchmentAlertItem[] = [];
 
   if (supplyLineThreat) {
     const terr = territories[supplyLineThreat.territoryId];
@@ -334,26 +336,29 @@ export function buildImperialParchmentAlerts(
     });
   }
 
-  const seenIncidents = new Set<string>();
+  const seenIncidentActors = new Set<string>();
   for (const event of newsEvents) {
     const incident = event.diplomaticIncident;
     if (!incident || incident.targetId !== playerNationId || incident.actorId === playerNationId) continue;
     const actor = nations[incident.actorId];
-    if (!actor || actor.isEliminated || event.tick > tick || tick - event.tick > 23) continue;
-    const key = `${incident.kind}:${incident.actorId}`;
-    if (seenIncidents.has(key)) continue;
-    seenIncidents.add(key);
-    const dismissedAt = dismissedIncidents[key];
+    if (!actor || actor.isEliminated || event.tick > tick || tick - event.tick > 18) continue;
+    // Max 1 active country flag notification per actor nation (keeping newest event)
+    if (seenIncidentActors.has(actor.id)) continue;
+    seenIncidentActors.add(actor.id);
+    const key = `${incident.kind}:${actor.id}`;
+    const dismissedAt = dismissedIncidents[key] ?? dismissedIncidents[`actor:${actor.id}`];
     if (dismissedAt !== undefined && event.tick <= dismissedAt + 60) continue;
     if (!isDiplomaticIncidentStillActive(actor.id, playerNationId, relations, wars)) continue;
     const rel = lookupPairRelation(relations, playerNationId, actor.id);
     const deltaText = typeof incident.relationDelta === 'number'
       ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
       : '';
-    items.push({
+    incidentAlerts.push({
       id: `incident:${key}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT',
       title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} sizinle ilişkilerini düşürmeye başladı`,
-      subtitle: deltaText + (incident.kind === 'INSULT' ? 'Hakaret içeren nota gönderildi. Diplomasiye bakabilir veya savaş koşullarını inceleyebilirsiniz.' : 'Diplomatik ilişkileri düşürmeye başladı; bu tek başına savaş ilanı veya kesin savaş hazırlığı değildir.'),
+      subtitle: deltaText + (incident.kind === 'INSULT'
+        ? 'Bu devlet diplomatik bir hakaret notası gönderdi. İlişkileri onarmak için diplomasi açabilir ya da görmezden gelebilirsiniz.'
+        : 'Devletimizle diplomatik ilişkilerini düşürmeye başladı. İlişkileri geliştirmek için diplomasi ekranını açabilir veya görmezden gelebilirsiniz.'),
       meta: rel ? `İlişki ${rel.score > 0 ? '+' : ''}${rel.score}` : undefined,
       flagNationId: actor.id, nationId: actor.id, incidentTick: event.tick,
     });
@@ -427,8 +432,8 @@ export function buildImperialParchmentAlerts(
       id: `legacy-ready:${topLegacy.id}:${topLegacy.nextTier}`,
       category: 'STATE',
       kind: 'LEGACY_READY',
-      title: `Medeniyet Mirası Açılabilir (${affordableLegacies.length})`,
-      subtitle: `${topLegacy.name} (Kademe ${topLegacy.nextTier}/${CIVILIZATION_LEGACY_MAX_TIER})`,
+      title: 'Mevcut Medeniyet Mirası',
+      subtitle: `${topLegacy.name} (Kademe ${topLegacy.nextTier}/${CIVILIZATION_LEGACY_MAX_TIER})${affordableLegacies.length > 1 ? ` · +${affordableLegacies.length - 1} hazır miras` : ''}`,
       meta: `${currentLegacy} / ${topLegacy.cost} Miras`,
     });
   }
@@ -629,6 +634,7 @@ export function buildImperialParchmentAlerts(
   const notificationCount = items.filter((i) => i.category !== 'OPPORTUNITIES').length;
   return {
     items,
+    incidentAlerts,
     totalCount: items.length,
     notificationCount,
     urgentCount,

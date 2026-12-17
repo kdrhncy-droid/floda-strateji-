@@ -40,7 +40,7 @@ function makeHist(
     gridRow: opts?.gridRow ?? tier,
     title,
     subtitle,
-    durationDays,
+    durationDays: Math.round(durationDays * 1.6),
     prerequisites,
     mutuallyExclusiveGroup: opts?.mutuallyExclusiveGroup,
     anyPrerequisite: opts?.anyPrerequisite,

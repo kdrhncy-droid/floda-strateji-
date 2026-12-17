@@ -68,6 +68,27 @@ test('isWorldNewsToastRelevant filters distant AI wars/peaces and duplicate tech
     description: 'Venedik yeni ticaret şartları önerdi.',
   };
   assert.equal(isWorldNewsToastRelevant(enemyPeace, ctx), true);
+
+  const foreignDefensePact: WorldNewsEvent = {
+    id: 'pact-ai-1', tick: 13, dateStr: '13 Ocak 1444', type: 'COALITION',
+    title: 'Bölgesel Savunma Paktı: Macaristan & Venedik',
+    description: 'Macaristan ve Venedik savunma paktı imzaladı.',
+  };
+  assert.equal(isWorldNewsToastRelevant(foreignDefensePact, ctx), false);
+
+  const foreignCoalitionPact: WorldNewsEvent = {
+    id: 'coal-ai-1', tick: 14, dateStr: '14 Ocak 1444', type: 'COALITION',
+    title: 'Koalisyon Paktı: Macaristan & Venedik',
+    description: 'Ortak savunma paktı kuruldu.',
+  };
+  assert.equal(isWorldNewsToastRelevant(foreignCoalitionPact, ctx), false);
+
+  const playerPact: WorldNewsEvent = {
+    id: 'pact-player-1', tick: 15, dateStr: '15 Ocak 1444', type: 'COALITION',
+    title: 'Bölgesel Savunma Paktı: Osmanlı İmparatorluğu & Macaristan',
+    description: 'Osmanlı İmparatorluğu ve Macaristan savunma paktı imzaladı.',
+  };
+  assert.equal(isWorldNewsToastRelevant(playerPact, ctx), true);
 });
 
 test('selectImportantTickToast blocks distant foreign successions, prioritizes combat alerts, and coalesces queue bursts', () => {

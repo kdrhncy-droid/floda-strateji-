@@ -464,8 +464,8 @@ export function evaluateDiplomaticProposal(params: {
         ],
       },
       MILITARY_ACCESS: {
-        title: 'Askerî Geçiş İznini İptal Et',
-        subtitle: `${cleanPeer} topraklarındaki askerî geçiş hakkı sonlandırılır.`,
+        title: 'Kara Geçiş İznini İptal Et',
+        subtitle: `${cleanPeer} topraklarındaki kara geçiş hakkı sonlandırılır.`,
         consequences: [
           'Karşı topraklarda konuşlu ordular en yakın kendi eyaletine çekilir',
           'Diplomasi Puanı maliyeti: 0 DP',
@@ -601,7 +601,7 @@ export function evaluateDiplomaticProposal(params: {
       durationLabel: `5 Yıl (${formatRemainingDurationShort(ALLIANCE_DURATION_TICKS)})`,
       benefits: [
         'Saldırıya uğradığınızda müttefik savaşa katılır',
-        'Karşılıklı Askerî Geçiş izni otomatik açılır',
+        'Karşılıklı Kara Geçiş İzni otomatik açılır',
         '+15 İlişki puanı',
       ],
     },
@@ -611,7 +611,7 @@ export function evaluateDiplomaticProposal(params: {
       durationLabel: `5 Yıl (${formatRemainingDurationShort(ALLIANCE_DURATION_TICKS)})`,
       benefits: [
         'Hem savunma hem saldırı savaşlarına çağrılabilir',
-        'Karşılıklı Askerî Geçiş izni otomatik açılır',
+        'Karşılıklı Kara Geçiş İzni otomatik açılır',
         '+25 İlişki puanı',
       ],
     },
@@ -625,27 +625,27 @@ export function evaluateDiplomaticProposal(params: {
       ],
     },
     MILITARY_ACCESS: {
-      title: 'Askerî Geçiş İzni Talebi',
-      subtitle: `${cleanPeer} topraklarından ordularınızın barışçıl geçiş izni.`,
+      title: 'Kara Geçiş İzni Talebi',
+      subtitle: `${cleanPeer} topraklarından ordularınızın karadan barışçıl geçiş izni.`,
       durationLabel: `2 Yıl (${formatRemainingDurationShort(MILITARY_ACCESS_DURATION_TICKS)})`,
       benefits: [
-        'Ordularınız bu devletin eyaletlerinden geçebilir',
+        'Ordularınız bu devletin kara eyaletlerinden geçebilir',
         '+8 İlişki puanı',
         'Aktif savaş süresince otomatik uzar',
       ],
     },
     OFFER_MILITARY_ACCESS: {
-      title: 'Altın Karşılığı Askerî Geçiş Teklifi',
-      subtitle: `${cleanPeer} hazinesine ${goldCost} Altın ödeyerek geçici geçiş koridoru açın.`,
+      title: 'Altın Karşılığı Kara Geçişi Teklifi',
+      subtitle: `${cleanPeer} hazinesine ${goldCost} Altın ödeyerek geçici kara geçiş koridoru açın.`,
       durationLabel: `2 Yıl (${formatRemainingDurationShort(MILITARY_ACCESS_DURATION_TICKS)})`,
       benefits: [
-        `Soğuk ilişkilerde bile ${goldCost} Altın karşılığında geçiş açılır`,
+        `Soğuk ilişkilerde bile ${goldCost} Altın karşılığında kara geçişi açılır`,
         '+10 İlişki puanı',
       ],
     },
     ULTIMATUM_MILITARY_ACCESS: {
-      title: 'Askerî Geçiş Ültimatomu',
-      subtitle: `${cleanPeer} devletini ordu üstünlüğünüzle geçiş vermeye zorlayın.`,
+      title: 'Kara Geçişi Ültimatomu',
+      subtitle: `${cleanPeer} devletini ordu üstünlüğünüzle kara geçişi vermeye zorlayın.`,
       durationLabel: `2 Yıl (${formatRemainingDurationShort(MILITARY_ACCESS_DURATION_TICKS)})`,
       benefits: [
         'Kabul ederse geçiş açılır ve +2 Prestij kazanırsınız (-20 İlişki)',
@@ -986,8 +986,8 @@ export function evaluateDiplomaticProposal(params: {
     if (rel.hasMilitaryAccess) {
       hardBlockers.push({
         id: 'already_access',
-        label: 'Geçiş İzni Zaten Aktif',
-        detail: `${cleanPeer} ile zaten aktif Askerî Geçiş İzniniz bulunuyor.`,
+        label: 'Kara Geçiş İzni Zaten Aktif',
+        detail: `${cleanPeer} ile zaten aktif Kara Geçiş İzniniz bulunuyor.`,
       });
     }
     if (rel.hasEmbargo) {

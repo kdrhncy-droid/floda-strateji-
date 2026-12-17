@@ -46,30 +46,19 @@ interface AoH3TopLeftFlagNotificationsProps {
   onOpenCasusBelliChoice: (justificationId: string) => void;
 }
 
-function getAoH3ProposalHeaderTitle(
-  item: ParchmentAlertItem,
-  senderName: string
-): string {
+function getAoH3ProposalHeaderTitle(item: ParchmentAlertItem, senderName: string): string {
   if (item.kind === 'DIPLOMATIC_OFFER' && item.offer) {
     const kind: DiplomaticOfferKind = item.offer.kind;
     switch (kind) {
-      case 'NON_AGGRESSION':
-        return `Şununla Saldırmazlık Paktı imzala: ${senderName}`;
-      case 'DEFENSIVE_PACT':
-        return `Şununla Savunma Paktı imzala: ${senderName}`;
-      case 'TRADE':
-        return `Şununla Ticaret Anlaşması imzala: ${senderName}`;
-      case 'TRIBUTE_GIFT':
-        return `İyi Niyet Hediyesi Teklifi: ${senderName}`;
-      case 'MILITARY_ACCESS':
-        return `Şununla Askeri Geçiş İzni imzala: ${senderName}`;
-      case 'OFFENSIVE_PACT':
-        return `Şununla Ortak Taarruz Paktı imzala: ${senderName}`;
+      case 'NON_AGGRESSION': return `Şununla Saldırmazlık Paktı imzala: ${senderName}`;
+      case 'DEFENSIVE_PACT': return `Şununla Savunma Paktı imzala: ${senderName}`;
+      case 'TRADE': return `Şununla Ticaret Anlaşması imzala: ${senderName}`;
+      case 'TRIBUTE_GIFT': return `İyi Niyet Hediyesi Teklifi: ${senderName}`;
+      case 'MILITARY_ACCESS': return `Şununla Kara Geçiş İzni imzala: ${senderName}`;
+      case 'OFFENSIVE_PACT': return `Şununla Ortak Taarruz Paktı imzala: ${senderName}`;
       case 'CALL_TO_ARMS_DEFENSIVE':
-      case 'CALL_TO_ARMS_OFFENSIVE':
-        return `Müttefik Savaşa Çağrısı: ${senderName}`;
-      case 'TERRITORIAL_DEMAND':
-        return `Toprak Ültimatomu: ${senderName}`;
+      case 'CALL_TO_ARMS_OFFENSIVE': return `Müttefik Savaşa Çağrısı: ${senderName}`;
+      case 'TERRITORIAL_DEMAND': return `Toprak Ültimatomu: ${senderName}`;
     }
   }
   if (item.kind === 'DIPLOMATIC_INCIDENT') {
@@ -77,12 +66,8 @@ function getAoH3ProposalHeaderTitle(
       ? `Diplomatik Hakaret Notası: ${senderName}`
       : `${senderName} sizinle ilişkilerini düşürmeye başladı`;
   }
-  if (item.kind === 'ENEMY_WAR_JUSTIFICATION') {
-    return `Sınırda Savaş Hazırlığı Tehdidi: ${senderName}`;
-  }
-  if (item.kind === 'PLAYER_WAR_JUSTIFICATION') {
-    return `Savaş Sebebi (Casus Belli) Hazır: ${senderName}`;
-  }
+  if (item.kind === 'ENEMY_WAR_JUSTIFICATION') return `Sınırda Savaş Hazırlığı Tehdidi: ${senderName}`;
+  if (item.kind === 'PLAYER_WAR_JUSTIFICATION') return `Savaş Sebebi (Casus Belli) Hazır: ${senderName}`;
   return item.title;
 }
 
@@ -90,30 +75,19 @@ function getFlagAlertEmblemId(item: ParchmentAlertItem): AoH3PaintedEmblemId {
   if (item.kind === 'DIPLOMATIC_INCIDENT') {
     return item.id.includes('INSULT') ? 'insult' : 'damage_relations';
   }
-  if (
-    item.kind === 'ENEMY_WAR_JUSTIFICATION' ||
-    item.kind === 'PLAYER_WAR_JUSTIFICATION'
-  ) {
+  if (item.kind === 'ENEMY_WAR_JUSTIFICATION' || item.kind === 'PLAYER_WAR_JUSTIFICATION') {
     return 'war';
   }
   if (item.kind === 'DIPLOMATIC_OFFER' && item.offer) {
     switch (item.offer.kind) {
-      case 'TRADE':
-        return 'trade';
-      case 'NON_AGGRESSION':
-        return 'non_aggression';
-      case 'DEFENSIVE_PACT':
-        return 'defensive_pact';
-      case 'OFFENSIVE_PACT':
-        return 'offensive_pact';
+      case 'TRADE': return 'trade';
+      case 'NON_AGGRESSION': return 'non_aggression';
+      case 'DEFENSIVE_PACT': return 'defensive_pact';
+      case 'OFFENSIVE_PACT': return 'offensive_pact';
       case 'CALL_TO_ARMS_DEFENSIVE':
       case 'CALL_TO_ARMS_OFFENSIVE':
-      case 'TERRITORIAL_DEMAND':
-        return 'war';
-      case 'TRIBUTE_GIFT':
-      case 'MILITARY_ACCESS':
-      default:
-        return 'improve_relations';
+      case 'TERRITORIAL_DEMAND': return 'war';
+      default: return 'improve_relations';
     }
   }
   return 'notif_scroll';
@@ -156,16 +130,21 @@ export const AoH3TopLeftFlagNotifications: React.FC<
     (s) => s.customPlayerRulerName
   );
 
-  // Filter for AoH3 top-left flag notifications: diplomatic offers, actual diplomatic insults,
-  // enemy war preparations, and ready casus belli — auto-expiring after 22 days if unopened.
+  // Filter for AoH3 top-left flag notifications: diplomatic offers, relation drops/insults,
+  // enemy war preparations, and ready casus belli — auto-expiring after 18–22 days if unopened.
   const flagAlerts = useMemo(() => {
-    const AUTO_DISMISS_DAYS = 22;
-    return summary.items.filter((item) => {
+    const combined = [...summary.items, ...(summary.incidentAlerts ?? [])];
+    const seenIds = new Set<string>();
+    const seenIncidentNations = new Set<string>();
+    return combined.filter((item) => {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
       if (locallyDismissedIds[item.id]) return false;
       if (!item.flagNationId || !nations[item.flagNationId]) return false;
+      const maxAgeDays = item.kind === 'DIPLOMATIC_INCIDENT' ? 18 : 22;
       if (
         item.incidentTick !== undefined &&
-        tick - item.incidentTick > AUTO_DISMISS_DAYS
+        tick - item.incidentTick > maxAgeDays
       ) {
         return false;
       }
@@ -173,15 +152,16 @@ export const AoH3TopLeftFlagNotifications: React.FC<
         if (!item.offer || item.offer.expiresTick <= tick) return false;
         if (
           item.offer.createdTick !== undefined &&
-          tick - item.offer.createdTick > AUTO_DISMISS_DAYS
+          tick - item.offer.createdTick > maxAgeDays
         ) {
           return false;
         }
         return true;
       }
       if (item.kind === 'DIPLOMATIC_INCIDENT') {
-        // Routine relation drops stay inside the Parchment/Diplomacy overview; only actual Diplomatic Insults show as top-left screen flag notifications
-        return item.id.includes('INSULT');
+        if (seenIncidentNations.has(item.flagNationId)) return false;
+        seenIncidentNations.add(item.flagNationId);
+        return true;
       }
       if (item.kind === 'ENEMY_WAR_JUSTIFICATION') {
         return true;
@@ -190,14 +170,14 @@ export const AoH3TopLeftFlagNotifications: React.FC<
         item.kind === 'PLAYER_WAR_JUSTIFICATION' &&
         item.justification?.status === 'READY'
       ) {
-        if (tick - item.justification.readyTick > AUTO_DISMISS_DAYS) {
+        if (tick - item.justification.readyTick > maxAgeDays) {
           return false;
         }
         return true;
       }
       return false;
     });
-  }, [summary.items, locallyDismissedIds, nations, tick]);
+  }, [summary.items, summary.incidentAlerts, locallyDismissedIds, nations, tick]);
 
   const provinceCountByNation = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -617,7 +597,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                     }}
                     className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
                   >
-                    Geri çevir / Yoksay
+                    Görmezden Gel
                   </button>
                   <button
                     type="button"
@@ -632,7 +612,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                     }}
                     className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] cursor-pointer"
                   >
-                    Diplomasiyi Aç
+                    İlişkileri Geliştir
                   </button>
                 </>
               )}

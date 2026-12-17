@@ -233,6 +233,13 @@ export function shouldSkipStaticLabelsBuffer(params: {
   if (params.mapMode === 'ECONOMIC' || params.mapMode === 'RESOURCES') {
     return false;
   }
+  if (
+    (params.mapMode === 'ECONOMIC_EFFICIENCY' ||
+      params.mapMode === 'POPULATION_DENSITY') &&
+    params.transformK >= 1.35
+  ) {
+    return false;
+  }
   return (
     params.transformK < params.capitalNameMinZoom &&
     params.transformK < params.playerArmyMinZoom

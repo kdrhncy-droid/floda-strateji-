@@ -27,13 +27,20 @@ export interface ComputedNationFocusModifiers {
   armyUpkeepMult: number;
 }
 
+const FOCUS_CATALOG_CACHE = new Map<string, NationalFocusDef[]>();
+
 export function getNationalFocusCatalogForNation(
   nationId: string,
   gameMode: GameModeId = 'STANDARD_2026'
 ): NationalFocusDef[] {
+  const cacheKey = `${gameMode}:${nationId}`;
+  const cached = FOCUS_CATALOG_CACHE.get(cacheKey);
+  if (cached) return cached;
+
   const historical = getHistoricalFocusesForNation(nationId, gameMode);
   const universal = getUniversalFocusCatalog(gameMode);
 
+  let resolved: NationalFocusDef[];
   if (historical.length > 0) {
     const referencedByHist = new Set<string>();
     for (const h of historical) {
@@ -51,7 +58,7 @@ export function getNationalFocusCatalogForNation(
       histTerminals.length > 0
         ? histTerminals
         : [historical[historical.length - 1].id];
-    return [
+    resolved = [
       ...historical,
       ...universal.map((f): NationalFocusDef => {
         if (f.id !== 'focus_grand_hegemony_apex' || !f.prerequisiteGroups) {
@@ -72,9 +79,12 @@ export function getNationalFocusCatalogForNation(
         };
       }),
     ];
+  } else {
+    resolved = [...universal];
   }
 
-  return [...universal];
+  FOCUS_CATALOG_CACHE.set(cacheKey, resolved);
+  return resolved;
 }
 
 export function findNationalFocusDef(
@@ -93,14 +103,12 @@ export function findNationalFocusDef(
  * mutually-exclusive sibling choices.
  */
 export function canStartNationalFocus(
-  nation: Pick<
-    Nation,
-    'id' | 'activeNationalFocus' | 'completedFocusIds'
-  > & { treasury?: number },
+  nation: Pick<Nation, 'id' | 'activeNationalFocus' | 'completedFocusIds'> & { treasury?: number },
   focusId: string,
-  gameMode: GameModeId = 'STANDARD_2026'
+  gameMode: GameModeId = 'STANDARD_2026',
+  precomputedCatalog?: readonly NationalFocusDef[]
 ): { ok: boolean; reason?: string } {
-  const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
+  const catalog = precomputedCatalog ?? getNationalFocusCatalogForNation(nation.id, gameMode);
   const def = catalog.find((f) => f.id === focusId);
   if (!def) {
     return { ok: false, reason: 'Odak tanımı bulunamadı.' };
@@ -198,23 +206,13 @@ export function canStartNationalFocus(
  * and upfront treasury cost satisfied).
  */
 export function hasIdleAvailableNationalFocus(
-  nation:
-    | (Pick<Nation, 'id' | 'activeNationalFocus' | 'completedFocusIds'> & {
-        isEliminated?: boolean;
-        treasury?: number;
-      })
-    | null
-    | undefined,
+  nation: (Pick<Nation, 'id' | 'activeNationalFocus' | 'completedFocusIds'> & { isEliminated?: boolean; treasury?: number }) | null | undefined,
   gameMode: GameModeId = 'STANDARD_2026'
 ): boolean {
-  if (!nation || nation.isEliminated || nation.activeNationalFocus) {
-    return false;
-  }
+  if (!nation || nation.isEliminated || nation.activeNationalFocus) return false;
   const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
   for (let i = 0; i < catalog.length; i++) {
-    if (canStartNationalFocus(nation, catalog[i].id, gameMode).ok) {
-      return true;
-    }
+    if (canStartNationalFocus(nation, catalog[i].id, gameMode, catalog).ok) return true;
   }
   return false;
 }
@@ -343,7 +341,7 @@ export function pickAiDesiredNationalFocus(params: {
   const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
   const eligible = catalog.filter(
     (f) =>
-      canStartNationalFocus(nation, f.id, gameMode).ok &&
+      canStartNationalFocus(nation, f.id, gameMode, catalog).ok &&
       // Historical WW2 focuses are date-gated, not merely score-penalized.
       (gameMode !== 'WW2_1934' ||
         tick === undefined ||
@@ -427,57 +425,17 @@ function applyRewardDelta(nation: Nation, r: Partial<NationalFocusReward>): Nati
   return {
     ...nation,
     treasury: Math.max(0, Math.round(nation.treasury + (r.treasuryGold ?? 0))),
-    equipmentLight:
-      r.equipmentLight !== undefined
-        ? Math.max(
-            0,
-            Math.round((nation.equipmentLight ?? 0) + r.equipmentLight)
-          )
-        : nation.equipmentLight,
-    equipmentHeavy:
-      r.equipmentHeavy !== undefined
-        ? Math.max(
-            0,
-            Math.round((nation.equipmentHeavy ?? 0) + r.equipmentHeavy)
-          )
-        : nation.equipmentHeavy,
+    equipmentLight: r.equipmentLight !== undefined ? Math.max(0, Math.round((nation.equipmentLight ?? 0) + r.equipmentLight)) : nation.equipmentLight,
+    equipmentHeavy: r.equipmentHeavy !== undefined ? Math.max(0, Math.round((nation.equipmentHeavy ?? 0) + r.equipmentHeavy)) : nation.equipmentHeavy,
     manpower: Math.max(500, Math.round(nation.manpower + (r.manpower ?? 0))),
-    stability: Math.max(
-      5,
-      Math.min(100, Math.round(nation.stability + (r.stability ?? 0)))
-    ),
-    inflation: Math.max(
-      0,
-      Number(((nation.inflation || 0) + (r.inflationDelta ?? 0)).toFixed(2))
-    ),
-    legacyPoints: Math.max(
-      0,
-      Number(((nation.legacyPoints ?? 0) + (r.legacyPoints ?? 0)).toFixed(2))
-    ),
-    diplomacyPoints: Math.max(
-      0,
-      Math.min(
-        120,
-        Math.round((nation.diplomacyPoints || 0) + (r.diplomaticPoints ?? 0))
-      )
-    ),
-    techAdvantagePoints:
-      (nation.techAdvantagePoints ?? 0) + (r.techAdvantagePoints ?? 0),
-    aggressiveExpansion: Math.max(
-      0,
-      Math.round(
-        (nation.aggressiveExpansion || 0) + (r.aggressiveExpansionDelta ?? 0)
-      )
-    ),
-    warExhaustion: Math.max(
-      0,
-      Math.min(
-        100,
-        Math.round((nation.warExhaustion || 0) + (r.warExhaustionDelta ?? 0))
-      )
-    ),
-    militaryAcademyTier:
-      (nation.militaryAcademyTier ?? 0) + (r.militaryAcademyTierDelta ?? 0),
+    stability: Math.max(5, Math.min(100, Math.round(nation.stability + (r.stability ?? 0)))),
+    inflation: Math.max(0, Number(((nation.inflation || 0) + (r.inflationDelta ?? 0)).toFixed(2))),
+    legacyPoints: Math.max(0, Number(((nation.legacyPoints ?? 0) + (r.legacyPoints ?? 0)).toFixed(2))),
+    diplomacyPoints: Math.max(0, Math.min(120, Math.round((nation.diplomacyPoints || 0) + (r.diplomaticPoints ?? 0)))),
+    techAdvantagePoints: (nation.techAdvantagePoints ?? 0) + (r.techAdvantagePoints ?? 0),
+    aggressiveExpansion: Math.max(0, Math.round((nation.aggressiveExpansion || 0) + (r.aggressiveExpansionDelta ?? 0))),
+    warExhaustion: Math.max(0, Math.min(100, Math.round((nation.warExhaustion || 0) + (r.warExhaustionDelta ?? 0)))),
+    militaryAcademyTier: (nation.militaryAcademyTier ?? 0) + (r.militaryAcademyTierDelta ?? 0),
   };
 }
 
@@ -640,7 +598,4 @@ export function advanceNationDailyNationalFocus(params: {
   };
 }
 
-export {
-  formatFocusRewardDetails,
-  type FormattedFocusEffectItem,
-} from './focusRewardFormatter';
+export { formatFocusRewardDetails, type FormattedFocusEffectItem } from './focusRewardFormatter';

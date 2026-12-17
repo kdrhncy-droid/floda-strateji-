@@ -68,7 +68,7 @@ export const NationalFocusInspectorPane: React.FC<NationalFocusInspectorPaneProp
 }) => {
   const selectedEffects = selectedDef
     ? formatFocusRewardDetails(selectedDef, gameMode)
-    : { instantItems: [], passiveItems: [], costItems: [] };
+    : { instantItems: [], passiveItems: [], costItems: [], strategicNotes: [] };
   const focusCatalog = getNationalFocusCatalogForNation(playerNation.id, gameMode);
   const poolDisplayCount = readyPool.length > 0 ? readyPool.length : upcomingPool.length;
 
@@ -177,6 +177,9 @@ export const NationalFocusInspectorPane: React.FC<NationalFocusInspectorPaneProp
                       <div className="text-xs font-display font-bold text-[#f5ecd9] leading-snug">
                         {opt.title}
                       </div>
+                      <p className="text-[10px] text-[#b8aa90] leading-snug line-clamp-2 mt-0.5">
+                        {opt.subtitle}
+                      </p>
                     </button>
                     {startCheck.ok ? (
                       <button
@@ -310,10 +313,26 @@ export const NationalFocusInspectorPane: React.FC<NationalFocusInspectorPaneProp
                   <h3 className="text-[13px] sm:text-sm font-display font-bold text-[#faf2df] mt-0.5 leading-snug">
                     {selectedDef.title}
                   </h3>
-                  <p className="text-[10.5px] sm:text-[11px] text-[#b8aa90] leading-snug mt-0.5">
-                    {selectedDef.subtitle}
-                  </p>
                 </div>
+              </div>
+
+              <div
+                data-testid="inspector-focus-description"
+                className="rounded-lg border border-[#caa15a]/25 bg-[#120e09] px-2.5 py-2 space-y-1.5"
+              >
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#e0b86e]">
+                  Bu Odak Ne Sağlar?
+                </div>
+                <p className="text-[11px] text-[#e8dcc4] leading-relaxed">
+                  {selectedDef.subtitle}
+                </p>
+                {selectedEffects.strategicNotes.length > 0 && (
+                  <ul className="space-y-1 pt-0.5 border-t border-[#caa15a]/15 text-[10px] text-[#cbbca0] leading-snug">
+                    {selectedEffects.strategicNotes.map((note, idx) => (
+                      <li key={`snote_${idx}`}>• {note}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {selectedDef.crossBranchSources && selectedDef.crossBranchSources.length >= 2 && (

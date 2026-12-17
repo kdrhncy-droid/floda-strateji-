@@ -1407,7 +1407,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                             },
                             {
                               key: 'access',
-                              label: 'Askerî Geçiş Paktı',
+                              label: 'Kara Geçiş Paktı',
                               emblemId: 'army' as AoH3PaintedEmblemId,
                               emptyText: 'Geçiş izni yok',
                               colorClass:

@@ -18,6 +18,7 @@ export function formatFocusRewardDetails(
   instantItems: FormattedFocusEffectItem[];
   passiveItems: FormattedFocusEffectItem[];
   costItems: FormattedFocusEffectItem[];
+  strategicNotes: string[];
 } {
   const preInd =
     gameMode === 'EMPIRES_1440' ||
@@ -37,6 +38,7 @@ export function formatFocusRewardDetails(
     tradeHub: 'Ticaret Merkezi',
     mint: preInd ? 'Darphane' : 'Merkezî Darphane',
     courthouse: preInd ? 'Kadı Divanı' : 'Adliye',
+    roadNetwork: preInd ? 'Kervan & Şahrah Yolu' : 'Demiryolu & Lojistik Ağı',
   };
 
   const instantItems: FormattedFocusEffectItem[] = [];
@@ -176,6 +178,19 @@ export function formatFocusRewardDetails(
     }
   }
 
+  const strategicNotes: string[] = [];
+  if (r.grantBuilding) {
+    const bName = buildingLabels[r.grantBuilding.building] ?? r.grantBuilding.building;
+    strategicNotes.push(
+      `Tamamlandığında uygun veya başkent eyaletine doğrudan +${r.grantBuilding.levels} ${bName} inşa edilir.`
+    );
+  }
+  if (def.upfrontTreasuryCost && def.upfrontTreasuryCost > 0) {
+    strategicNotes.push(
+      `Başlatıldığı anda hazineden ${def.upfrontTreasuryCost.toLocaleString('tr-TR')} Altın peşin harcanır.`
+    );
+  }
+
   if (def.geopolitics) {
     const geo = def.geopolitics;
     const nationShortNames: Record<string, string> = {
@@ -207,7 +222,7 @@ export function formatFocusRewardDetails(
       '208': 'Danimarka',
     };
     const joinNames = (ids: string[]) =>
-      ids.map((id) => nationShortNames[id] ?? id).slice(0, 3).join(', ');
+      ids.map((id) => nationShortNames[id] ?? id).slice(0, 4).join(', ');
     const ideologyLabels: Record<string, string> = {
       DEMOCRACY: 'Demokrasi',
       AUTHORITARIAN: 'Otoriter / Mihver',
@@ -216,25 +231,23 @@ export function formatFocusRewardDetails(
     };
 
     if (geo.shiftIdeology) {
-      instantItems.push({
-        label: 'Rejim Yönü',
-        value: ideologyLabels[geo.shiftIdeology] ?? geo.shiftIdeology,
-        tone: 'sky',
-      });
+      const targetIdeo = ideologyLabels[geo.shiftIdeology] ?? geo.shiftIdeology;
+      instantItems.push({ label: 'Rejim Yönü', value: targetIdeo, tone: 'sky' });
+      strategicNotes.push(`Ülke yönetim çizgisi ${targetIdeo} yönüne kayar.`);
     }
     if (geo.joinAllianceWithNationIds && geo.joinAllianceWithNationIds.length > 0) {
-      instantItems.push({
-        label: 'İttifak Paktı',
-        value: joinNames(geo.joinAllianceWithNationIds),
-        tone: 'emerald',
-      });
+      const names = joinNames(geo.joinAllianceWithNationIds);
+      instantItems.push({ label: 'İttifak Paktı', value: names, tone: 'emerald' });
+      strategicNotes.push(
+        `${names} ile askerî ittifak kurar; hâlihazırda müttefikseniz ilişki puanı yükselir ve pakt süresi yenilenir.`
+      );
     }
     if (geo.signNonAggressionWithNationIds && geo.signNonAggressionWithNationIds.length > 0) {
-      instantItems.push({
-        label: 'Saldırmazlık',
-        value: joinNames(geo.signNonAggressionWithNationIds),
-        tone: 'sky',
-      });
+      const names = joinNames(geo.signNonAggressionWithNationIds);
+      instantItems.push({ label: 'Saldırmazlık', value: names, tone: 'sky' });
+      strategicNotes.push(
+        `${names} devletleriyle saldırmazlık antlaşması ve karşılıklı güven bağı oluşturur.`
+      );
     }
     if (geo.territorialDemands && geo.territorialDemands.length > 0) {
       for (const demand of geo.territorialDemands) {
@@ -247,23 +260,33 @@ export function formatFocusRewardDetails(
           value: labelText,
           tone: demand.warOnRefusal ? 'amber' : 'gold',
         });
+        strategicNotes.push(
+          `${targetName} devletinden ${labelText} bölgesinin devrini talep eder${
+            demand.warOnRefusal
+              ? '; talep reddedilirse doğrudan savaş açılabilir.'
+              : ' (diplomatik baskıyla barışçı devir hedeflenir).'
+          }`
+        );
       }
     }
     if (geo.breakAlliancesWithNationIds && geo.breakAlliancesWithNationIds.length > 0) {
-      costItems.push({
-        label: 'Pakt Feshi',
-        value: joinNames(geo.breakAlliancesWithNationIds),
-        tone: 'danger',
-      });
+      const names = joinNames(geo.breakAlliancesWithNationIds);
+      costItems.push({ label: 'Pakt Feshi', value: names, tone: 'danger' });
+      strategicNotes.push(`${names} ile mevcut ittifak bağları tek taraflı feshedilir.`);
     }
     if (geo.declareWarOnNationIds && geo.declareWarOnNationIds.length > 0) {
-      costItems.push({
-        label: 'Savaş İlanı',
-        value: joinNames(geo.declareWarOnNationIds),
-        tone: 'danger',
-      });
+      const names = joinNames(geo.declareWarOnNationIds);
+      costItems.push({ label: 'Savaş İlanı', value: names, tone: 'danger' });
+      strategicNotes.push(`Odak tamamlandığında ${names} üzerine resmî savaş ilan edilir.`);
+    }
+    if (geo.relationAdjustments && geo.relationAdjustments.length > 0) {
+      const relSummary = geo.relationAdjustments
+        .slice(0, 3)
+        .map((adj) => `${nationShortNames[adj.nationId] ?? adj.nationId} (${adj.delta > 0 ? `+${adj.delta}` : adj.delta})`)
+        .join(', ');
+      strategicNotes.push(`Diplomatik ilişki değişimi: ${relSummary}.`);
     }
   }
 
-  return { instantItems, passiveItems, costItems };
+  return { instantItems, passiveItems, costItems, strategicNotes };
 }

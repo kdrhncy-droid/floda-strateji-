@@ -29,8 +29,13 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = `${VERSION_RELEASES[0].title}\n${VERSION_RELEASES[0].highlights.join('\n')}`;
-  for (const topic of ['125 Azami Şantiye', 'Teknoloji Hızı Dengesi', 'Büyük ve Efsanevi YZ', 'Yatay Teknoloji Ağacı Kontrolleri', 'Konsey Rozet Sıralaması']) {
+  for (const topic of ['Uzun ve Açıklayıcı Ulusal Odak Ağaçları', 'Dünya Pakt Haberi Kalabalığı Kaldırıldı', '2 Seçenekli Ülke Bayrağı Olay Uyarıları', 'Bayraklı Diplomasi Sekmesi', '1934 Tarihi Başlangıç Paktları']) {
     assert.ok(latestNotes.includes(topic), `Latest ${APP_VERSION} release should describe ${topic}`);
+  }
+  const v1115Notes = VERSION_RELEASES.find((release) => release.version === '1.11.5')!;
+  const v1115Text = `${v1115Notes.title}\n${v1115Notes.highlights.join('\n')}`;
+  for (const topic of ['Ekonomik Verimlilik Katmanı', 'Nüfus Yoğunluğu Katmanı', 'Mini Harita 2×7 Düzen', '1x–5x Hız FPS İyileştirmesi', 'Günlük Ulusal Odak Önbelleği']) {
+    assert.ok(v1115Text.includes(topic), `1.11.5 release should describe ${topic}`);
   }
   const v1110Notes = VERSION_RELEASES.find((release) => release.version === '1.11.0')!;
   const v1110Text = `${v1110Notes.title}\n${v1110Notes.highlights.join('\n')}`;

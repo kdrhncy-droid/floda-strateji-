@@ -132,7 +132,7 @@ export function applyAiStrategicDecisionDomain(params: {
       };
       appliedEffects.push(
         `${cleanSpeaker} ile Tam Askerî İttifak & İmparatorluk Paylaşım Paktı imzalandı`,
-        'Karşılıklı Askerî Geçiş ve Serbest Ticaret açıldı',
+        'Karşılıklı Kara Geçişi ve Serbest Ticaret açıldı',
         `İkili İlişki +${Math.max(curRel.score + 40, 75)} seviyesine yükseldi`
       );
       nextNews = prependNews(
@@ -176,7 +176,7 @@ export function applyAiStrategicDecisionDomain(params: {
       };
       appliedEffects.push(
         `${cleanSpeaker} ile 5 Yıllık Savunma Paktı imzalandı`,
-        'Karşılıklı Askerî Geçiş İzni açıldı'
+        'Karşılıklı Kara Geçiş İzni açıldı'
       );
       toastMessage = `${cleanSpeaker} ile Savunma Paktı yürürlüğe girdi.`;
       soundCue = 'treaty';

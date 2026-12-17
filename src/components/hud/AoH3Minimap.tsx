@@ -16,6 +16,10 @@ import {
 } from '../common/AoH3PaintedEmblem';
 import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
 import { useModProfiles } from '../../hooks/useModProfiles';
+import {
+  getEconomicEfficiencyFillColor,
+  getPopulationDensityFillColor,
+} from '../../map/efficiencyAndPopulationMapLayers';
 import { Hoi4HybridRightMapModes } from './hoi4/Hoi4HybridRightMapModes';
 
 /**
@@ -38,6 +42,9 @@ const MINIMAP_MODE_ICONS: ReadonlyArray<{
 }> = [
   { id: 'POLITICAL', label: 'Siyasi', glyph: 'crown', emblemId: 'vassal', tone: 'text-[#e0b86e]' },
   { id: 'ECONOMIC', label: 'Ekonomi', glyph: 'gold', emblemId: 'gold', tone: 'text-[#e0b86e]' },
+  { id: 'ECONOMIC_EFFICIENCY', label: 'Verimlilik', glyph: 'gold', emblemId: 'bank_vault', tone: 'text-emerald-300' },
+  { id: 'POPULATION_DENSITY', label: 'Nüfus Yoğunluğu', glyph: 'globe', emblemId: 'population', tone: 'text-rose-300' },
+  { id: 'RESOURCES', label: 'Kaynaklar', glyph: 'gold', emblemId: 'strait_customs', tone: 'text-amber-300' },
   { id: 'WARS', label: 'Savaşlar', glyph: 'sword', emblemId: 'war', tone: 'text-rose-400' },
   { id: 'DIPLOMATIC', label: 'Diplomasi', glyph: 'scale', emblemId: 'trade', tone: 'text-[#e0b86e]' },
   { id: 'MILITARY', label: 'Askeri', glyph: 'shield', emblemId: 'army', tone: 'text-[#e0b86e]' },
@@ -270,6 +277,14 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
         } else {
           fillStyle = '#27313f';
         }
+      } else if (mapMode === 'ECONOMIC_EFFICIENCY' && territory) {
+        fillStyle = territory.isUnclaimed || territory.ownerId === 'UNCLAIMED'
+          ? 'rgba(99, 88, 71, 0.55)'
+          : getEconomicEfficiencyFillColor(territory, liveNations[territory.ownerId]);
+      } else if (mapMode === 'POPULATION_DENSITY' && territory) {
+        fillStyle = territory.isUnclaimed || territory.ownerId === 'UNCLAIMED'
+          ? 'rgba(99, 88, 71, 0.55)'
+          : getPopulationDensityFillColor(territory);
       } else {
         const ownerColor = territory
           ? liveNations[territory.ownerId]?.color
@@ -426,7 +441,7 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
       className="pointer-events-auto select-none"
       aria-label="Dünya mini haritası ve harita katmanları"
     >
-      <div className="aoh3-minimap w-[176px] sm:w-[202px]">
+      <div className="aoh3-minimap w-[192px] sm:w-[218px]">
         {/* Top HUD Bar: Active Map Mode + Utility Actions + Minimize Toggle */}
         <div className="aoh3-minimap-toolbar">
           <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold text-[#e0b86e] tracking-wide truncate pl-0.5">
@@ -552,7 +567,7 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
                 data-testid="minimap-mapmode-frame"
                 role="toolbar"
                 aria-label="Harita katman ikonları"
-                className="grid grid-cols-6 gap-1 p-1 border-t border-[#caa15a]/35 bg-[#120e0a]/95"
+                className="grid grid-cols-7 gap-0.5 p-1 border-t border-[#caa15a]/35 bg-[#120e0a]/95"
               >
                 {MINIMAP_MODE_ICONS.map((m) => {
                   const isActive = mapMode === m.id;

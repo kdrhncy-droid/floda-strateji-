@@ -25,10 +25,12 @@ import { renderDynamicNationRealmLabels } from './labels/nationRealmLabelRendere
 import {
   drawProvinceArmyPlates,
   drawProvinceNameLabel,
+  drawProvinceOverlayMetricBadge,
   drawProvinceProductionBadges,
   drawProvinceResourceBadge,
   drawProvinceSiegePlate,
 } from './labels/provinceUnitPlatesRenderer';
+import { isDataOverlayMapMode } from './efficiencyAndPopulationMapLayers';
 import { renderLiveBattleWidgets } from './labels/battleWidgetRenderer';
 import {
   buildPlayerTheaterContext,
@@ -236,6 +238,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
   // so zoomed-out frames never sort or inspect hundreds of off-screen / hidden provinces.
   const isResourceOrEcoLens =
     mapMode === 'RESOURCES' || mapMode === 'ECONOMIC';
+  const isDataOverlayLens = isDataOverlayMapMode(mapMode);
   const alliedCache = new Map<string, boolean>();
   const isAlliedNation = (ownerId: string): boolean => {
     if (!ownerId || ownerId === playerNationId) return false;
@@ -312,15 +315,18 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
     const wantsResourceBadge =
       !timelapseMode &&
-      isResourceOrEcoLens &&
       !inBattle &&
       !canSeeSiege &&
-      (mapMode === 'ECONOMIC'
-        ? isSelected || isPlayerTerritory || isCapital || transform.k >= 0.42
-        : isSelected ||
-          isPlayerTerritory ||
-          isCapital ||
-          transform.k >= (isMobileViewport ? 1.35 : 1.2));
+      ((isResourceOrEcoLens &&
+        (mapMode === 'ECONOMIC'
+          ? isSelected || isPlayerTerritory || isCapital || transform.k >= 0.42
+          : isSelected ||
+            isPlayerTerritory ||
+            isCapital ||
+            transform.k >= (isMobileViewport ? 1.35 : 1.2))) ||
+        (isDataOverlayLens &&
+          (isSelected ||
+            transform.k >= (isMobileViewport ? 1.55 : 1.4))));
 
     const garrison = t.garrison || 0;
     const stationedList = (t.stationedArmies || []).filter(
@@ -503,21 +509,35 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       });
     }
 
-    // 1C. Compact Resource Dot & Investment Value Badge (in RESOURCES or ECONOMIC MapMode)
+    // 1C. Compact Resource Dot, Investment Value, or Data Overlay Metric Badge
     if (wantsResourceBadge) {
-      drawProvinceResourceBadge({
-        ctx,
-        territory: t,
-        owner,
-        mapMode,
-        sx,
-        sy,
-        zoomK: transform.k,
-        namePlaced,
-        isSelected,
-        worldBounds: featureWorldBounds?.[t.id],
-        placedBoxes,
-      });
+      if (isDataOverlayLens) {
+        drawProvinceOverlayMetricBadge({
+          ctx,
+          territory: t,
+          owner,
+          mapMode,
+          sx,
+          sy,
+          namePlaced,
+          isSelected,
+          placedBoxes,
+        });
+      } else {
+        drawProvinceResourceBadge({
+          ctx,
+          territory: t,
+          owner,
+          mapMode,
+          sx,
+          sy,
+          zoomK: transform.k,
+          namePlaced,
+          isSelected,
+          worldBounds: featureWorldBounds?.[t.id],
+          placedBoxes,
+        });
+      }
     }
 
     // 2. Clean AoH3-Style Army Counter Plates (Local Garrison + Stationed Allied/Player Armies)

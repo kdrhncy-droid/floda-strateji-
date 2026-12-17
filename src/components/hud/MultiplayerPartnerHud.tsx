@@ -32,7 +32,7 @@ import { sound } from '../../utils/soundEngine';
 const OFFER_TYPE_LABELS: Record<PartnerDiplomacyOfferType, string> = {
   ALLIANCE: 'Savunma İttifakı Teklifi',
   TRADE: 'Ticaret Antlaşması Teklifi',
-  MILITARY_ACCESS: 'Askerî Geçiş Hakkı Teklifi',
+  MILITARY_ACCESS: 'Kara Geçiş İzni Teklifi',
   NON_AGGRESSION: 'Saldırmazlık Paktı Teklifi',
   PEACE: 'Barış Antlaşması Teklifi',
   GIFT: 'Hazine Desteği Gönderimi',

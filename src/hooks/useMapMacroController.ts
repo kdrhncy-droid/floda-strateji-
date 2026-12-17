@@ -114,6 +114,10 @@ export function useMapMacroController() {
       }
       const terr = s.territories[terrId];
       if (s.screenState === 'TITLE_MENU') {
+        if (s.isCustomNationPickerActive) {
+          s.selectTerritoryOnMap(terrId);
+          return;
+        }
         if (terr && s.nations[terr.ownerId]) {
           s.selectPlayerNation(terr.ownerId);
           s.selectTerritory(terrId);

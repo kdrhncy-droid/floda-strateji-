@@ -275,6 +275,8 @@ export function computeStaticLabelsVisualHash(params: {
   mixInt(showRecruitmentBadgesOnMap ? 1 : 0);
 
   const isEconomic = mapMode === 'ECONOMIC';
+  const isEconomicEfficiency = mapMode === 'ECONOMIC_EFFICIENCY';
+  const isPopulationDensity = mapMode === 'POPULATION_DENSITY';
   const isResources = mapMode === 'RESOURCES';
 
   for (const id in territories) {
@@ -326,11 +328,17 @@ export function computeStaticLabelsVisualHash(params: {
         mixInt((rqArr[0].progressDays + 0.5) | 0);
       }
     }
-    if (isEconomic) {
+    if (isEconomic || isEconomicEfficiency) {
       mixInt(Math.round(t.baseGdp * 10));
       mixInt(Math.round((t.economyInvested ?? 0) * 10));
       mixInt(Math.round((t.populationGrowthInvested ?? 0) * 10));
       mixInt(Math.round((t.taxEfficiencyInvested ?? 0) * 10));
+      mixInt(Math.round(t.population));
+      if (isEconomicEfficiency) {
+        mixInt(Math.round(t.unrest ?? 0));
+        mixInt(Math.round(t.assimilation ?? 100));
+      }
+    } else if (isPopulationDensity) {
       mixInt(Math.round(t.population));
     } else if (isResources) {
       mixInt(internLabelHashStr(t.resource));

@@ -402,8 +402,8 @@ export function handleRelationsAndAccessAction(
       relations: updatedRelations,
       soundCue: 'treaty',
       toast: isCancelling
-        ? `${target.name} ile askeri geçiş anlaşması iptal edildi.`
-        : `${target.name} topraklarından Askeri Geçiş İzni alındı (2 Yıl / Savaş Süresince)!`,
+        ? `${target.name} ile kara geçiş anlaşması iptal edildi.`
+        : `${target.name} topraklarından Kara Geçiş İzni alındı (2 Yıl / Savaş Süresince)!`,
     };
   }
 
@@ -415,7 +415,7 @@ export function handleRelationsAndAccessAction(
     }
     if (currentRel.hasMilitaryAccess) {
       return {
-        toast: `${target.name} ile zaten aktif Askerî Geçiş İzniniz var.`,
+        toast: `${target.name} ile zaten aktif Kara Geçiş İzniniz var.`,
       };
     }
     const offerAccessEval = evaluateDiplomaticProposal({
@@ -473,12 +473,12 @@ export function handleRelationsAndAccessAction(
         newsEvents,
         tick,
         gameMode,
-        `Geçiş Antlaşması: ${playerNation.name} & ${target.name}`,
-        `${playerNation.name}, ${goldCost} Altın diplomatik ödeme karşılığında ${target.name} topraklarından geçici Askerî Geçiş İzni aldı.`,
+        `Kara Geçiş Antlaşması: ${playerNation.name} & ${target.name}`,
+        `${playerNation.name}, ${goldCost} Altın diplomatik ödeme karşılığında ${target.name} topraklarından geçici Kara Geçiş İzni aldı.`,
         'PEACE'
       ),
       soundCue: 'treaty',
-      toast: `${target.name}, ${goldCost} Altın teklifinizi kabul ederek ordularınıza Askerî Geçiş İzni açtı (+10 İlişki)!`,
+      toast: `${target.name}, ${goldCost} Altın teklifinizi kabul ederek ordularınıza Kara Geçiş İzni açtı (+10 İlişki)!`,
     };
   }
 
@@ -542,12 +542,12 @@ export function handleRelationsAndAccessAction(
           newsEvents,
           tick,
           gameMode,
-          `Geçiş Ültimatomu Kabul Edildi: ${target.name}`,
-          `${target.name} hükümeti, ${playerNation.name} ordusunun ezici güç üstünlüğü karşısında geri adım atarak sınırlarından Askerî Geçiş İzni açmak zorunda kaldı.`,
+          `Kara Geçiş Ültimatomu Kabul Edildi: ${target.name}`,
+          `${target.name} hükümeti, ${playerNation.name} ordusunun ezici güç üstünlüğü karşısında geri adım atarak sınırlarından Kara Geçiş İzni açmak zorunda kaldı.`,
           'WAR'
         ),
         soundCue: 'treaty',
-        toast: `${target.name}, askeri gücümüz karşısında ültimatoma boyun eğdi ve Askerî Geçiş İzni verdi! (-20 İlişki, +2 Prestij)`,
+        toast: `${target.name}, askeri gücümüz karşısında ültimatoma boyun eğdi ve Kara Geçiş İzni verdi! (-20 İlişki, +2 Prestij)`,
       };
     }
 

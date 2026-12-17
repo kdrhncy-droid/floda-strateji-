@@ -53,6 +53,17 @@ export type StraitNationAccessRule = 'ALLOW' | 'DENY';
  * - Vasal yönetimi (haraç oranı, özerklik, yatıştırma ve bağımsızlık isteği)
  * - Boğaz geçiş kontrolü (Açık / Yüksek Gümrük / Kapalı Kilit + ülke bazlı geçiş izinleri)
  */
+export interface SpyNetworkState {
+  targetNationId: string;
+  startedTick: number;
+  progress: number;
+  dailyUpkeepGold: number;
+  deployedTick?: number;
+  intelLevel?: number;
+  compromisedUntilTick?: number;
+  lastIntelTick?: number;
+}
+
 export interface NationStrategyFields {
   /** Aktif tarihsel salgın; eski kayıtlarla uyum için opsiyoneldir. */
   activeEpidemic?: ActiveEpidemic | null;
@@ -84,6 +95,8 @@ export interface NationStrategyFields {
   activeNationalFocus?: ActiveNationalFocus | null;
   /** Tamamlanmış Ulusal Odak kimlikleri */
   completedFocusIds?: string[];
+  /** Yabancı ülkelere gönderilen istihbarat casus ağları (`targetNationId -> SpyNetworkState`) */
+  spyNetworks?: Record<string, SpyNetworkState>;
 }
 
 export interface ActiveNationalFocus {

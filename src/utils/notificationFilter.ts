@@ -139,7 +139,19 @@ export function isWorldNewsToastRelevant(
     return false;
   }
 
-  if (event.type === 'COALITION') return true;
+  const text = `${event.title} ${event.description}`;
+  const involvesPlayer = Boolean(
+    context.playerNationName && text.includes(context.playerNationName)
+  );
+  const FOREIGN_PACT_SPAM_RE =
+    /(Bölgesel Savunma Paktı|Saldırı Koalisyonu|İttifaktan Çıkarma|Ticaret Antlaşması|Saldırmazlık Paktı|Koalisyon Paktı)/i;
+
+  if (event.type === 'COALITION') {
+    if (!involvesPlayer && FOREIGN_PACT_SPAM_RE.test(text)) {
+      return false;
+    }
+    return involvesPlayer || mentionsRelevantNation(text, context);
+  }
 
   if (event.buildingCompletion) {
     return event.buildingCompletion.nationId === context.playerNationId;
@@ -162,7 +174,6 @@ export function isWorldNewsToastRelevant(
     return false;
   }
 
-  const text = `${event.title} ${event.description}`;
   if (event.type === 'WAR' || event.type === 'PEACE') {
     if (!context.playerNationName && context.relevantNationNames.size === 0) {
       return true;

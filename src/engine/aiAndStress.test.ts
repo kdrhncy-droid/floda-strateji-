@@ -346,7 +346,7 @@ test('upgraded AI relieves besieged capitals, builds peacetime economy, and sign
     AI_1_AI_2: {
       nationA: 'AI_1',
       nationB: 'AI_2',
-      score: 30,
+      score: 40,
       isAllied: false,
       hasNonAggression: false,
       hasTradeAgreement: false,
@@ -356,9 +356,27 @@ test('upgraded AI relieves besieged capitals, builds peacetime economy, and sign
     },
   };
 
-  // Pick a tick where AI_1 is the selected actor (index 0 among [AI_1, AI_2, BOSS]) and stepIndex is even
-  const peaceRes = evaluateMultiProvinceAiTurn({
+  // Year-1 peacetime brake keeps Day 0 focused on economy instead of instant alliance spam
+  const day0Res = evaluateMultiProvinceAiTurn({
     nextTick: 0,
+    gameMode: 'STANDARD_2026',
+    playerNationId: 'PLR',
+    nations: peaceNations,
+    territories: peaceTerrs,
+    relations: peaceRelations,
+    wars: [],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.ok(day0Res, 'Peacetime AI should act on Day 0');
+  assert.ok(
+    !day0Res.updatedRelations?.AI_1_AI_2?.isAllied,
+    'Year-1 peacetime AI brake must block Day-0 peacetime defensive pacts'
+  );
+
+  // Pick a post-Year-1 tick where AI_1 is the selected actor (378 / 3 = 126 -> % 3 === 0, even stepIndex)
+  const peaceRes = evaluateMultiProvinceAiTurn({
+    nextTick: 378,
     gameMode: 'STANDARD_2026',
     playerNationId: 'PLR',
     nations: peaceNations,
@@ -377,7 +395,7 @@ test('upgraded AI relieves besieged capitals, builds peacetime economy, and sign
   assert.equal(
     peaceRes.updatedRelations?.AI_1_AI_2?.allianceType,
     'DEFENSIVE',
-    'Threatened peaceful AI should proactively form a Defensive Pact with a friendly peer'
+    'Threatened peaceful AI should proactively form a Defensive Pact with a friendly peer after Year-1 brake'
   );
 });
 

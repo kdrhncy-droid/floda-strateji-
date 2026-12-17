@@ -1,7 +1,7 @@
 import { useGameStore } from '../../../store/useGameStore';
-import { INCITE_REBELLION_ENABLED } from '../../../engine/ai/rebellionEngine';
 import { AiLeaderNegotiationPanel } from './AiLeaderNegotiationPanel';
 import { NationEmbargoActionButton } from './NationEmbargoActionButton';
+import { NationSpyIntelSection } from './NationSpyIntelSection';
 import React from 'react';
 import {
   AlertTriangle,
@@ -62,6 +62,7 @@ export interface NationOverviewTabProps {
   isPlayerNation: boolean;
   playerNationId: string;
   nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   tick: number;
   gameMode: GameModeId;
@@ -110,6 +111,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   isPlayerNation,
   playerNationId,
   nations,
+  relations,
   wars,
   tick,
   gameMode,
@@ -926,10 +928,10 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               title={
                 playerRel?.hasMilitaryAccess &&
                 playerRel.militaryAccessExpiresAtTick !== undefined
-                  ? `Geçici Askerî Geçiş (Kalan: ${formatRemainingDurationShort(
+                  ? `Geçici Kara Geçişi (Kalan: ${formatRemainingDurationShort(
                       playerRel.militaryAccessExpiresAtTick - tick
                     )}) · İptal için tıklayın`
-                  : '10 DP · Askerî Geçiş İzni (+5 İlişki)'
+                  : '10 DP · Kara Geçiş İzni (+5 İlişki)'
               }
               className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
                 playerRel?.hasMilitaryAccess
@@ -946,11 +948,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 <span>
                   {playerRel?.hasMilitaryAccess
                     ? playerRel.militaryAccessExpiresAtTick !== undefined
-                      ? `Geçiş (${formatRemainingDurationShort(
+                      ? `Kara Geçişi (${formatRemainingDurationShort(
                           playerRel.militaryAccessExpiresAtTick - tick
                         )})`
-                      : 'Geçiş'
-                    : 'Askerî Geçiş'}
+                      : 'Kara Geçişi'
+                    : 'Kara Geçişi'}
                 </span>
                 {playerRel?.hasMilitaryAccess && (
                   <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
@@ -969,7 +971,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                       'OFFER_MILITARY_ACCESS'
                     )
                   }
-                  title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici askerî geçiş koridoru açar"
+                  title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici kara geçiş koridoru açar"
                   className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
                 >
                   <AoH3PaintedEmblem
@@ -978,7 +980,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                     fallback={<Coins className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
                   />
                   <span className="leading-tight truncate max-w-full">
-                    Altınla Geçiş
+                    Altınla Kara Geçişi
                   </span>
                 </button>
 
@@ -1087,49 +1089,17 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             </button>
           </div>
 
-          {/* Covert Espionage Action Strip */}
-          <div className="pt-2 border-t border-[#c89d54]/20 grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              data-testid={`diplo-spy-fort-${summary.nation.id}`}
-              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_SABOTAGE_FORT')}
-              title="Kale Sabotajı (25 DP · 220 Altın)"
-              className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg name="fortress" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                <span>Sur Sabotaj</span>
-              </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">220A</span>
-            </button>
-            <button
-              type="button"
-              data-testid={`diplo-spy-revolt-${summary.nation.id}`}
-              disabled={!INCITE_REBELLION_ENABLED}
-              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_INCITE_REVOLT')}
-              title={INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt (30 DP · 260 Altın)' : 'İsyan kışkırtma geçici olarak devre dışı'}
-              className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg name="revolt" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                <span>{INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt' : 'İsyan kapalı'}</span>
-              </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">260A</span>
-            </button>
-            <button
-              type="button"
-              data-testid={`diplo-spy-siphon-${summary.nation.id}`}
-              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_SIPHON_TREASURY')}
-              title="Hazine & Bilim Sızdır (20 DP · 150 Altın)"
-              className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#e0b86e] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg name="scroll" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                <span>Hazine Sızdır</span>
-              </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">150A</span>
-            </button>
-          </div>
+          {/* Intelligence-Gathering Spy Network */}
+          <NationSpyIntelSection
+            playerNationId={playerNationId}
+            targetNation={summary.nation}
+            nations={nations}
+            relations={relations}
+            wars={wars}
+            gameMode={gameMode}
+            tick={tick}
+            onDiplomaticAction={onDiplomaticAction}
+          />
         </section>
       )}
     </div>

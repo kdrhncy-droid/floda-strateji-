@@ -20,6 +20,11 @@ import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { LEGACY_PROS_CONS_MAP } from '../../engine/legacyProsConsMetadata';
+import {
+  LegacyCardTile,
+  LegacyDetailInspectorModal,
+} from './LegacyCardAndInspector';
 
 import legacyHeroHallImg from '../../assets/images/legacy_hero_hall_1796002571916.jpg';
 import legacyBranchAdminImg from '../../assets/images/legacy_branch_admin_1796002573228.jpg';
@@ -136,6 +141,10 @@ export const LEGACY_CARD_ARTWORK: Record<
   INDUSTRIAL_SYNERGY: { src: BUILDING_ARTWORK_MAP.industrialComplex.src, objectPosition: 'center 48%' },
   ELITE_CORPS_TRADITION: { src: BUILDING_ARTWORK_MAP.airDefenseComplex.src, objectPosition: 'center 46%' },
   CULTURAL_SOFT_POWER: { src: BUILDING_ARTWORK_MAP.researchCenter.src, objectPosition: 'center 46%' },
+  GOVERNORATE_CHARTERS: { src: BUILDING_ARTWORK_MAP.courthouse.src, objectPosition: 'center 45%' },
+  MARITIME_CHARTERS: { src: BUILDING_ARTWORK_MAP.shipyard.src, objectPosition: 'center 50%' },
+  FORTRESS_ENGINEERING: { src: BUILDING_ARTWORK_MAP.militaryAcademy.src, objectPosition: 'center 46%' },
+  CHANCERY_NETWORK: { src: BUILDING_ARTWORK_MAP.diplomaticEmbassy.src, objectPosition: 'center 46%' },
 };
 
 const BRANCH_CONFIGS: BranchVisualConfig[] = [
@@ -201,6 +210,8 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [selectedLegacyId, setSelectedLegacyId] =
     useState<CivilizationLegacyId>('EFFICIENT_INFRASTRUCTURE');
+  const [detailLegacyId, setDetailLegacyId] =
+    useState<CivilizationLegacyId | null>(null);
   const [activeBranchFilter, setActiveBranchFilter] = useState<
     'ALL' | CivilizationLegacyBranch
   >('ALL');
@@ -307,7 +318,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium text-[#d8b471] truncate [@media(max-height:540px)]:hidden">
-                    {cleanName} · {CIVILIZATION_LEGACIES.length} Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 5 · Maks Sv.{CIVILIZATION_LEGACY_MAX_TIER})
+                    {cleanName} · {CIVILIZATION_LEGACIES.length} Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 6 · Artı/Eksi için basılı tut veya ? simgesine bas)
                   </p>
                   <div className="flex items-baseline gap-2">
                     <h1
@@ -472,168 +483,34 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     </span>
                   </div>
 
-                  {/* 5 Cards Per Branch — Full 16:9 Painting Visible on Every Screen & Orientation! */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 [@media(orientation:landscape)]:grid-cols-5 gap-2 [@media(max-height:540px)]:gap-1.5 p-2 [@media(max-height:540px)]:p-1.5 bg-[#100c09]">
+                  {/* 6 Cards Per Branch — Full 16:9 Painting Visible on Every Screen & Orientation! */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 [@media(orientation:landscape)]:grid-cols-6 gap-2 [@media(max-height:540px)]:gap-1.5 p-2 [@media(max-height:540px)]:p-1.5 bg-[#100c09]">
                     {items.map((leg) => {
                       const currentTier = getCivilizationLegacyTier(
                         playerNation,
                         leg.id
                       );
-                      const isUnlocked = currentTier >= 1;
-                      const isMaxed = currentTier >= leg.maxTier;
-                      const nextCost = isMaxed ? 0 : leg.tierCosts[currentTier];
-                      const canAfford = !isMaxed && availableLegacy >= nextCost;
-                      const isSelected = inspectedLegacy.id === leg.id;
-                      const isSpotlight = spotlightLegacy?.id === leg.id;
                       const cardArt =
                         LEGACY_CARD_ARTWORK[leg.id] ?? {
                           src: branch.artworkSrc,
                           objectPosition: 'center center',
                         };
-                      const imgFailed = Boolean(failedImages[leg.id]);
-
                       return (
-                        <div
+                        <LegacyCardTile
                           key={leg.id}
-                          data-testid={`legacy-slice-${leg.id}`}
-                          className={`flex flex-col rounded-lg overflow-hidden border bg-[#16110c] transition-all ${
-                            isSelected
-                              ? 'border-[#e8c277] ring-1 ring-[#e8c277]/80 shadow-[0_0_12px_rgba(232,194,119,0.22)]'
-                              : isSpotlight
-                              ? 'border-[#e0b86e]/80 ring-1 ring-emerald-400/45 shadow-[0_0_10px_rgba(224,184,110,0.18)]'
-                              : 'border-[#33291e] hover:border-[#caa15a]/55'
-                          }`}
-                        >
-                          {/* Full 16:9 Oil Painting Frame — Zero 400% Zoom Cropping, Zero Text Blocking! */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sound.playClick();
-                              setSelectedLegacyId(leg.id);
-                            }}
-                            aria-label={`${leg.name} detayını incele`}
-                            className="group relative w-full text-left cursor-pointer focus:outline-none flex flex-col flex-1"
-                          >
-                            <div className="relative w-full aspect-[16/9] min-h-[96px] sm:min-h-[116px] [@media(max-height:540px)]:min-h-[88px] overflow-hidden bg-[#120e0a]">
-                              {!imgFailed ? (
-                                <img
-                                  src={cardArt.src}
-                                  alt={`${leg.name} yağlı boya sahnesi`}
-                                  referrerPolicy="no-referrer"
-                                  onError={() => markFailed(leg.id)}
-                                  draggable={false}
-                                  style={{ objectPosition: cardArt.objectPosition }}
-                                  className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] ${
-                                    isUnlocked
-                                      ? 'brightness-105 contrast-105 saturate-105'
-                                      : 'brightness-[0.86] saturate-[0.82] group-hover:brightness-100'
-                                  }`}
-                                />
-                              ) : (
-                                <div
-                                  className={`w-full h-full bg-gradient-to-br ${branch.fallbackGradient}`}
-                                />
-                              )}
-
-                              {/* Light Subtle Edge Vignette Only — Painting Center Stays 100% Clear! */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-[#120e0a]/65 via-transparent to-black/25 pointer-events-none" />
-
-                              {/* Compact Top Corner Tier Pips + Level Badge */}
-                              <div className="absolute top-1.5 inset-x-2 flex items-center justify-between gap-1.5 z-10 pointer-events-none">
-                                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/55 backdrop-blur-[1px]">
-                                  {[1, 2, 3, 4, 5].map((pip) => {
-                                    const pipLit = pip <= currentTier;
-                                    return (
-                                      <span
-                                        key={pip}
-                                        className={`w-2.5 [@media(max-height:540px)]:w-2 h-1.5 [@media(max-height:540px)]:h-1 rounded-[2px] border ${
-                                          pipLit
-                                            ? 'bg-[#e8c277] border-[#faf2e0] shadow-[0_0_5px_rgba(232,194,119,0.7)]'
-                                            : 'bg-black/60 border-[#caa15a]/40'
-                                        }`}
-                                      />
-                                    );
-                                  })}
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  {isSpotlight && (
-                                    <span data-testid="legacy-spotlight-badge" className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold leading-none border ${canAfford ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-300' : 'bg-[#2a1f10]/95 border-[#e8c277]/70 text-[#e8c277]'}`}>
-                                      {canAfford ? 'Açılabilir' : 'En Yakın'}
-                                    </span>
-                                  )}
-                                  <span className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] [@media(max-height:540px)]:text-[9px] font-extrabold leading-none ${isMaxed ? 'bg-emerald-950/90 border border-emerald-400/50 text-emerald-300' : isUnlocked ? 'bg-[#2a2013]/90 border border-[#e0b86e]/60 text-[#e0b86e]' : 'bg-black/75 border border-[#caa15a]/30 text-[#d8cbb5]'}`}>
-                                    Sv.{currentTier}/{leg.maxTier}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Dedicated Card Caption Below Painting — Artwork Remains Uncovered! */}
-                            <div className="px-2.5 [@media(max-height:540px)]:px-2 py-1.5 [@media(max-height:540px)]:py-1 bg-[#16110c] border-t border-[#caa15a]/20 flex-1 flex flex-col justify-center">
-                              <h3 className="font-display font-bold text-xs sm:text-[13px] [@media(max-height:540px)]:text-[11px] text-[#faf2e0] leading-snug line-clamp-1">
-                                {leg.name}
-                              </h3>
-                              <p
-                                className={`text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-semibold leading-snug line-clamp-1 mt-0.5 ${
-                                  isUnlocked
-                                    ? 'text-emerald-300'
-                                    : 'text-[#cabca4]'
-                                }`}
-                              >
-                                {leg.tierSummaries[
-                                  Math.max(
-                                    0,
-                                    Math.min(
-                                      leg.maxTier - 1,
-                                      currentTier > 0 ? currentTier - 1 : 0
-                                    )
-                                  )
-                                ]}
-                              </p>
-                            </div>
-                          </button>
-
-                          {/* Sibling Bottom Action Strip */}
-                          <div className="px-2 [@media(max-height:540px)]:px-1.5 py-1.5 [@media(max-height:540px)]:py-1 bg-[#120e0a] border-t border-[#caa15a]/15 flex items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              data-testid={`fullscreen-legacy-unlock-${leg.id}`}
-                              disabled={isMaxed || !canAfford}
-                              onClick={() => {
-                                if (isMaxed || !canAfford) return;
-                                sound.playClick();
-                                setSelectedLegacyId(leg.id);
-                                onUnlockCivilizationLegacy(leg.id);
-                              }}
-                              className={`w-full min-h-[30px] [@media(max-height:540px)]:min-h-[24px] px-2.5 [@media(max-height:540px)]:px-1.5 py-1 [@media(max-height:540px)]:py-0.5 rounded-md text-[11px] [@media(max-height:540px)]:text-[9.5px] font-extrabold font-mono-num flex items-center justify-center gap-1.5 [@media(max-height:540px)]:gap-1 transition-colors ${
-                                isMaxed
-                                  ? 'bg-[#1d1812] text-emerald-300 border border-emerald-500/30 cursor-default'
-                                  : canAfford
-                                  ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] shadow cursor-pointer'
-                                  : 'bg-[#19140f] text-[#8f8370] border border-[#3a3126] cursor-not-allowed'
-                              }`}
-                            >
-                              {isMaxed ? (
-                                <>
-                                  <AoH3GlyphSvg name="check" className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
-                                  <span>Tamamlandı</span>
-                                </>
-                              ) : canAfford ? (
-                                <>
-                                  <AoH3GlyphSvg name="star" className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
-                                  <span>
-                                    Kademe {currentTier + 1} · {nextCost} Miras
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <AoH3GlyphSvg name="lock" className="w-3 h-3 [@media(max-height:540px)]:w-2.5 [@media(max-height:540px)]:h-2.5 shrink-0" />
-                                  <span>{nextCost} Miras Gerekli</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
+                          legacy={leg}
+                          currentTier={currentTier}
+                          availableLegacy={availableLegacy}
+                          isSelected={inspectedLegacy.id === leg.id}
+                          isSpotlight={spotlightLegacy?.id === leg.id}
+                          cardArt={cardArt}
+                          fallbackGradient={branch.fallbackGradient}
+                          imgFailed={Boolean(failedImages[leg.id])}
+                          onImageError={(id) => markFailed(id)}
+                          onSelect={setSelectedLegacyId}
+                          onOpenDetail={setDetailLegacyId}
+                          onUnlock={onUnlockCivilizationLegacy}
+                        />
                       );
                     })}
                   </div>
@@ -671,6 +548,15 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     — {inspectedLegacy.description}
                   </span>
                 </div>
+                <div className="flex flex-wrap items-center gap-2 text-[10.5px] [@media(max-height:540px)]:hidden">
+                  <span className="text-emerald-300 font-semibold">
+                    + Artı: {LEGACY_PROS_CONS_MAP[inspectedLegacy.id].pros[0]}
+                  </span>
+                  <span className="text-[#5e5242]">|</span>
+                  <span className="text-rose-300 font-semibold">
+                    - Eksi: {LEGACY_PROS_CONS_MAP[inspectedLegacy.id].cons[0]}
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:540px)]:gap-1 text-[11px] [@media(max-height:540px)]:text-[9.5px] font-mono-num">
                   {inspectedLegacy.tierSummaries.map((sum, idx) => {
                     const unlocked = idx < inspectedTier;
@@ -694,29 +580,67 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={inspectedIsMaxed || !inspectedCanAfford}
-              onClick={() => {
-                if (inspectedIsMaxed || !inspectedCanAfford) return;
-                sound.playClick();
-                onUnlockCivilizationLegacy(inspectedLegacy.id);
-              }}
-              className={`min-h-[34px] [@media(max-height:540px)]:min-h-[26px] px-3.5 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-0.5 rounded-lg [@media(max-height:540px)]:rounded-md text-xs [@media(max-height:540px)]:text-[10.5px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
-                inspectedIsMaxed
-                  ? 'bg-[#201b15] text-emerald-300 border border-emerald-500/25 cursor-default'
-                  : inspectedCanAfford
-                  ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] cursor-pointer'
-                  : 'bg-[#1d1712] text-[#8f8370] border border-[#3a3126] cursor-not-allowed'
-              }`}
-            >
-              {inspectedIsMaxed
-                ? 'Azami Seviye'
-                : `Kademe ${inspectedTier + 1} Aç · ${inspectedNextCost} Miras`}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="legacy-footer-detail-btn"
+                onClick={() => {
+                  sound.playClick();
+                  setDetailLegacyId(inspectedLegacy.id);
+                }}
+                className="min-h-[34px] [@media(max-height:540px)]:min-h-[26px] px-3 py-1.5 rounded-lg bg-[#1d1712] hover:bg-[#2a2118] border border-[#caa15a]/45 text-xs font-bold text-[#e6c580] cursor-pointer whitespace-nowrap"
+              >
+                Artı / Eksi Detayı
+              </button>
+              <button
+                type="button"
+                disabled={inspectedIsMaxed || !inspectedCanAfford}
+                onClick={() => {
+                  if (inspectedIsMaxed || !inspectedCanAfford) return;
+                  sound.playClick();
+                  onUnlockCivilizationLegacy(inspectedLegacy.id);
+                }}
+                className={`min-h-[34px] [@media(max-height:540px)]:min-h-[26px] px-3.5 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-0.5 rounded-lg [@media(max-height:540px)]:rounded-md text-xs [@media(max-height:540px)]:text-[10.5px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                  inspectedIsMaxed
+                    ? 'bg-[#201b15] text-emerald-300 border border-emerald-500/25 cursor-default'
+                    : inspectedCanAfford
+                    ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] cursor-pointer'
+                    : 'bg-[#1d1712] text-[#8f8370] border border-[#3a3126] cursor-not-allowed'
+                }`}
+              >
+                {inspectedIsMaxed
+                  ? 'Azami Seviye'
+                  : `Kademe ${inspectedTier + 1} Aç · ${inspectedNextCost} Miras`}
+              </button>
+            </div>
           </div>
         </footer>
       </div>
+
+      {detailLegacyId && (() => {
+        const detailLeg =
+          CIVILIZATION_LEGACIES.find((l) => l.id === detailLegacyId) ?? null;
+        if (!detailLeg) return null;
+        const brCfg =
+          BRANCH_CONFIGS.find((b) => b.id === detailLeg.branch) ??
+          BRANCH_CONFIGS[0];
+        const art = LEGACY_CARD_ARTWORK[detailLeg.id] ?? {
+          src: brCfg.artworkSrc,
+          objectPosition: 'center center',
+        };
+        return (
+          <LegacyDetailInspectorModal
+            legacy={detailLeg}
+            branchTitle={brCfg.title}
+            branchIcon={brCfg.icon}
+            artwork={art}
+            currentTier={getCivilizationLegacyTier(playerNation, detailLeg.id)}
+            availableLegacy={availableLegacy}
+            onClose={() => setDetailLegacyId(null)}
+            onUnlock={onUnlockCivilizationLegacy}
+          />
+        );
+      })()}
     </div>
   );
 };

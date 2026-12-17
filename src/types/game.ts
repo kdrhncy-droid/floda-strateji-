@@ -1,4 +1,4 @@
-import type { EpidemicPolicy, NationLoan, NationStrategyFields } from './economy';
+import type { EpidemicPolicy, NationLoan, NationStrategyFields, SpyNetworkState } from './economy';
 import type { UnitComposition, UnitType } from './navalAndAidTypes';
 export * from './navalAndAidTypes';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
@@ -55,6 +55,8 @@ export type GameModeId =
 export type MapMode =
   | 'POLITICAL'
   | 'ECONOMIC'
+  | 'ECONOMIC_EFFICIENCY'
+  | 'POPULATION_DENSITY'
   | 'RESOURCES'
   | 'WARS'
   | 'DIPLOMATIC'
@@ -141,7 +143,15 @@ export type CivilizationLegacyId =
   | 'CONQUEST_CLAIMS'
   | 'DIPLOMATIC_CORPS'
   | 'ALLIANCE_HEGEMONY'
-  | 'DIPLOMATIC_DETENTE' | 'ENERGY_SOVEREIGNTY' | 'INDUSTRIAL_SYNERGY' | 'ELITE_CORPS_TRADITION' | 'CULTURAL_SOFT_POWER';
+  | 'DIPLOMATIC_DETENTE'
+  | 'ENERGY_SOVEREIGNTY'
+  | 'INDUSTRIAL_SYNERGY'
+  | 'ELITE_CORPS_TRADITION'
+  | 'CULTURAL_SOFT_POWER'
+  | 'GOVERNORATE_CHARTERS'
+  | 'MARITIME_CHARTERS'
+  | 'FORTRESS_ENGINEERING'
+  | 'CHANCERY_NETWORK';
 
 export interface CivilizationLegacyDefinition {
   id: CivilizationLegacyId;
@@ -945,8 +955,12 @@ export interface Nation extends NationStrategyFields {
   lastMercenarySaleTickByBuyer?: Record<string, number>;
   /** Last game tick an AI nation hired wartime mercenaries */
   lastAiMercenaryTick?: number;
+  /** Active intelligence-gathering spy networks keyed by targetNationId */
+  spyNetworks?: Record<string, SpyNetworkState>;
   isEliminated: boolean;
 }
+
+export type SpyNetworkAssignment = SpyNetworkState;
 
 export type AllianceType = 'DEFENSIVE' | 'OFFENSIVE';
 
@@ -1305,9 +1319,8 @@ export type DiplomaticActionType =
   | 'ULTIMATUM_VASSAL'
   | 'ANNEX_VASSAL'
   | 'DECLARE_WAR'
-  | 'ESPIONAGE_SABOTAGE_FORT'
-  | 'ESPIONAGE_INCITE_REVOLT'
-  | 'ESPIONAGE_SIPHON_TREASURY';
+  | 'SEND_SPY'
+  | 'RECALL_SPY';
 
 export type PeaceDealType =
   | 'ANNEX_OCCUPIED'

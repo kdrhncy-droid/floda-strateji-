@@ -10,6 +10,11 @@ import { normalizeInitialScenarioDiplomacy } from '../diplomaticRealismEngine';
 import { assignHistoricalReligionsAndIdeologies } from '../../data/religionAndCultureData';
 import { assignStartingCoastalShipyards } from './coastalGeography';
 import { applyScenarioColonizationFrontiers } from '../colonizationEngine';
+import {
+  finalizeScenarioRelationAlliances,
+  prepareScenarioStartingRelations,
+  resolveScenarioStartingVassal,
+} from './historical1934Diplomacy';
 
 export interface ScenarioPipelineEntry {
   /** Optional world transformer that reshapes borders, nations, and era stats from the base world. */
@@ -83,12 +88,18 @@ export function finalizeWorldForScenario(
   const entry = SCENARIO_PIPELINE_REGISTRY[modeId] ?? DEFAULT_2026_PIPELINE;
   const rawTransformed = entry.transform ? entry.transform(baseBundle) : baseBundle;
   const transformed = applyScenarioColonizationFrontiers(rawTransformed, modeId);
-  // New scenarios start independent; saves and treaties created during play are unaffected.
-  const independentNations = Object.fromEntries(Object.entries(transformed.nations).map(
-    ([id, nation]) => [id, { ...nation, vassalOf: null }]
-  ));
+  // Most scenarios start independent; 1934 preserves its historical protectorates and curated defense pacts.
+  const preparedNations = Object.fromEntries(
+    Object.entries(transformed.nations).map(([id, nation]) => [
+      id,
+      {
+        ...nation,
+        vassalOf: resolveScenarioStartingVassal(nation, transformed.nations, modeId),
+      },
+    ])
+  );
   const nationsWithRulers = ensureAllNationsHaveRulers(
-    independentNations,
+    preparedNations,
     modeId,
     0,
     entry.rulerSeed
@@ -100,15 +111,18 @@ export function finalizeWorldForScenario(
   );
   assignStartingCoastalShipyards(nationsWithRulers, transformed.territories);
 
+  const preparedRelations = prepareScenarioStartingRelations(transformed.relations, modeId);
+  const normalizedRelations = softenStartingRelations(
+    normalizeInitialScenarioDiplomacy({
+      nations: nationsWithRulers,
+      territories: transformed.territories,
+      relations: preparedRelations,
+    })
+  );
+
   return {
     ...transformed,
     nations: nationsWithRulers,
-    relations: Object.fromEntries(Object.entries(softenStartingRelations(
-      normalizeInitialScenarioDiplomacy({
-        nations: nationsWithRulers,
-        territories: transformed.territories,
-        relations: transformed.relations,
-      })
-    )).map(([key, relation]) => [key, { ...relation, isAllied: false, allianceType: null, allianceExpiresAtTick: undefined }])),
+    relations: finalizeScenarioRelationAlliances(normalizedRelations, modeId),
   };
 }

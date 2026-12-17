@@ -148,11 +148,17 @@ export function computeBaseLayerVisualHash(params: {
       mixStr(n.ideology);
     } else if (mapMode === 'DIPLOMATIC') {
       if (n.vassalOf) mixStr(n.vassalOf);
+    } else if (mapMode === 'ECONOMIC_EFFICIENCY') {
+      mixInt(Math.round(n.stability));
+      mixInt(Math.round(n.warExhaustion ?? 0));
+      mixInt(n.unlockedTechs?.length ?? 0);
     }
   }
 
   // Hash per-territory visual properties relevant to the current mapMode
   const isEconomic = mapMode === 'ECONOMIC';
+  const isEconomicEfficiency = mapMode === 'ECONOMIC_EFFICIENCY';
+  const isPopulationDensity = mapMode === 'POPULATION_DENSITY';
   const isResources = mapMode === 'RESOURCES';
   const isMilitary = mapMode === 'MILITARY';
   const isReligion = mapMode === 'RELIGION';
@@ -180,6 +186,27 @@ export function computeBaseLayerVisualHash(params: {
       mixInt(Math.round((t.populationGrowthInvested ?? 0) * 10));
       mixInt(Math.round((t.taxEfficiencyInvested ?? 0) * 10));
       mixInt(Math.round(t.population));
+    } else if (isEconomicEfficiency) {
+      const b = t.buildings;
+      const fiscalSum =
+        (b.mint ?? 0) +
+        (b.centralBankBranch ?? 0) +
+        (b.capitalPalace ?? 0) +
+        (b.factory ?? 0) +
+        (b.industrialComplex ?? 0) +
+        (b.tradeHub ?? 0) +
+        (b.roadNetwork ?? 0) +
+        (b.shipyard ?? 0);
+      mixInt(Math.round(t.baseGdp * 10));
+      mixInt(Math.round((t.economyInvested ?? 0) * 10));
+      mixInt(Math.round((t.taxEfficiencyInvested ?? 0) * 10));
+      mixInt(Math.round(t.unrest ?? 0));
+      mixInt(Math.round(t.assimilation ?? 100));
+      mixInt(fiscalSum);
+      mixInt(t.rebelHeld ? 1 : 0);
+    } else if (isPopulationDensity) {
+      mixInt(Math.round(t.population));
+      mixInt(Math.round((t.populationGrowthInvested ?? 0) * 10));
     } else if (isResources) {
       mixInt(internHashStr(t.resource));
     } else if (isMilitary) {

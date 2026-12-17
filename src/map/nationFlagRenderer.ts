@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { normalizeFlagCode } from '../utils/formatters';
 import { drawOttomanEraFlag } from './ottomanEraFlagRenderer';
+import { drawCustomFlag } from './customFlagRenderer';
 
 function drawRegularStar(
   ctx: CanvasRenderingContext2D,
@@ -588,6 +589,11 @@ export function drawNationFlagOnCanvas(
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
+
+  if (drawCustomFlag(ctx, x, y, w, h, flagCode)) {
+    ctx.restore();
+    return;
+  }
 
   if (drawOttomanEraFlag(ctx, x, y, w, h, code)) {
     ctx.restore();

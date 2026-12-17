@@ -65,6 +65,7 @@ import {
   canAdvanceSimulationState,
   hasStoreMutatedDuringWorkerTick,
 } from './campaignTickHelpers';
+import { applyCustomNationToWorldBundle } from '../../engine/world/customNationBuilder';
 
 const initialSettings = loadGameSettings();
 
@@ -644,15 +645,30 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     pendingScenarioMode = null;
     resetSimulationWorker();
     const bundle = getOrBuildWorldBundleSync(nextMode);
-    const { playerNationId } = get();
+    const { playerNationId, isCustomNationPickerActive, customNationDraft } = get();
     const nextNationId = bundle.nations[playerNationId] ? playerNationId : (bundle.nations['792'] ? '792' : Object.keys(bundle.nations)[0]);
+    const validCustomProvs = customNationDraft.provinceIds.filter((id) => Boolean(bundle.territories[id]));
+    const nextCustomCap =
+      customNationDraft.capitalTerritoryId && validCustomProvs.includes(customNationDraft.capitalTerritoryId)
+        ? customNationDraft.capitalTerritoryId
+        : validCustomProvs[0] ?? null;
     set({
       gameMode: nextMode, features: bundle.features, nations: bundle.nations,
       territories: bundle.territories, relations: bundle.relations,
       playerNationId: nextNationId, selectedTerritoryId: nextNationId,
       seaArmies: [], navalFleets: generateStartingNavalFleets(bundle.nations, bundle.territories, nextMode),
       navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
-      mapHighlightTerritoryIds: [], mapHighlightLabel: null,
+      customNationDraft: {
+        ...customNationDraft,
+        provinceIds: validCustomProvs,
+        capitalTerritoryId: nextCustomCap,
+      },
+      mapHighlightTerritoryIds: isCustomNationPickerActive ? validCustomProvs : [],
+      mapHighlightLabel: isCustomNationPickerActive
+        ? (validCustomProvs.length > 0
+            ? `${customNationDraft.countryName || 'Özel Ülke'} (${validCustomProvs.length} il)`
+            : 'Haritadan eyalet seçin')
+        : null,
       armyOrderSourceId: null, seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null, activeBlockadeDamageNotice: null, activeSupplyOverflowAlert: null,
       activeEnemyWarJustificationAlert: null, pendingMilitaryAidOffers: [], campaignOutcome: null, dismissedVictoryBanner: false,
@@ -668,15 +684,30 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     if (reqSeq !== scenarioSelectRequestSeq || get().screenState !== 'TITLE_MENU') return;
     pendingScenarioMode = null;
     resetSimulationWorker();
-    const { playerNationId } = get();
+    const { playerNationId, isCustomNationPickerActive, customNationDraft } = get();
     const nextNationId = bundle.nations[playerNationId] ? playerNationId : (bundle.nations['792'] ? '792' : Object.keys(bundle.nations)[0]);
+    const validCustomProvs = customNationDraft.provinceIds.filter((id) => Boolean(bundle.territories[id]));
+    const nextCustomCap =
+      customNationDraft.capitalTerritoryId && validCustomProvs.includes(customNationDraft.capitalTerritoryId)
+        ? customNationDraft.capitalTerritoryId
+        : validCustomProvs[0] ?? null;
     set({
       gameMode: nextMode, features: bundle.features, nations: bundle.nations,
       territories: bundle.territories, relations: bundle.relations,
       playerNationId: nextNationId, selectedTerritoryId: nextNationId,
       seaArmies: [], navalFleets: generateStartingNavalFleets(bundle.nations, bundle.territories, nextMode),
       navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
-      mapHighlightTerritoryIds: [], mapHighlightLabel: null,
+      customNationDraft: {
+        ...customNationDraft,
+        provinceIds: validCustomProvs,
+        capitalTerritoryId: nextCustomCap,
+      },
+      mapHighlightTerritoryIds: isCustomNationPickerActive ? validCustomProvs : [],
+      mapHighlightLabel: isCustomNationPickerActive
+        ? (validCustomProvs.length > 0
+            ? `${customNationDraft.countryName || 'Özel Ülke'} (${validCustomProvs.length} il)`
+            : 'Haritadan eyalet seçin')
+        : null,
       seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null, activeBlockadeDamageNotice: null, activeSupplyOverflowAlert: null,
       activeEnemyWarJustificationAlert: null, pendingMilitaryAidOffers: [], campaignOutcome: null, dismissedVictoryBanner: false,
@@ -698,13 +729,24 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     resetSimulationWorker();
 
     const commitBundleToNewCampaign = (
-      bundle: ReturnType<typeof getOrBuildWorldBundleSync>
+      rawBundle: ReturnType<typeof getOrBuildWorldBundleSync>
     ) => {
       if (startReqSeq !== scenarioSelectRequestSeq) return;
-      const latestPlayerId = get().playerNationId || playerNationId;
+      const { isCustomNationPickerActive, customNationDraft, playerNationId: storeLatestPlayerId } = get();
+      let bundle = rawBundle;
+      let resolvedPlayerTarget = storeLatestPlayerId || playerNationId;
+      if (isCustomNationPickerActive && customNationDraft.provinceIds.length > 0) {
+        const applied = applyCustomNationToWorldBundle({
+          bundle: rawBundle,
+          draft: customNationDraft,
+          gameMode,
+        });
+        bundle = applied.bundle;
+        resolvedPlayerTarget = applied.customNationId;
+      }
       const freshSeed = generateWorldSeed();
-      const validPlayerId = bundle.nations[latestPlayerId]
-        ? latestPlayerId
+      const validPlayerId = bundle.nations[resolvedPlayerTarget]
+        ? resolvedPlayerTarget
         : bundle.nations['792']
         ? '792'
         : Object.keys(bundle.nations)[0];
@@ -814,6 +856,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       selectedNavalFleetId: null,
       mapHighlightTerritoryIds: [],
       mapHighlightLabel: null,
+      isCustomNationPickerActive: false,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
@@ -985,6 +1028,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       selectedNavalFleetId: null,
       mapHighlightTerritoryIds: [],
       mapHighlightLabel: null,
+      isCustomNationPickerActive: false,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
@@ -1098,6 +1142,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       return;
     }
     if (get().screenState === 'PLAYING' && get().sandboxPaintTerritory(territoryId)) return;
+    if (get().screenState === 'TITLE_MENU' && get().isCustomNationPickerActive) {
+      sound.playSelectTerritory();
+      get().toggleCustomNationProvince(territoryId);
+      return;
+    }
     sound.playSelectTerritory();
     set((s) => {
       const clickedTerr = s.territories[territoryId];

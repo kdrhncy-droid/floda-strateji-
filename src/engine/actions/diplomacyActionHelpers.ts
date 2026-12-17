@@ -47,9 +47,8 @@ export const DIPLOMACY_POINT_COSTS: Partial<Record<DiplomaticActionType, number>
   KICK_ALLY: 0,
   EMBARGO: 15,
   DECLARE_WAR: 10,
-  ESPIONAGE_SABOTAGE_FORT: 25,
-  ESPIONAGE_INCITE_REVOLT: 30,
-  ESPIONAGE_SIPHON_TREASURY: 20,
+  SEND_SPY: 15,
+  RECALL_SPY: 0,
 };
 
 export function spendDiplomacyPoints(

@@ -283,15 +283,19 @@ test('Commando (mil_3) and Air Defense Unit (mil_4) unlock properly, appear in t
   );
 });
 
-test('4 new Civilization Legacies (20 total) unlock via Legacy Points and apply real simulation bonuses', () => {
-  assert.equal(CIVILIZATION_LEGACIES.length, 20);
-  const baseNation = mkFaz3Nation('L1', { legacyPoints: 750, civilizationLegacies: {} });
+test('8 extended Civilization Legacies (24 total) unlock via Legacy Points and apply real simulation bonuses & trade-offs', () => {
+  assert.equal(CIVILIZATION_LEGACIES.length, 24);
+  const baseNation = mkFaz3Nation('L1', { legacyPoints: 1600, civilizationLegacies: {} });
 
   const newIds = [
     'ENERGY_SOVEREIGNTY',
+    'GOVERNORATE_CHARTERS',
     'INDUSTRIAL_SYNERGY',
+    'MARITIME_CHARTERS',
     'ELITE_CORPS_TRADITION',
+    'FORTRESS_ENGINEERING',
     'CULTURAL_SOFT_POWER',
+    'CHANCERY_NETWORK',
   ] as const;
 
   let curNation = baseNation;
@@ -317,6 +321,8 @@ test('4 new Civilization Legacies (20 total) unlock via Legacy Points and apply 
   assert.ok(boostedMods.dailyDiplomacyBonus > baseMods.dailyDiplomacyBonus);
   assert.ok(boostedExt.extraProductionPct > baseExt.extraProductionPct);
   assert.ok(boostedMods.researchSpeedMult > baseMods.researchSpeedMult);
+  assert.ok(boostedMods.assimilationSpeedMult > baseMods.assimilationSpeedMult);
+  assert.ok(boostedMods.aeDecayMult > baseMods.aeDecayMult);
 });
 
 test('Tech Advantages (18 total) spend points, enforce per-advantage maxTier, and apply real effects', () => {

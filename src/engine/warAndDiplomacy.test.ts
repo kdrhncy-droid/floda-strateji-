@@ -3488,10 +3488,10 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
     N2: mkFaz3Territory('N2', { ownerId: 'NB2', neighbors: ['P1', 'N1'] }),
   };
 
-  // 1. Sabotage Fortress
-  const sabRes = executeDiplomaticActionDomain({
+  // 1. Deploy Intelligence Spy
+  const spySendRes = executeDiplomaticActionDomain({
     targetNationId: 'ENM',
-    action: 'ESPIONAGE_SABOTAGE_FORT',
+    action: 'SEND_SPY',
     playerNationId: 'PLR',
     totalPlayerGarrison: 10000,
     tick: 20,
@@ -3503,48 +3503,42 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
     newsEvents: [],
   });
   assert.ok(
-    (sabRes.territories?.E1.castleWallHp ?? 100) <= 45 &&
-      (sabRes.territories?.E1.garrison ?? 5000) < 5000,
-    'ESPIONAGE_SABOTAGE_FORT must damage enemy fortress wall integrity and reduce garrison'
+    spySendRes.nations?.PLR.spyNetworks?.ENM,
+    'SEND_SPY must establish an active spy network inside target nation'
   );
+  assert.equal(spySendRes.territories, undefined);
 
-  // 2. Incite Revolt
-  const revRes = executeDiplomaticActionDomain({
+  // 2. Duplicate SEND_SPY is blocked safely
+  const dupSpyRes = executeDiplomaticActionDomain({
     targetNationId: 'ENM',
-    action: 'ESPIONAGE_INCITE_REVOLT',
+    action: 'SEND_SPY',
     playerNationId: 'PLR',
     totalPlayerGarrison: 10000,
     tick: 21,
     gameMode: 'EMPIRES_1440',
-    nations: sabRes.nations!,
-    territories: sabRes.territories!,
-    relations: sabRes.relations!,
+    nations: spySendRes.nations!,
+    territories,
+    relations: {},
     wars: [],
     newsEvents: [],
   });
-  assert.match(revRes.toast ?? '', /geçici olarak devre dışı/);
-  assert.equal(revRes.territories, undefined);
-  assert.equal(revRes.nations, undefined);
+  assert.match(dupSpyRes.toast ?? '', /zaten aktif/);
 
-  // 3. Siphon Treasury & Science
-  const sipRes = executeDiplomaticActionDomain({
+  // 3. Recall Spy cleanly removes assignment
+  const recallRes = executeDiplomaticActionDomain({
     targetNationId: 'ENM',
-    action: 'ESPIONAGE_SIPHON_TREASURY',
+    action: 'RECALL_SPY',
     playerNationId: 'PLR',
     totalPlayerGarrison: 10000,
     tick: 22,
     gameMode: 'EMPIRES_1440',
-    nations: sabRes.nations!,
-    territories: sabRes.territories!,
-    relations: sabRes.relations!,
+    nations: spySendRes.nations!,
+    territories,
+    relations: {},
     wars: [],
     newsEvents: [],
   });
-  assert.ok(
-    (sipRes.nations?.PLR.treasury ?? 0) > (sabRes.nations?.PLR.treasury ?? 0) &&
-      (sipRes.nations?.PLR.researchPoints ?? 0) === 75,
-    'ESPIONAGE_SIPHON_TREASURY must yield net positive gold and +35 research points'
-  );
+  assert.equal(recallRes.nations?.PLR.spyNetworks?.ENM, undefined);
 
   // 4. Anti-Hegemon Coalition forms between threatened neighbors NB1 and NB2 against high-AE PLR (AE=100)
   const relationsWithThreat: Record<string, DiplomaticRelation> = {

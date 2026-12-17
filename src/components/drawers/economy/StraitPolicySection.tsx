@@ -311,7 +311,7 @@ export const StraitPolicySection: React.FC<StraitPolicySectionProps> = ({
                         className="flex-1 min-h-[34px] px-2 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border border-[#f2d699] text-[#14100c] text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer hover:brightness-105"
                       >
                         <AoH3GlyphSvg name="scroll" className="w-3 h-3 shrink-0" />
-                        <span>Geçiş İzni İste</span>
+                        <span>Boğaz Geçiş İzni İste</span>
                       </button>
                     )}
 

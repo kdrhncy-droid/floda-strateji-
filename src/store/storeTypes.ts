@@ -78,6 +78,7 @@ import type {
   SandboxPaintMode,
   SandboxResourcePreset,
 } from '../engine/sandboxEngine';
+import type { CustomNationDraft } from '../engine/world/customNationBuilder';
 
 export interface GameStoreState {
   screenState: GameScreenState;
@@ -417,6 +418,16 @@ export interface GameStoreState {
     targetNationId: string,
     override: SandboxDiplomacyOverride
   ) => void;
+
+  isCustomNationPickerActive: boolean;
+  customNationDraft: CustomNationDraft;
+  openCustomNationCreator: () => void;
+  closeCustomNationCreator: () => void;
+  updateCustomNationDraft: (partial: Partial<CustomNationDraft>) => void;
+  toggleCustomNationProvince: (territoryId: string) => void;
+  setCustomNationCapital: (territoryId: string) => void;
+  clearCustomNationProvinces: () => void;
+  resetCustomNationDraft: () => void;
 }
 
 export type GameStoreSlice<T> = StateCreator<GameStoreState, [], [], T>;

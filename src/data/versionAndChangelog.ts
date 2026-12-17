@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.11.4';
+export const APP_VERSION = '1.11.6';
 export const APP_BUILD_DATE = '16 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,36 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.6',
+    title: 'Genişletilmiş Ulusal Odaklar, Sakin Dünya Diplomasisi ve Bayrak Odaklı İlişkiler',
+    dateLabel: '16 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Uzun ve Açıklayıcı Ulusal Odak Ağaçları: Tüm evrensel ve tarihi odak süreleri %60 uzatılarak daha stratejik bir tempo sağlandı; evrensel ve 1934 ağaçlarına yeni dallar eklendi ve her odak için "Bu Odak Ne Sağlar?" bölümü netleştirildi.',
+      'Dünya Pakt Haberi Kalabalığı Kaldırıldı: Yapay zekâ devletlerinin kendi aralarındaki savunma paktı, ittifak, koalisyon ve ambargo haberleri artık bildirimleri ve çan sayacını doldurmaz.',
+      '2 Seçenekli Ülke Bayrağı Olay Uyarıları: Bizimle ilişkilerini düşüren veya hakaret notası gönderen devletler parşömen yerine sol üst ülke bayrak şeridinde devlet başına tek uyarı olarak açılır ve yalnızca "İlişkileri Geliştir" ve "Görmezden Gel" seçenekleri sunar.',
+      'Bayraklı Diplomasi Sekmesi: İlişki ve antlaşma gruplarının tamamında ülke isimleri kaldırılarak yalnızca antlaşma renginde çerçeveli ülke bayrakları gösterildi; ayrıntılar imleç ipucuna taşındı.',
+      '1934 Tarihi Başlangıç Paktları ve 1 Yıl İttifak Freni: 1934 senaryosu tarihi savunma paktları ve vasallarıyla başlar; tüm senaryolarda barış zamanında ilk 1 yıl boyunca yapay zekânın rastgele ittifak kurması engellendi.',
+    ],
+  },
+  {
+    version: '1.11.5',
+    title: 'Ekonomik Verimlilik & Nüfus Yoğunluğu Harita Katmanları ve 1x–5x FPS İyileştirmeleri',
+    dateLabel: '16 Aralık 2026',
+    isCurrent: false,
+    highlights: [
+      'Ekonomik Verimlilik Katmanı (Y): Vergi yatırımı, mali binalar, asimilasyon, huzursuzluk ve ulusal istikrarı tek yerel verimlilik yüzdesinde birleştiren 5 kademeli ısı haritası eklendi; yakınlaşınca eyalet yüzdeleri okunur.',
+      'Nüfus Yoğunluğu Katmanı (U): Gerçek eyalet nüfusunu ve metropol yoğunluk katsayısını parşömen kumundan koyu mürdüme 5 kademede gösteren yoğunluk haritası, mini harita önizlemesi ve lejant kartı eklendi.',
+      'Mini Harita 2×7 Düzen: Yeni Verimlilik ve Nüfus Yoğunluğu düğmeleri mini harita alt şeridine 2 düzenli satırda yerleştirildi ve seçili katmanın anlık renk haritası mini haritaya yansıtıldı.',
+      '1x–5x Hız FPS İyileştirmesi: Simülasyon iş parçacığı artık her tikte tüm 4.017 eyaleti yeniden kopyalamak yerine yalnızca değişen eyalet ve ülke yamalarını aktarır; değişmeyen saatlik tiklerde harita ve arayüz önbellekleri bozulmadan korunur.',
+      'Günlük Ulusal Odak Önbelleği: Her ülke için ulusal odak kataloğu önbelleğe alınarak 1x–5x akışında günlük odak seçim maliyetleri büyük ölçüde azaltıldı.',
+    ],
+  },
+  {
     version: '1.11.4',
     title: '125 Şantiye Kapasitesi, Teknoloji Hızı Dengesi, Büyük YZ Gelişimi ve Konsey Düzeni',
     dateLabel: '16 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       '125 Azami Şantiye & Net İnşaat Ekranı: Başlangıç şantiye kapasitesi 15’ten 20’ye, azami sınır 50’den 125’e ve eyalet başı temel yapı yuvası 5’ten 6’ya çıkarıldı. 300+ eyaletli büyük devletler artık ölçekli şantiye kapasitesiyle hızla inşa yapabilir; kartlarda tek tıkla Toplu İnşa, aylık bakım (A/ay) ve Şantiye/Yuva ayrımı eklendi.',
       'Kartopu Koruması & Teknoloji Hızı Dengesi: Yerel bina GSYH çarpanına üst sınır (+%85) getirildi; bilim binaları, yığılan bilim teknolojileri ve aylık araştırma tavanı dengelenerek yükseltme yaptıkça teknoloji ağacının erken bitmesi önlendi.',

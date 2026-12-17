@@ -166,3 +166,37 @@ test('renderClosedStraitMarkers never renders KAPALI text or padlock icons on cl
   assert.equal(ecoOpenRec.getArcCalls(), 1);
   assert.ok(ecoOpenRec.texts.some((t) => /~\d+A/.test(t)));
 });
+
+test('renderClosedStraitMarkers keeps strait text font compact across zoom levels', () => {
+  const territories: Record<string, Territory> = {
+    '792_IST': makeTerritory('792_IST', '792'),
+    '792_KOC': makeTerritory('792_KOC', '792'),
+  };
+  const nations: Record<string, Nation> = {
+    '792': makeNation('792', 'Türkiye', { strait_bosporus: 'OPEN' }),
+    '300': makeNation('300', 'Yunanistan'),
+  };
+  const projection = ((coords: [number, number]) => [coords[0] * 10, coords[1] * 10]) as unknown as GeoProjection;
+
+  const fontsZoom3: string[] = [];
+  const rec3 = createRecordingCanvasCtx();
+  const origFill3 = rec3.ctx.fillText.bind(rec3.ctx);
+  rec3.ctx.fillText = (text: string, x: number, y: number) => {
+    fontsZoom3.push(rec3.ctx.font);
+    origFill3(text, x, y);
+  };
+  renderClosedStraitMarkers({
+    ctx: rec3.ctx,
+    projection,
+    transform: { k: 3, x: 0, y: 0 },
+    territories,
+    nations,
+    wars: [],
+    playerNationId: '300',
+    mapMode: 'ECONOMIC',
+  });
+  const parsedPx3 = parseFloat(fontsZoom3[0]?.match(/([\d.]+)px/)?.[1] || '99');
+  assert.ok(parsedPx3 < 3, `Expected compact world-space font at k=3, got ${parsedPx3}`);
+  assert.ok(parsedPx3 * 3 < 7.5, `Expected compact screen-space font at k=3, got ${parsedPx3 * 3}`);
+});
+

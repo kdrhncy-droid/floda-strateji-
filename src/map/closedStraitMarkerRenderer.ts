@@ -43,7 +43,6 @@ export function renderClosedStraitMarkers(params: {
   if (mapMode !== 'ECONOMIC') return;
 
   const activeStraits = evaluateActiveStraits(territories, wars);
-  const invK = 1 / Math.max(0.5, transform.k);
 
   for (const st of activeStraits) {
     const { policy, controllerId } = getActiveStraitPolicy(st, nations);
@@ -120,33 +119,37 @@ export function renderClosedStraitMarkers(params: {
       }
     }
 
+    const badgeScale = 1 / Math.max(0.6, transform.k);
+    const radius = 3.8 * badgeScale;
+    const fontSize = Math.min(7.8, 6.4 * badgeScale);
+
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, 6.2 * invK, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = fillColor;
     ctx.fill();
-    ctx.lineWidth = 1.35 * invK;
+    ctx.lineWidth = 1.05 * badgeScale;
     ctx.strokeStyle = strokeColor;
     ctx.stroke();
 
     // Crisp compass diamond glyph
     ctx.beginPath();
-    ctx.moveTo(x, y - 2.9 * invK);
-    ctx.lineTo(x + 2.5 * invK, y);
-    ctx.lineTo(x, y + 2.9 * invK);
-    ctx.lineTo(x - 2.5 * invK, y);
+    ctx.moveTo(x, y - 1.8 * badgeScale);
+    ctx.lineTo(x + 1.55 * badgeScale, y);
+    ctx.lineTo(x, y + 1.8 * badgeScale);
+    ctx.lineTo(x - 1.55 * badgeScale, y);
     ctx.closePath();
     ctx.fillStyle = '#FFF7ED';
     ctx.fill();
 
-    ctx.font = `700 ${Math.max(7.5, 8.8 * invK)}px system-ui, sans-serif`;
+    ctx.font = `700 ${fontSize.toFixed(2)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.lineWidth = 2.4 * invK;
+    ctx.lineWidth = 1.8 * badgeScale;
     ctx.strokeStyle = 'rgba(14, 10, 8, 0.94)';
-    ctx.strokeText(tag, x, y + 7.4 * invK);
+    ctx.strokeText(tag, x, y + 4.7 * badgeScale);
     ctx.fillStyle = labelColor;
-    ctx.fillText(tag, x, y + 7.4 * invK);
+    ctx.fillText(tag, x, y + 4.7 * badgeScale);
 
     ctx.restore();
   }

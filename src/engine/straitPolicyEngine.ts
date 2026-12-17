@@ -429,14 +429,14 @@ export function requestStraitPassageDomain(params: {
   if (curAccess.explicitRule === 'ALLOW') {
     return {
       approved: false,
-      toast: `${controller.name} size ${st.def.name} için zaten özel geçiş izni vermiş durumda.`,
+      toast: `${controller.name} size ${st.def.name} için zaten özel boğaz geçiş izni vermiş durumda.`,
     };
   }
 
   if ((requester.diplomacyPoints || 0) < STRAIT_PASSAGE_REQUEST_DP_COST) {
     return {
       approved: false,
-      toast: `Geçiş izni talebi için en az ${STRAIT_PASSAGE_REQUEST_DP_COST} Diplomasi Puanı gerekli.`,
+      toast: `Boğaz geçiş izni talebi için en az ${STRAIT_PASSAGE_REQUEST_DP_COST} Diplomasi Puanı gerekli.`,
       soundCue: 'error',
     };
   }
@@ -451,7 +451,7 @@ export function requestStraitPassageDomain(params: {
   if (requester.treasury < permitFeeGold) {
     return {
       approved: false,
-      toast: `${st.def.name} geçiş izni harcı için ${permitFeeGold} Altın gerekiyor.`,
+      toast: `${st.def.name} boğaz geçiş izni harcı için ${permitFeeGold} Altın gerekiyor.`,
       soundCue: 'error',
     };
   }
@@ -475,7 +475,7 @@ export function requestStraitPassageDomain(params: {
         },
       },
       soundCue: 'error',
-      toast: `${controller.name}, ${st.def.name} geçiş izni talebinizi reddetti! İlişkiyi geliştirin veya Ticaret Anlaşması imzalayın.`,
+      toast: `${controller.name}, ${st.def.name} boğaz geçiş izni talebinizi reddetti! İlişkiyi geliştirin veya Ticaret Anlaşması imzalayın.`,
     };
   }
 
@@ -514,8 +514,8 @@ export function requestStraitPassageDomain(params: {
     soundCue: 'treaty',
     toast:
       permitFeeGold > 0
-        ? `${controller.name}, ${st.def.name} geçiş izninizi onayladı (-${permitFeeGold} Altın harç).`
-        : `${controller.name}, müttefiklik gereği ${st.def.name} geçiş izninizi ücretsiz onayladı!`,
+        ? `${controller.name}, ${st.def.name} boğaz geçiş izninizi onayladı (-${permitFeeGold} Altın harç).`
+        : `${controller.name}, müttefiklik gereği ${st.def.name} boğaz geçiş izninizi ücretsiz onayladı!`,
   };
 }
 

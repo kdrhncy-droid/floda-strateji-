@@ -227,6 +227,18 @@ export function useGameKeyboardShortcuts({
         setMapMode('TERRAIN');
         return;
       }
+      if (e.code === 'KeyY') {
+        e.preventDefault();
+        sound.playClick();
+        setMapMode('ECONOMIC_EFFICIENCY');
+        return;
+      }
+      if (e.code === 'KeyU') {
+        e.preventDefault();
+        sound.playClick();
+        setMapMode('POPULATION_DENSITY');
+        return;
+      }
 
       if (e.code === 'KeyM') {
         e.preventDefault();

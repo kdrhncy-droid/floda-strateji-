@@ -36,6 +36,29 @@ interface SectionProps {
   formatBadgeStat?: (entry: DiplomacyPeerEntry) => string;
 }
 
+function getSectionBadgeClass(sectionKey: string): string {
+  switch (sectionKey) {
+    case 'wars':
+    case 'hostile':
+    case 'embargoes':
+      return 'border-rose-500/65 hover:border-rose-400 bg-rose-950/25 hover:bg-rose-950/45';
+    case 'offensive':
+      return 'border-[#e0b86e]/75 hover:border-[#f3d48c] bg-[#241b11] hover:bg-[#312416]';
+    case 'defensive':
+      return 'border-sky-400/65 hover:border-sky-300 bg-sky-950/25 hover:bg-sky-950/45';
+    case 'trade':
+    case 'nap':
+    case 'friendly':
+      return 'border-emerald-400/60 hover:border-emerald-300 bg-emerald-950/20 hover:bg-emerald-950/40';
+    case 'vassals':
+      return 'border-violet-400/65 hover:border-violet-300 bg-violet-950/25 hover:bg-violet-950/45';
+    case 'truce':
+    case 'access':
+    default:
+      return 'border-amber-400/60 hover:border-amber-300 bg-amber-950/20 hover:bg-amber-950/40';
+  }
+}
+
 const DiplomacySectionCard: React.FC<SectionProps> = ({
   sectionKey,
   title,
@@ -46,6 +69,7 @@ const DiplomacySectionCard: React.FC<SectionProps> = ({
   onSelectNation,
   formatBadgeStat,
 }) => {
+  const badgeToneClass = getSectionBadgeClass(sectionKey);
   return (
     <section
       data-testid={`relations-section-${sectionKey}`}
@@ -79,27 +103,15 @@ const DiplomacySectionCard: React.FC<SectionProps> = ({
               }}
               aria-label={tooltip}
               title={tooltip}
-              className="group px-2 py-1 rounded-lg bg-[#1d1812] hover:bg-[#2a2219] border border-[#45392a] hover:border-[#e0b86e]/80 transition-colors cursor-pointer inline-flex items-center gap-1.5 text-[11px]"
+              className={`group p-1 rounded-md border transition-colors cursor-pointer inline-flex items-center justify-center ${badgeToneClass}`}
             >
               <NationFlagCanvasBadge
                 nationId={entry.nation.id}
                 flagCode={entry.nation.flagCode}
                 color={entry.nation.color}
-                width={26}
-                height={17}
+                width={30}
+                height={20}
               />
-              <span className="font-semibold text-[#f3ead7] truncate max-w-[115px]">
-                {name}
-              </span>
-              <span
-                className={`font-mono-num text-[10px] font-bold ${
-                  sectionKey === 'wars' || sectionKey === 'hostile' || sectionKey === 'embargoes'
-                    ? 'text-rose-300'
-                    : 'text-[#e0b86e]'
-                }`}
-              >
-                {statText}
-              </span>
             </button>
           );
         })}
@@ -193,7 +205,7 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     },
     {
       key: 'access',
-      title: 'Askerî Geçiş İzinleri',
+      title: 'Kara Geçiş İzinleri',
       emblemId: 'army',
       fallbackIcon: <Compass className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.militaryAccess,
@@ -272,7 +284,7 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
       playerRel.militaryAccessExpiresAtTick > tick
         ? ` (${formatRemainingDurationShort(playerRel.militaryAccessExpiresAtTick - tick)})`
         : '';
-    bilateralTreaties.push(`Askerî Geçiş${rem}`);
+    bilateralTreaties.push(`Kara Geçişi${rem}`);
   }
   if (playerRel?.truceUntilTick && playerRel.truceUntilTick > tick) {
     bilateralTreaties.push(`Ateşkes (${playerRel.truceUntilTick - tick} gün)`);
@@ -384,20 +396,22 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
           </div>
           <button
             type="button"
+            data-testid={`relation-flag-overlord-${summary.overlord.id}`}
+            title={cleanNationName(summary.overlord.name)}
+            aria-label={cleanNationName(summary.overlord.name)}
             onClick={() => {
               sound.playClick();
               onSelectInspectedNation(summary.overlord!.id);
             }}
-            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#1d1812] hover:bg-[#2a2219] border border-[#45392a] text-xs font-bold text-[#fbf4e4] cursor-pointer"
+            className="inline-flex items-center justify-center p-1 rounded-md bg-violet-950/25 hover:bg-violet-950/45 border border-violet-400/65 hover:border-violet-300 transition-colors cursor-pointer"
           >
             <NationFlagCanvasBadge
               nationId={summary.overlord.id}
               flagCode={summary.overlord.flagCode}
               color={summary.overlord.color}
-              width={26}
-              height={17}
+              width={30}
+              height={20}
             />
-            <span>{cleanNationName(summary.overlord.name)}</span>
           </button>
         </section>
       )}
@@ -450,23 +464,18 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
               return (
                 <div
                   key={item.nation.id}
+                  data-testid={`relation-flag-conquered-${item.nation.id}`}
                   title={`${name} · ${detail}`}
                   aria-label={`${name} · ${detail}`}
-                  className="px-2 py-1 rounded-lg bg-[#1d1812] border border-[#c89d54]/35 inline-flex items-center gap-1.5 text-[11px]"
+                  className="p-1 rounded-md bg-[#241b11] border border-[#e0b86e]/55 inline-flex items-center justify-center"
                 >
                   <NationFlagCanvasBadge
                     nationId={item.nation.id}
                     flagCode={item.nation.flagCode}
                     color={item.nation.color}
-                    width={24}
-                    height={16}
+                    width={30}
+                    height={20}
                   />
-                  <span className="font-semibold text-[#f3ead7] truncate max-w-[110px]">
-                    {name}
-                  </span>
-                  <span className="font-mono-num text-[10px] text-[#e0b86e]">
-                    {detail}
-                  </span>
                 </div>
               );
             })}

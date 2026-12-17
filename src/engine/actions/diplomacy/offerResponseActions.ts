@@ -509,8 +509,8 @@ export function respondToDiplomaticOfferDomain(params: {
       },
       toast:
         accessGold > 0
-          ? `${sender.name} ile Askerî Geçiş Antlaşması onaylandı (+${accessGold} Altın, +8 İlişki).`
-          : `${sender.name} ile Askerî Geçiş Antlaşması onaylandı (+8 İlişki).`,
+          ? `${sender.name} ile Kara Geçiş Antlaşması onaylandı (+${accessGold} Altın, +8 İlişki).`
+          : `${sender.name} ile Kara Geçiş Antlaşması onaylandı (+8 İlişki).`,
     };
   }
 

@@ -859,6 +859,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 isPlayerNation={isSpectatorMode || isPlayerNation}
                 playerNationId={playerNationId}
                 nations={nations}
+                relations={relations}
                 wars={wars}
                 tick={tick}
                 gameMode={gameMode}

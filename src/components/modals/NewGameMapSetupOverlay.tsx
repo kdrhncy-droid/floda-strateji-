@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Dices, Play, Search, Sliders, X } from 'lucide-react';
+import { ArrowLeft, Dices, Flag, Play, Search, Sliders, X } from 'lucide-react';
+import { useGameStore } from '../../store/useGameStore';
+import { CustomNationCreatorPanel } from './CustomNationCreatorPanel';
 import {
   GAME_MODES,
   IDEOLOGIES,
@@ -82,6 +84,15 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [portraitBroken, setPortraitBroken] = useState(false);
+
+  const isCustomNationPickerActive = useGameStore((s) => s.isCustomNationPickerActive);
+  const customNationDraft = useGameStore((s) => s.customNationDraft);
+  const openCustomNationCreator = useGameStore((s) => s.openCustomNationCreator);
+  const closeCustomNationCreator = useGameStore((s) => s.closeCustomNationCreator);
+  const updateCustomNationDraft = useGameStore((s) => s.updateCustomNationDraft);
+  const toggleCustomNationProvince = useGameStore((s) => s.toggleCustomNationProvince);
+  const setCustomNationCapital = useGameStore((s) => s.setCustomNationCapital);
+  const clearCustomNationProvinces = useGameStore((s) => s.clearCustomNationProvinces);
 
   const activeNation = nations[selectedNationId];
   const activeCapId = activeNation?.capitalTerritoryId || selectedNationId;
@@ -363,27 +374,41 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
           </div>
         )}
 
-        {activeNation && (
-          <NewGameNationCardDesktop
-            activeNation={activeNation}
-            activeTerritory={activeTerritory}
-            activeStats={activeStats}
-            difficultyPreview={difficultyPreview}
-            ideologyName={ideologyName}
-            religionName={religionName}
-            rulerName={rulerName}
-            resourceName={resourceName}
-            flavorText={nationFlavorText}
-            portraitSrc={portraitSrc}
-            portraitObjectPosition={portraitAsset?.objectPosition}
-            portraitImageClassName={portraitAsset?.imageClassName}
-            portraitBroken={portraitBroken}
-            onPortraitError={() => setPortraitBroken(true)}
+        {isCustomNationPickerActive ? (
+          <CustomNationCreatorPanel
+            draft={customNationDraft}
+            territories={territories}
+            gameMode={selectedMode}
+            onUpdateDraft={updateCustomNationDraft}
+            onToggleProvince={toggleCustomNationProvince}
+            onSetCapital={setCustomNationCapital}
+            onClearProvinces={clearCustomNationProvinces}
+            onClose={closeCustomNationCreator}
+            onLaunchCustomNation={onStartNewGame}
           />
+        ) : (
+          activeNation && (
+            <NewGameNationCardDesktop
+              activeNation={activeNation}
+              activeTerritory={activeTerritory}
+              activeStats={activeStats}
+              difficultyPreview={difficultyPreview}
+              ideologyName={ideologyName}
+              religionName={religionName}
+              rulerName={rulerName}
+              resourceName={resourceName}
+              flavorText={nationFlavorText}
+              portraitSrc={portraitSrc}
+              portraitObjectPosition={portraitAsset?.objectPosition}
+              portraitImageClassName={portraitAsset?.imageClassName}
+              portraitBroken={portraitBroken}
+              onPortraitError={() => setPortraitBroken(true)}
+            />
+          )
         )}
       </div>
 
-      {activeNation && (
+      {!isCustomNationPickerActive && activeNation && (
         <NewGameNationCardPortrait
           activeNation={activeNation}
           activeStats={activeStats}
@@ -408,12 +433,31 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
           data-testid="new-game-back-to-scenarios-btn"
           onClick={() => {
             sound.playClick();
+            closeCustomNationCreator();
             onBackToScenarios();
           }}
           className="min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg bg-[#221c16] hover:bg-[#30271d] border border-[#c89d54]/40 text-xs font-bold text-[#e6d5b8] flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-[#c89d54]" />
           <span>Geri</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="open-custom-nation-creator-btn"
+          onClick={() => {
+            sound.playClick();
+            if (isCustomNationPickerActive) closeCustomNationCreator();
+            else openCustomNationCreator();
+          }}
+          className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
+            isCustomNationPickerActive
+              ? 'bg-[#c89d54] text-[#15110d] border-[#f6e0a8] shadow-md'
+              : 'bg-[#2a1b14] hover:bg-[#3a251b] border-[#c89d54]/60 text-[#f3d182]'
+          }`}
+        >
+          <Flag className="w-3.5 h-3.5 shrink-0" />
+          <span>Kendi Ülkeni Kur</span>
         </button>
 
         <button

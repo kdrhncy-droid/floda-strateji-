@@ -202,6 +202,8 @@ export const KEYBOARD_SHORTCUTS_LIST: KeyboardShortcutEntry[] = [
   { keys: 'E', action: 'Kaynaklar Haritası modu', category: 'Harita Modları' },
   { keys: 'R', action: 'Diplomasi Haritası modu', category: 'Harita Modları' },
   { keys: 'T', action: 'Arazi & İkmal Haritası modu', category: 'Harita Modları' },
+  { keys: 'Y', action: 'Ekonomik Verimlilik Haritası modu', category: 'Harita Modları' },
+  { keys: 'U', action: 'Nüfus Yoğunluğu Haritası modu', category: 'Harita Modları' },
   { keys: 'M', action: 'Seçili eyalette Hareket emrini başlat / iptal et', category: 'Ordu & Yönetim' },
   { keys: 'B', action: 'Toplu İşlem (Makro Ekonomi & Seferberlik) panelini aç', category: 'Ordu & Yönetim' },
 ];

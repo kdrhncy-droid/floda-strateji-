@@ -256,7 +256,7 @@ export function runAiWartimeRearMarch(
               goldGift: offerGold,
               createdTick: nextTick,
               expiresTick: nextTick + 22,
-              message: `${actorNation.name}, ortak kara sınırı olmayan düşman cephesine ulaşabilmek için topraklarınızdan geçici Askerî Geçiş İzni talep ediyor.`,
+              message: `${actorNation.name}, ortak kara sınırı olmayan düşman cephesine ulaşabilmek için topraklarınızdan geçici Kara Geçiş İzni talep ediyor.`,
             },
           };
         }
@@ -325,7 +325,7 @@ export function runAiWartimeRearMarch(
           });
           newsItems.push({
             title: `Geçiş Ültimatomu: ${actorNation.name} → ${bufferNation.name}`,
-            description: `${actorNation.name}, askeri üstünlüğünü kullanarak aradaki ${bufferNation.name} devletine ültimatom gönderdi ve cepheye yürümek için Askerî Geçiş İzni aldı.`,
+            description: `${actorNation.name}, askeri üstünlüğünü kullanarak aradaki ${bufferNation.name} devletine ültimatom gönderdi ve cepheye yürümek için Kara Geçiş İzni aldı.`,
             type: 'WAR',
           });
           accessSecured = true;
@@ -352,7 +352,7 @@ export function runAiWartimeRearMarch(
           });
           newsItems.push({
             title: `Geçiş Antlaşması: ${actorNation.name} & ${bufferNation.name}`,
-            description: `${actorNation.name}, cepheye ulaşabilmek için ${offerGold} Altın ödeyerek ${bufferNation.name} topraklarından geçici Askerî Geçiş İzni aldı.`,
+            description: `${actorNation.name}, cepheye ulaşabilmek için ${offerGold} Altın ödeyerek ${bufferNation.name} topraklarından geçici Kara Geçiş İzni aldı.`,
             type: 'PEACE',
           });
           accessSecured = true;

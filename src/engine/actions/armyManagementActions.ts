@@ -187,7 +187,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
   if (!canRallyHere) {
     return {
       toastMessage:
-        'Tüm orduları yalnızca kendi kontrolünüzdeki veya askeri geçiş izniniz olan dost bir bölgede toplayabilirsiniz.',
+        'Tüm orduları yalnızca kendi kontrolünüzdeki veya kara geçiş izniniz olan dost bir bölgede toplayabilirsiniz.',
     };
   }
 

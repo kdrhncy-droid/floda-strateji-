@@ -1,6 +1,7 @@
 import type { Nation } from '../types/game';
 import type {
   NationStrategyFields,
+  SpyNetworkState,
   StraitNationAccessRule,
   StraitPolicyMode,
 } from '../types/economy';
@@ -132,5 +133,47 @@ export function hydrateNationStrategyFields(
           )
         )
       : undefined,
+    spyNetworks: (() => {
+      if (!merged.spyNetworks || typeof merged.spyNetworks !== 'object') return undefined;
+      const clean: Record<string, SpyNetworkState> = {};
+      for (const [targetId, net] of Object.entries(merged.spyNetworks)) {
+        if (!net || typeof net !== 'object' || typeof targetId !== 'string' || !targetId) continue;
+        const intel =
+          typeof net.intelLevel === 'number' && Number.isFinite(net.intelLevel)
+            ? Math.max(0, Math.min(100, Math.round(net.intelLevel)))
+            : 0;
+        const deployedTick =
+          typeof net.deployedTick === 'number' && Number.isFinite(net.deployedTick)
+            ? Math.max(0, Math.floor(net.deployedTick))
+            : 0;
+        const startedTick =
+          typeof net.startedTick === 'number' && Number.isFinite(net.startedTick)
+            ? Math.max(0, Math.floor(net.startedTick))
+            : deployedTick;
+        const progress =
+          typeof net.progress === 'number' && Number.isFinite(net.progress)
+            ? Math.max(0, Math.min(100, Math.round(net.progress)))
+            : Math.round(intel * 0.8);
+        const dailyUpkeepGold =
+          typeof net.dailyUpkeepGold === 'number' && Number.isFinite(net.dailyUpkeepGold)
+            ? Math.max(0.1, Number(net.dailyUpkeepGold.toFixed(2)))
+            : 1.5;
+        clean[targetId] = {
+          targetNationId: targetId,
+          startedTick,
+          progress,
+          dailyUpkeepGold,
+          deployedTick,
+          intelLevel: intel,
+          ...(typeof net.compromisedUntilTick === 'number' && Number.isFinite(net.compromisedUntilTick)
+            ? { compromisedUntilTick: Math.max(0, Math.floor(net.compromisedUntilTick)) }
+            : {}),
+          ...(typeof net.lastIntelTick === 'number' && Number.isFinite(net.lastIntelTick)
+            ? { lastIntelTick: Math.max(0, Math.floor(net.lastIntelTick)) }
+            : {}),
+        };
+      }
+      return Object.keys(clean).length > 0 ? clean : undefined;
+    })(),
   };
 }

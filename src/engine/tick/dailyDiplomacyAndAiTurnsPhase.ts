@@ -13,6 +13,7 @@ import {
 } from '../diplomaticRealismEngine';
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
 import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidAiDispatcher';
+import { advanceNationSpyNetworksDaily } from '../espionageIntelEngine';
 import { runArmyConsolidationPhase } from './armyConsolidationPhase';
 import type { TickContext } from './tickContext';
 
@@ -130,6 +131,20 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       });
     }
     ctx.nextEnvoys = remainingEnvoys;
+  }
+
+  // Daily Intelligence Spy Networks progression & upkeep
+  const spyTickRes = advanceNationSpyNetworksDaily({
+    nextTick,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+  });
+  if (spyTickRes.changed) {
+    ctx.nextNations = spyTickRes.nations;
+    ctx.nationsCloned = true;
+    for (const msg of spyTickRes.playerToasts) {
+      ctx.toasts.push(msg);
+    }
   }
 
   // Daily 5-Year Alliance Expiration & Automatic Renewal Check

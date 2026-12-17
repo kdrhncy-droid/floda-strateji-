@@ -245,7 +245,7 @@ test('Diplomatic pact cancellations apply penalties and lifting embargo improves
   assert.equal(embargoLift.relations?.[relAB].score, 30); // 20 + 10
 });
 
-test('Espionage sabotage/revolt on garrison < 400 never increases garrison and siphon formats net gold cleanly', () => {
+test('Espionage intelligence spy SEND_SPY and RECALL_SPY manage network without altering enemy garrison or treasury', () => {
   const nations = {
     A: mkFaz3Nation('A', { treasury: 1000, diplomacyPoints: 100 }),
     B: mkFaz3Nation('B', { treasury: 50 }),
@@ -259,9 +259,9 @@ test('Espionage sabotage/revolt on garrison < 400 never increases garrison and s
     }),
   };
 
-  const sab = executeDiplomaticActionDomain({
+  const sent = executeDiplomaticActionDomain({
     targetNationId: 'B',
-    action: 'ESPIONAGE_SABOTAGE_FORT',
+    action: 'SEND_SPY',
     playerNationId: 'A',
     totalPlayerGarrison: 5000,
     tick: 10,
@@ -273,24 +273,25 @@ test('Espionage sabotage/revolt on garrison < 400 never increases garrison and s
     movements: [],
     newsEvents: [],
   });
-  assert.ok((sab.territories?.['T_B'].garrison ?? 0) <= 200);
-  assert.ok(!sab.toast?.includes('--'));
+  assert.ok(sent.nations?.A.spyNetworks?.B);
+  assert.equal(sent.territories, undefined);
+  assert.equal(sent.nations?.B.treasury, 50);
 
-  const siphon = executeDiplomaticActionDomain({
+  const recalled = executeDiplomaticActionDomain({
     targetNationId: 'B',
-    action: 'ESPIONAGE_SIPHON_TREASURY',
+    action: 'RECALL_SPY',
     playerNationId: 'A',
     totalPlayerGarrison: 5000,
-    tick: 10,
+    tick: 12,
     gameMode: 'EMPIRES_1440',
-    nations,
+    nations: sent.nations!,
     territories,
     relations: {},
     wars: [],
     movements: [],
     newsEvents: [],
   });
-  assert.ok(!siphon.toast?.includes('+-'));
+  assert.equal(recalled.nations?.A.spyNetworks?.B, undefined);
 });
 
 test('applyEnemyPeaceDictateDomain returns surviving armies from restored cities, cancelled sieges, battles, and movements', () => {

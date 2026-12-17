@@ -547,7 +547,7 @@ export const MultiplayerLobbyModal: React.FC = () => {
                         İttifak Başlangıcı (Ortak Oyun)
                       </div>
                       <p className="text-[#b8a98e] mt-0.5">
-                        İki ülke doğrudan +90 dostluk, Savunma İttifakı, Ticaret Antlaşması ve Askerî Geçiş Hakkı ile omuz omuza başlar.
+                        İki ülke doğrudan +90 dostluk, Savunma İttifakı, Ticaret Antlaşması ve Kara Geçiş Hakkı ile omuz omuza başlar.
                       </p>
                     </div>
                   </label>

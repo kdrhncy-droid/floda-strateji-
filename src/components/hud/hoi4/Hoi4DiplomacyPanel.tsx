@@ -302,7 +302,7 @@ export const Hoi4DiplomacyPanel: React.FC<CommandDrawersProps> = ({
                 )}
                 {targetRel?.hasMilitaryAccess && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500 text-amber-200 font-bold">
-                    Askerî Geçiş
+                    Kara Geçişi
                   </span>
                 )}
               </div>
@@ -456,7 +456,7 @@ export const Hoi4DiplomacyPanel: React.FC<CommandDrawersProps> = ({
               onClick={() => triggerAction('MILITARY_ACCESS')}
               className="min-h-[36px] px-2 rounded bg-[#18202c] hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold cursor-pointer"
             >
-              Askerî Geçiş
+              Kara Geçişi
             </button>
             <button
               type="button"

@@ -619,7 +619,8 @@ export function computeCivilizationLegacyModifiers(
       (agriTaxMap[agri] ?? 0) +
       econInvTier * 1.2 +
       capitalInvTier * 0.8 +
-      courtMods.taxEfficiencyPct
+      courtMods.taxEfficiencyPct +
+      extLeg.extraTaxDeltaPct
     ).toFixed(2)
   );
   const prodTradePct = Number(
@@ -632,7 +633,7 @@ export function computeCivilizationLegacyModifiers(
       extLeg.extraProductionPct
     ).toFixed(2)
   );
-  const discDelta = Number((impDiscMap[imp] ?? 0).toFixed(4));
+  const discDelta = Number(((impDiscMap[imp] ?? 0) + extLeg.extraDisciplineDelta).toFixed(4));
   const combatAttackDelta = Number(
     (
       milAcademyTier * 0.03 +
@@ -649,7 +650,7 @@ export function computeCivilizationLegacyModifiers(
       extLeg.extraCombatDefenseDelta
     ).toFixed(4)
   );
-  const siegeMult = Number((impSiegeMap[imp] ?? 1).toFixed(3));
+  const siegeMult = Number(((impSiegeMap[imp] ?? 1) + extLeg.extraSiegeSpeedDelta).toFixed(3));
   const manpowerRecMult = Number(
     (
       1 +
@@ -691,13 +692,14 @@ export function computeCivilizationLegacyModifiers(
     taxMult: Number((1 + taxBonusPct / 100).toFixed(4)),
     investEconomyCostMult: Number(
       Math.max(
-        0.7,
-        1 - tax * 0.06 - courtMods.economyInvestDiscountPct / 100
+        0.65,
+        1 - tax * 0.06 - extLeg.extraEconomyInvestDiscount - courtMods.economyInvestDiscountPct / 100
       ).toFixed(3)
     ),
     assimilationSpeedMult: Number(
       (
         (bureauAssimMap[bureau] ?? 1) +
+        extLeg.extraAssimilationDelta +
         courtMods.assimilationSpeedPct / 100
       ).toFixed(3)
     ),
@@ -705,7 +707,7 @@ export function computeCivilizationLegacyModifiers(
     legacyGainMult: Number(
       ((prospLegacyMap[prosp] ?? 1) * (detLegacyMap[det] ?? 1) * extLeg.extraLegacyGainMult).toFixed(3)
     ),
-    stabilityRecoveryBonus: prospStabMap[prosp] ?? 0,
+    stabilityRecoveryBonus: Number(((prospStabMap[prosp] ?? 0) + extLeg.extraStabilityRecovery).toFixed(3)),
     monthlyResearchBonus: Number(
       (
         (innoMonthlyMap[inno] ?? 0) +
@@ -725,7 +727,7 @@ export function computeCivilizationLegacyModifiers(
     inflationReliefBonus: boomInfMap[boom] ?? 0,
     manpowerRecoveryMult: manpowerRecMult,
     manpowerCapMult: tradCapMap[trad] ?? 1,
-    recruitCostMult: tradCostMap[trad] ?? 1,
+    recruitCostMult: Number(((tradCostMap[trad] ?? 1) + extLeg.extraRecruitCostDelta).toFixed(3)),
     armyUpkeepMult,
     combatDisciplineDelta: discDelta,
     disciplineDelta: discDelta,
@@ -734,10 +736,10 @@ export function computeCivilizationLegacyModifiers(
     siegeSpeedMult: siegeMult,
     peaceWarScoreCostMult: Number((1 - conq * 0.06).toFixed(3)),
     aeGainMult: Number((1 - conq * 0.05).toFixed(3)),
-    aeDecayMult: detAeDecayMap[det] ?? 1,
+    aeDecayMult: Number(((detAeDecayMap[det] ?? 1) + extLeg.extraAeDecayDelta).toFixed(3)),
     dailyDiplomacyBonus: Number(((dipDailyMap[dip] ?? 0) + extLeg.extraDailyDiplomacyBonus).toFixed(2)),
     diplomaticAcceptanceBonus:
-      (dipAcceptMap[dip] ?? 0) + (hegAcceptMap[heg] ?? 0),
+      (dipAcceptMap[dip] ?? 0) + (hegAcceptMap[heg] ?? 0) + extLeg.extraDiplomaticAcceptance,
     bonusAlliances: hegAllianceMap[heg] ?? 0,
     bonusTradePacts: hegTradeMap[heg] ?? 0,
     buildingMaintenanceMult: extLeg.buildingMaintenanceMult,

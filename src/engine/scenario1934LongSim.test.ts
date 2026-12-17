@@ -327,12 +327,12 @@ test('WW2_1934 historical simulation flow (1934 opening + 1939 Danzig WW2 trigge
     return;
   }
 
-  // Phase A: 1934 Opening (Days 0 -> 50) — verify AI picks & finishes Tier-1 historical focuses,
+  // Phase A: 1934 Opening (Days 0 -> 65) — verify AI picks & finishes Tier-1 56d historical focuses,
   // Germany-Italy relation remains stable, Italy does not join premature German wars, and quotas hold.
   const opening = runDeterministic1934Window({
     seed: 19340101,
     startTick: 0,
-    days: 50,
+    days: 65,
   });
   assert.equal(opening.dateRegressionCount, 0);
   assert.equal(opening.maxOpposingPactConflicts, 0);
@@ -359,13 +359,13 @@ test('WW2_1934 historical simulation flow (1934 opening + 1939 Danzig WW2 trigge
     `Diplomatic alliance count out of bounds: ${openingEnd.maxAlliancesObserved}`
   );
 
-  // Phase B: 1939 WW2 Crisis Window (Ticks 2019 -> 2080, covering 1 Sep 1939 Fall Weiss)
-  // Germany has completed prerequisites up to Molotov-Ribbentrop; verify Danzig focus triggers
+  // Phase B: 1939 WW2 Crisis Window (Ticks 1989 -> 2080, covering 1 Sep 1939 Fall Weiss)
+  // Germany has completed prerequisites up to Molotov-Ribbentrop; verify 80d Danzig focus triggers
   // the Poland/WW2 escalation with zero opposing war-pact conflicts and Italy stays out until allied.
   const ww2Window = runDeterministic1934Window({
     seed: 19390901,
-    startTick: 2019,
-    days: 60,
+    startTick: 1989,
+    days: 90,
     preCompletedFocusesByNation: {
       '276': [
         'focus_34_ger_rhineland',

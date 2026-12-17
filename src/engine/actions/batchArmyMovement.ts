@@ -290,7 +290,15 @@ export function executeBatchArmyMoveDomain(params: {
     !alreadyAtWarWithTarget &&
     !forceDeclareWar
   ) {
+    const routedSourceIds = routedSources.map((s) => s.terr.id);
     return {
+      pendingWarMove: {
+        fromId: routedSourceIds[0],
+        sourceTerritoryIds: routedSourceIds,
+        moveRatio: normalizedMoveRatio,
+        toId,
+        targetNationId: toT.ownerId,
+      },
       armyOrderSourceId: null,
     };
   }

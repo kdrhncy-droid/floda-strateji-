@@ -253,7 +253,7 @@ export function resolvePartnerDiplomacyOffer(params: {
           militaryAccessExpiresAtTick: w.tick + 1095,
         },
       };
-      summary = `${toNation.name}, ${fromNation.name} ordularına Askeri Geçiş Hakkı tanıdı!`;
+      summary = `${toNation.name}, ${fromNation.name} ordularına Kara Geçiş Hakkı tanıdı!`;
     } else if (offer.type === 'NON_AGGRESSION') {
       w.relations = {
         ...w.relations,

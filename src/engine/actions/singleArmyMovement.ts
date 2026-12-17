@@ -118,18 +118,6 @@ export function executeArmyMoveDomain(params: {
     return { toastMessage: `Ateşkes devam ediyor (${relWithTarget!.truceUntilTick - tick} gün kaldı); savaş açılamaz.` };
   }
 
-  // AoH3 Rule: Cannot march into a neutral foreign nation's territory without declaring war first!
-  if (
-    isForeign &&
-    !isAlliedOrVassalDest &&
-    !alreadyAtWarWithTarget &&
-    !forceDeclareWar
-  ) {
-    return {
-      armyOrderSourceId: null,
-    };
-  }
-
   let route = findArmyRouteAStar({
     fromId,
     toId,
@@ -139,7 +127,10 @@ export function executeArmyMoveDomain(params: {
     relations,
     wars,
     navalFleets,
-    allowTargetWarDeclaration: alreadyAtWarWithTarget || forceDeclareWar,
+    allowTargetWarDeclaration:
+      alreadyAtWarWithTarget ||
+      forceDeclareWar ||
+      (isForeign && !isAlliedOrVassalDest),
   });
 
   let expeditionWaypoints: [number, number][] | undefined;
@@ -252,6 +243,24 @@ export function executeArmyMoveDomain(params: {
   if (sendTroops < MIN_MARCH_TROOPS) {
     return {
       toastMessage: `Hareket için en az ${MIN_MARCH_TROOPS} asker sevk edilmelidir.`,
+    };
+  }
+
+  // AoH3 Rule: Ask for war declaration confirmation before marching into a neutral foreign province
+  if (
+    isForeign &&
+    !isAlliedOrVassalDest &&
+    !alreadyAtWarWithTarget &&
+    !forceDeclareWar
+  ) {
+    return {
+      pendingWarMove: {
+        fromId,
+        ...(armyStackId ? { armyStackId } : {}),
+        toId,
+        targetNationId: toT.ownerId,
+      },
+      armyOrderSourceId: null,
     };
   }
 

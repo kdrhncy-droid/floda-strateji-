@@ -13,6 +13,7 @@ import {
   Territory,
 } from '../../types/game';
 import { calculateProvinceDevelopment } from '../../engine/simulationEngine';
+import { getDataOverlayMapMetric } from '../efficiencyAndPopulationMapLayers';
 import { drawProvinceResourceIconSprite } from './provinceResourceIconsCanvas';
 import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
 import { getTerritorySupplyGraceDays } from '../../engine/supplyLineEngine';
@@ -326,6 +327,57 @@ export function drawProvinceResourceBadge(params: {
     ctx.fillText(labelText, sx, tagY + 0.5);
     ctx.restore();
   }
+}
+
+export function drawProvinceOverlayMetricBadge(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  owner: Nation | undefined;
+  mapMode: MapMode;
+  sx: number;
+  sy: number;
+  namePlaced: boolean;
+  isSelected: boolean;
+  placedBoxes: PlacedBox[];
+}): void {
+  const { ctx, territory: t, owner, mapMode, sx, sy, namePlaced, isSelected, placedBoxes } = params;
+  const metric = getDataOverlayMapMetric(t, owner, mapMode);
+  if (!metric) return;
+
+  const fontPx = isSelected ? 10 : 8.5;
+  const font = `700 ${fontPx}px "JetBrains Mono", "Plus Jakarta Sans", sans-serif`;
+  const textW = measureCachedTextWidth(ctx, font, metric.shortTag);
+  const pillW = Math.max(28, textW + 9);
+  const pillH = isSelected ? 15 : 13;
+  const tagY = namePlaced ? sy + 13 : sy;
+  const rx = sx - pillW / 2;
+  const ry = tagY - pillH / 2;
+
+  const box: PlacedBox = {
+    x1: rx - 2,
+    y1: ry - 2,
+    x2: rx + pillW + 2,
+    y2: ry + pillH + 2,
+  };
+  if (!isSelected && boxesCollide(box, placedBoxes)) {
+    return;
+  }
+  placedBoxes.push(box);
+
+  ctx.save();
+  ctx.font = font;
+  ctx.fillStyle = isSelected ? 'rgba(12, 18, 30, 0.94)' : 'rgba(11, 15, 24, 0.84)';
+  ctx.strokeStyle = isSelected ? '#FACC15' : metric.borderAccent;
+  ctx.lineWidth = isSelected ? 1.35 : 1;
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, pillW, pillH, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = isSelected ? '#FEF08A' : '#F8FAFC';
+  ctx.fillText(metric.shortTag, sx, tagY + 0.5);
+  ctx.restore();
 }
 
 export function drawProvinceArmyPlates(params: {

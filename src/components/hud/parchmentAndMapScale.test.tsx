@@ -381,16 +381,22 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   const summary = buildImperialParchmentAlerts(parchmentInput);
   const dismissed = buildImperialParchmentAlerts({ ...parchmentInput, dismissedIncidents: { 'RELATION_DAMAGE:HUN': 50 } });
   assert.equal(dismissed.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 0);
+  assert.equal(dismissed.incidentAlerts?.length ?? 0, 0);
 
   const kinds = new Set(summary.items.map((i) => i.kind));
   assert.ok(kinds.has('SUPPLY_LINE_THREAT'), 'Includes supply line threat');
   assert.ok(kinds.has('DIPLOMATIC_OFFER'), 'Includes diplomatic offer');
-  assert.equal(summary.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 1, 'repeated incidents coalesce and unrelated targets are ignored');
-  assert.match(summary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay: -1 ilişki/);
+  assert.equal(summary.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 0, 'DIPLOMATIC_INCIDENT must never clutter ImperialParchmentHub');
+  assert.equal(summary.incidentAlerts?.length, 1, 'repeated incidents coalesce into 1 top-left country flag alert and unrelated targets are ignored');
+  assert.match(summary.incidentAlerts?.[0]?.subtitle ?? '', /Son olay: -1 ilişki/);
   const oldSaveSummary = buildImperialParchmentAlerts({ ...parchmentInput, newsEvents: parchmentInput.newsEvents.slice(1) });
-  assert.doesNotMatch(oldSaveSummary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay:/);
+  assert.doesNotMatch(oldSaveSummary.incidentAlerts?.[0]?.subtitle ?? '', /Son olay:/);
   assert.ok(kinds.has('MISSING_ADVISORS'), 'Includes missing advisors');
   assert.ok(kinds.has('LEGACY_READY'), 'Includes ready civilization legacy');
+  assert.equal(
+    summary.items.find((i) => i.kind === 'LEGACY_READY')?.title,
+    'Mevcut Medeniyet Mirası'
+  );
   assert.ok(kinds.has('TECH_ADVANTAGE_READY'), 'Includes tech advantage points');
   assert.ok(kinds.has('IDLE_RESEARCH'), 'Includes idle research reminder');
   assert.ok(kinds.has('PERMANENT_INVESTMENT'), 'Includes permanent national investment reminder');
@@ -404,9 +410,10 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   let toggled = 0;
   let openedAdvisors = 0;
   let acceptedOfferId = '';
-  let warTarget = '';
   let inspectedIncidentNation = '';
   let dismissedKey = '';
+
+  const { AoH3TopLeftFlagNotifications } = await import('./AoH3TopLeftFlagNotifications');
 
   await act(async () => {
     root.render(
@@ -434,6 +441,22 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
             toggled++;
           },
         }),
+        React.createElement(AoH3TopLeftFlagNotifications, {
+          open: true,
+          summary,
+          playerNation,
+          playerNationId: 'OTT',
+          nations: { OTT: playerNation, HUN: enemyNation },
+          territories: { t1 },
+          relations: {},
+          gameMode: 'EMPIRES_1440',
+          tick: 50,
+          onRespondOffer: () => {},
+          onDismissIncident: (key) => { dismissedKey = key; },
+          onDismissEnemyWarJustification: () => {},
+          onInspectNation: (id) => { inspectedIncidentNation = id; },
+          onOpenCasusBelliChoice: () => {},
+        }),
         React.createElement(ImperialParchmentHub, {
           open: true,
           summary,
@@ -445,9 +468,9 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
           onDismissNavalBlockade: () => {},
           onDismissSupplyOverflow: () => {},
           onDismissEnemyWarJustification: () => {},
-          onInspectNation: (id) => { inspectedIncidentNation = id; },
-          onOpenWarForIncident: (id) => { warTarget = id; },
-          onDismissIncident: (key) => { dismissedKey = key; },
+          onInspectNation: () => {},
+          onOpenWarForIncident: () => {},
+          onDismissIncident: () => {},
           onRespondOffer: (accept, id) => {
             if (accept) acceptedOfferId = id;
           },
@@ -484,13 +507,35 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   });
   assert.equal(toggled, 1);
 
-  const incidentWar = container.querySelector('[data-testid="parchment-incident-war-HUN"]') as HTMLButtonElement;
-  const incidentDiplomacy = container.querySelector('[data-testid="parchment-incident-diplomacy-HUN"]') as HTMLButtonElement;
-  const incidentDismiss = container.querySelector('[data-testid="parchment-incident-dismiss-HUN"]') as HTMLButtonElement;
-  assert.ok(incidentWar && incidentDiplomacy && incidentDismiss);
-  await act(async () => { incidentDiplomacy.click(); incidentWar.click(); incidentDismiss.click(); });
+  assert.equal(container.querySelector('[data-testid="parchment-incident-war-HUN"]'), null, 'Parchment must not render incident war button');
+  assert.equal(container.querySelector('[data-testid="parchment-incident-diplomacy-HUN"]'), null, 'Parchment must not render incident diplomacy button');
+
+  const incidentFlagBtn = container.querySelector('[data-testid="aoh3-flag-notif-incident:RELATION_DAMAGE:HUN"]') as HTMLButtonElement | null;
+  assert.ok(incidentFlagBtn, 'Relation-lowering alert renders in top-left country flag bar');
+  await act(async () => {
+    incidentFlagBtn.click();
+  });
+
+  const modalEl = container.querySelector('[data-testid="aoh3-diplomatic-flag-modal"]');
+  assert.ok(modalEl, 'Clicking incident flag opens modal');
+  assert.match(
+    modalEl.textContent || '',
+    /sizinle ilişkilerini düşürmeye başladı/,
+    'Relation damage notification should clearly say sizinle ilişkilerini düşürmeye başladı'
+  );
+
+  const dismissBtn = container.querySelector('[data-testid="aoh3-incident-dismiss-btn"]') as HTMLButtonElement | null;
+  const inspectBtn = container.querySelector('[data-testid="aoh3-incident-inspect-btn"]') as HTMLButtonElement | null;
+  assert.ok(dismissBtn && inspectBtn, 'Incident modal must render strictly the 2 buttons: Görmezden Gel and İlişkileri Geliştir');
+  assert.equal(dismissBtn.textContent?.trim(), 'Görmezden Gel');
+  assert.equal(inspectBtn.textContent?.trim(), 'İlişkileri Geliştir');
+  const actionButtons = modalEl.querySelectorAll('.grid.grid-cols-2 > button');
+  assert.equal(actionButtons.length, 2, 'Incident modal action bar must contain strictly 2 buttons');
+
+  await act(async () => {
+    inspectBtn.click();
+  });
   assert.equal(inspectedIncidentNation, 'HUN');
-  assert.equal(warTarget, 'HUN');
   assert.equal(dismissedKey, 'RELATION_DAMAGE:HUN');
 
   const advisorsBtn = container.querySelector(
@@ -516,12 +561,6 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
     container.querySelector('[data-testid="hud-research-advantage-badge"]'),
     null,
     'Tech advantage notification should not appear on TopHudBar Technology cell'
-  );
-  // Verify relation-lowering copy is clear
-  assert.match(
-    container.textContent || '',
-    /sizinle ilişkilerini düşürmeye başladı/,
-    'Relation damage notification should clearly say sizinle ilişkilerini düşürmeye başladı'
   );
 
   await act(async () => {
@@ -977,5 +1016,178 @@ test('Bell notification count matches visible ImperialParchmentHub items when un
   });
   container.remove();
 });
+
+test('AoH3TopLeftFlagNotifications routes INSULT alerts with strictly 2 buttons and NationRelationsWebTab renders flags-only badges', async () => {
+  ensureDom();
+  const { buildImperialParchmentAlerts } = await import('./ImperialParchmentHub');
+  const { AoH3TopLeftFlagNotifications } = await import('./AoH3TopLeftFlagNotifications');
+  const { NationRelationsWebTab } = await import('../modals/diplomacy/NationRelationsWebTab');
+  const { buildNationDiplomacySummary } = await import('../../engine/nationDiplomacySummary');
+  const { mkFaz3Nation, mkFaz3Territory } = await import('../../testHelpers/mockWorldFactories');
+  const { calculateNationEconomy } = await import('../../engine/simulationEngine');
+
+  const ott = mkFaz3Nation('OTT', { name: 'Türkiye', flagCode: 'TR', capitalTerritoryId: 't1', vassalOf: 'GBR' });
+  const gbr = mkFaz3Nation('GBR', { name: 'Birleşik Krallık', flagCode: 'GB', capitalTerritoryId: 't2' });
+  const fra = mkFaz3Nation('FRA', { name: 'Fransa', flagCode: 'FR', capitalTerritoryId: 't3' });
+  const t1 = mkFaz3Territory('t1', { name: 'Ankara', ownerId: 'OTT', coreOwnerId: 'OTT', isCapital: true });
+  const t2 = mkFaz3Territory('t2', { name: 'Londra', ownerId: 'GBR', coreOwnerId: 'GBR', isCapital: true });
+  const t3 = mkFaz3Territory('t3', { name: 'Paris', ownerId: 'FRA', coreOwnerId: 'FRA', isCapital: true });
+
+  const playerEconomy = calculateNationEconomy(ott, { t1 }, { OTT: ott, GBR: gbr, FRA: fra }, {}, []);
+  const insultSummary = buildImperialParchmentAlerts({
+    playerNation: ott,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: { OTT: ott, GBR: gbr, FRA: fra },
+    territories: { t1, t2, t3 },
+    relations: {
+      FRA_OTT: {
+        nationA: 'FRA',
+        nationB: 'OTT',
+        score: -30,
+        isAllied: false,
+        hasNonAggression: false,
+        hasTradeAgreement: false,
+        hasEmbargo: false,
+        hasMilitaryAccess: false,
+        truceUntilTick: 0,
+      },
+      GBR_OTT: {
+        nationA: 'GBR',
+        nationB: 'OTT',
+        score: 60,
+        isAllied: true,
+        allianceType: 'DEFENSIVE',
+        hasNonAggression: true,
+        hasTradeAgreement: true,
+        hasEmbargo: false,
+        hasMilitaryAccess: true,
+        truceUntilTick: 0,
+      },
+    },
+    wars: [],
+    navalFleets: [],
+    gameMode: 'WW2_1934',
+    tick: 25,
+    supplyLineThreat: null,
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [],
+    warJustifications: [],
+    postPeaceAssimilationPrompt: null,
+    newsEvents: [
+      {
+        id: 'insult-fra',
+        tick: 20,
+        dateStr: '20 Oca 1934',
+        title: 'Diplomatik Hakaret',
+        description: 'Hakaret notası',
+        type: 'COALITION',
+        diplomaticIncident: { kind: 'INSULT', actorId: 'FRA', targetId: 'OTT', relationDelta: -30 },
+      },
+    ],
+    dismissedIncidents: {},
+  });
+
+  assert.equal(insultSummary.items.filter((i) => i.kind === 'DIPLOMATIC_INCIDENT').length, 0);
+  assert.equal(insultSummary.incidentAlerts?.length, 1);
+
+  const diploSummary = buildNationDiplomacySummary({
+    targetNationId: 'OTT',
+    nations: { OTT: ott, GBR: gbr, FRA: fra },
+    territories: { t1, t2, t3 },
+    relations: {
+      GBR_OTT: {
+        nationA: 'GBR',
+        nationB: 'OTT',
+        score: 60,
+        isAllied: true,
+        allianceType: 'DEFENSIVE',
+        hasNonAggression: true,
+        hasTradeAgreement: true,
+        hasEmbargo: false,
+        hasMilitaryAccess: true,
+        truceUntilTick: 0,
+      },
+      FRA_OTT: {
+        nationA: 'FRA',
+        nationB: 'OTT',
+        score: -40,
+        isAllied: false,
+        hasNonAggression: false,
+        hasTradeAgreement: false,
+        hasEmbargo: false,
+        hasMilitaryAccess: false,
+        truceUntilTick: 0,
+      },
+    },
+    wars: [],
+    movements: [],
+    tick: 25,
+    gameMode: 'WW2_1934',
+  });
+  assert.ok(diploSummary, 'Diplomacy summary should be constructed');
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(AoH3TopLeftFlagNotifications, {
+          open: true,
+          summary: insultSummary,
+          playerNation: ott,
+          playerNationId: 'OTT',
+          nations: { OTT: ott, GBR: gbr, FRA: fra },
+          territories: { t1, t2, t3 },
+          relations: {},
+          gameMode: 'WW2_1934',
+          tick: 25,
+          onRespondOffer: () => {},
+          onDismissIncident: () => {},
+          onDismissEnemyWarJustification: () => {},
+          onInspectNation: () => {},
+          onOpenCasusBelliChoice: () => {},
+        }),
+        React.createElement(NationRelationsWebTab, {
+          summary: diploSummary,
+          isPlayerNation: true,
+          tick: 25,
+          onSelectInspectedNation: () => {},
+        })
+      )
+    );
+  });
+
+  const insultFlagBtn = container.querySelector('[data-testid="aoh3-flag-notif-incident:INSULT:FRA"]') as HTMLButtonElement | null;
+  assert.ok(insultFlagBtn, 'INSULT alert renders in top-left country flag bar');
+  await act(async () => {
+    insultFlagBtn.click();
+  });
+  const modalEl = container.querySelector('[data-testid="aoh3-diplomatic-flag-modal"]');
+  assert.ok(modalEl);
+  assert.equal(modalEl.querySelectorAll('.grid.grid-cols-2 > button').length, 2);
+  assert.equal(container.querySelector('[data-testid="aoh3-incident-dismiss-btn"]')?.textContent?.trim(), 'Görmezden Gel');
+  assert.equal(container.querySelector('[data-testid="aoh3-incident-inspect-btn"]')?.textContent?.trim(), 'İlişkileri Geliştir');
+
+  // Verify NationRelationsWebTab shows flags-only badges without country names inside button text
+  const flagButtons = Array.from(container.querySelectorAll('[data-testid^="relation-flag-"]')) as HTMLElement[];
+  assert.ok(flagButtons.length >= 3, 'Should render treaty/relationship flag badges');
+  for (const btn of flagButtons) {
+    assert.equal(btn.textContent?.trim(), '', `Flag badge ${btn.getAttribute('data-testid')} must not display country name or stat text`);
+    assert.ok(btn.getAttribute('title'), `Flag badge ${btn.getAttribute('data-testid')} must provide country tooltip`);
+  }
+
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});
+
 
 

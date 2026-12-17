@@ -1,29 +1,48 @@
-import { computeGameTick, type GameTickInput, type GameTickOutput } from '../engine/tickEngine';
+import { computeGameTick } from '../engine/tickEngine';
+import {
+  buildWorkerSnapshotFromTickOutput,
+  decodeWorkerTickInput,
+  encodeWorkerTickOutput,
+  type WorkerTickInputEnvelope,
+  type WorkerTickOutputEnvelope,
+  type WorkerSyncSnapshot,
+} from './simulationWorkerDeltaSync';
 
 interface SimulationWorkerRequest {
   requestId: number;
   generation: number;
-  input: GameTickInput;
+  envelope: WorkerTickInputEnvelope;
 }
 
 interface SimulationWorkerResponse {
   requestId: number;
   generation: number;
-  output?: GameTickOutput;
+  envelope?: WorkerTickOutputEnvelope;
   error?: string;
 }
 
+let workerGeneration = -1;
+let workerSnapshot: WorkerSyncSnapshot = {};
+
 self.onmessage = (event: MessageEvent<SimulationWorkerRequest>) => {
-  const { requestId, generation, input } = event.data;
+  const { requestId, generation, envelope } = event.data;
   try {
+    if (generation !== workerGeneration) {
+      workerGeneration = generation;
+      workerSnapshot = {};
+    }
+    const input = decodeWorkerTickInput(envelope, workerSnapshot);
     const output = computeGameTick(input);
+    workerSnapshot = buildWorkerSnapshotFromTickOutput(input, output);
+    const outEnvelope = encodeWorkerTickOutput(input, output);
     const response: SimulationWorkerResponse = {
       requestId,
       generation,
-      output,
+      envelope: outEnvelope,
     };
     self.postMessage(response);
   } catch (err) {
+    workerSnapshot = {};
     const response: SimulationWorkerResponse = {
       requestId,
       generation,

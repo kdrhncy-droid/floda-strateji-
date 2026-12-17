@@ -87,12 +87,13 @@ test('Expanded universal tree has 4 branches (28 focuses) and major powers get h
   assert.ok(ukCat.some((f) => f.id === 'focus_hist_uk_1'));
   assert.ok(fraCat.some((f) => f.id === 'focus_hist_fra_mod1'));
   assert.ok(minorCat.some((f) => f.branch === 'NAVAL_AIR' && f.id === 'focus_nav_dockyards'));
+  assert.ok(minorCat.some((f) => f.id === 'focus_grand_peace_accord'));
   assert.equal(
     minorCat.filter((f) => f.branch === 'HISTORICAL').length,
     0,
     'Minor nations rely on expanded 4-branch interconnected tree'
   );
-  assert.equal(minorCat.length, 28);
+  assert.equal(minorCat.length, 32);
 });
 
 test('Mutually exclusive tier-2 branch locks sibling, unlocks tier-3 specialist, and unlocks tier-4 capstone via anyPrerequisite', () => {
@@ -220,7 +221,7 @@ test('Shipyard focus prioritizes coastal territory when granting shipyard reward
   nation = started.nation;
 
   let updated: Territory | undefined;
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < 56; i++) {
     const step = advanceNationDailyNationalFocus({
       nation,
       ownedTerritories: [ankara, izmir],
@@ -252,11 +253,11 @@ test('Daily focus progression finishes after durationDays and applies rewards + 
   });
   assert.equal(started.ok, true);
   nation = started.nation;
-  assert.equal(nation.activeNationalFocus?.durationDays, 35);
+  assert.equal(nation.activeNationalFocus?.durationDays, 56);
 
   let updatedProvince: Territory | undefined;
   let completedTitle: string | undefined;
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < 56; i++) {
     const step = advanceNationDailyNationalFocus({
       nation,
       ownedTerritories: [updatedProvince ?? ankara],
@@ -382,4 +383,6 @@ test('formatFocusRewardDetails structures positive gains and negative cost trade
   assert.ok(nav2026);
   const navRes = formatFocusRewardDetails(nav2026, 'STANDARD_2026');
   assert.ok(navRes.instantItems.some((i) => i.value.includes('Tersane')));
+  assert.ok(res1440.strategicNotes.length >= 1, 'Focus reward details must include clear Turkish strategicNotes');
+  assert.ok(warEcoFmt.strategicNotes.some((note) => note.includes('peşin harcanır')));
 });

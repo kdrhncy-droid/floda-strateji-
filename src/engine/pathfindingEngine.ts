@@ -299,7 +299,7 @@ export function findArmyRouteAStar(params: {
     hops: [],
     blockedReason:
       lastStraitBlockReason ||
-      'Hedefe ulaşılabilir kara/deniz koridoru yok! (Aradaki tarafsız ülkelerden Askeri Geçiş İzni alın veya sınır kalelerini önce fethedin.)',
+      'Hedefe ulaşılabilir kara/deniz koridoru yok! (Aradaki tarafsız ülkelerden Kara Geçiş İzni alın veya sınır kalelerini önce fethedin.)',
   };
 }
 

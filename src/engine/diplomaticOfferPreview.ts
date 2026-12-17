@@ -29,7 +29,7 @@ export const OFFER_KIND_LABEL: Record<IncomingDiplomaticOffer['kind'], string> =
   NON_AGGRESSION: 'Saldırmazlık Paktı Teklifi',
   DEFENSIVE_PACT: 'Savunma Paktı Teklifi',
   OFFENSIVE_PACT: 'Tam İttifak Teklifi',
-  MILITARY_ACCESS: 'Askerî Geçiş Talebi',
+  MILITARY_ACCESS: 'Kara Geçiş İzni Talebi',
   TRIBUTE_GIFT: 'Diplomatik İyi Niyet Hediyesi',
   CALL_TO_ARMS_DEFENSIVE: 'Müttefik Savunma Savaşı Çağrısı',
   CALL_TO_ARMS_OFFENSIVE: 'Müttefik Taarruz Savaşı Daveti',
@@ -41,7 +41,7 @@ export const OFFER_KIND_SHORT_TAG: Record<IncomingDiplomaticOffer['kind'], strin
   NON_AGGRESSION: 'Saldırmazlık',
   DEFENSIVE_PACT: 'Savunma Paktı',
   OFFENSIVE_PACT: 'Tam İttifak',
-  MILITARY_ACCESS: 'Askerî Geçiş',
+  MILITARY_ACCESS: 'Kara Geçişi',
   TRIBUTE_GIFT: 'Hediye Altın',
   CALL_TO_ARMS_DEFENSIVE: 'Savaş Çağrısı',
   CALL_TO_ARMS_OFFENSIVE: 'Taarruz Daveti',
@@ -142,7 +142,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
         effects: [
           { label: '+15 İlişki puanı', tone: 'positive' },
           { label: '5 Yıl (1.825 gün) Karşılıklı Savunma Paktı', tone: 'positive' },
-          { label: 'Karşılıklı Askerî Geçiş İzni açılır', tone: 'positive' },
+          { label: 'Karşılıklı Kara Geçiş İzni açılır', tone: 'positive' },
         ],
       };
     }
@@ -167,7 +167,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
         effects: [
           { label: '+20 İlişki puanı', tone: 'positive' },
           { label: '5 Yıl (1.825 gün) Savunma ve Taarruz İttifakı', tone: 'positive' },
-          { label: 'Karşılıklı Askerî Geçiş ve Ortak Sefer Desteği', tone: 'positive' },
+          { label: 'Karşılıklı Kara Geçişi ve Ortak Sefer Desteği', tone: 'positive' },
         ],
       };
     }
@@ -179,7 +179,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
           : 0;
       return {
         title: 'Kabul Ederseniz Elde Edecekleriniz',
-        headline: `${senderName} ordularına 180 gün geçici geçiş izni verilir`,
+        headline: `${senderName} ordularına 180 gün geçici kara geçiş izni verilir`,
         effects: [
           ...(accessGold > 0
             ? [
@@ -190,7 +190,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
               ]
             : []),
           { label: '+8 İlişki puanı', tone: 'positive' },
-          { label: '180 Gün Geçici Askerî Geçiş Antlaşması', tone: 'neutral' },
+          { label: '180 Gün Geçici Kara Geçiş Antlaşması', tone: 'neutral' },
         ],
       };
     }
@@ -239,7 +239,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
         effects: [
           { label: `+15 İlişki puanı (${senderName})`, tone: 'positive' },
           { label: '+10 Prestij puanı & İttifak sadakati korunur', tone: 'positive' },
-          { label: 'Müttefik topraklarında Askerî Geçiş açılır', tone: 'neutral' },
+          { label: 'Müttefik topraklarında Kara Geçişi açılır', tone: 'neutral' },
           {
             label: `${enemyName} cephesiyle savaşa girilir (ateşkes/ticaret biter)`,
             tone: 'warning',
@@ -258,7 +258,7 @@ export function getDiplomaticOfferAcceptPreview(params: {
         headline: `Müttefik ${senderName} ile ${enemyName} üzerine taarruz savaşına katılırsınız`,
         effects: [
           { label: `+15 İlişki puanı (${senderName})`, tone: 'positive' },
-          { label: 'Müttefik topraklarında Askerî Geçiş açılır', tone: 'neutral' },
+          { label: 'Müttefik topraklarında Kara Geçişi açılır', tone: 'neutral' },
           {
             label: `${enemyName} karşısında savaşa katılınır (barış masasında pay şansı)`,
             tone: 'warning',

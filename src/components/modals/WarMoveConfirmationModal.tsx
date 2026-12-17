@@ -167,7 +167,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
                   id="corridor-access-title"
                   className="font-display font-bold text-sm sm:text-base text-[#f3ead7]"
                 >
-                  Askerî Geçiş Koridoru Gerekli
+                  Kara Geçiş Koridoru Gerekli
                 </h3>
                 <p className="text-[11px] text-[#e0b86e]">
                   Aradaki Tarafsız Devlet: {cleanNationName(pendingBlockingNation.name)}
@@ -176,7 +176,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
             </div>
             <button
               onClick={onDismiss}
-              aria-label="Askerî geçiş koridoru penceresini kapat"
+              aria-label="Kara geçiş koridoru penceresini kapat"
               className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 flex items-center justify-center text-[#9d8f76] hover:text-[#f3ead7] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -230,7 +230,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
               {cleanNationName(pendingTargetNation.name)}) cephesine karadan
               ulaşabilmek için aradaki{' '}
               <strong>{cleanNationName(pendingBlockingNation.name)}</strong>{' '}
-              devletinden geçici Askerî Geçiş İzni alabilir, altın teklif
+              devletinden geçici Kara Geçiş İzni alabilir, altın teklif
               edebilir veya zayıfsa ültimatom gönderebilirsiniz:
             </p>
 
@@ -246,7 +246,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
                   className="w-full py-2.5 px-4 rounded-xl bg-emerald-900/60 hover:bg-emerald-800/75 border border-emerald-500/45 text-emerald-100 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Compass className="w-4 h-4 text-emerald-300" />
-                  <span>Askerî Geçiş İzni Al ve Cepheye Yürü (10 DP)</span>
+                  <span>Kara Geçiş İzni Al ve Cepheye Yürü (10 DP)</span>
                 </button>
               )}
 
@@ -262,7 +262,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
               >
                 <AoH3PaintedEmblem id="gold" size="2xs" />
                 <span>
-                  Altın Teklifli Geçiş İzni Al ve Yürü (-{offerGoldCost} Altın · 10 DP)
+                  Altın Teklifli Kara Geçiş İzni Al ve Yürü (-{offerGoldCost} Altın · 10 DP)
                 </span>
               </button>
 
@@ -488,8 +488,8 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
                 <Compass className="w-4 h-4 text-[#e0b86e]" />
                 <span>
                   {canStandardAccess
-                    ? 'Savaşmadan Askeri Geçiş İzni İste (10 DP)'
-                    : `Altın Teklifli Askeri Geçiş İzni İste (-${offerGoldCost} Altın · 10 DP)`}
+                    ? 'Savaşmadan Kara Geçiş İzni İste (10 DP)'
+                    : `Altın Teklifli Kara Geçiş İzni İste (-${offerGoldCost} Altın · 10 DP)`}
                 </span>
               </button>
             )}

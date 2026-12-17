@@ -346,18 +346,23 @@ export function evaluateAiDiplomacyAndOffers(params: {
       peerOwnsActorCore: peersHoldingActorCore.has(peerId),
     });
 
-    // Skip the costly geography and quota checks when this pair cannot form a
-    // defensive pact anyway. These checks are pure and the decision is unchanged.
+    // 1-year peacetime alliance brake across scenarios (wartime common-enemy coalitions still allowed).
+    const isYearOneBraked = nextTick < 365 && !compat.sharesCommonWarEnemy;
+
     const allianceCandidate =
+      !isYearOneBraked &&
       !compat.blocked &&
       !rel.isAllied &&
       !rel.allianceType &&
       (hasStrongerOrHighAeNeighbor ||
         compat.sharesCommonThreat ||
         compat.sharesCommonWarEnemy) &&
-      (compat.score >= 28 ||
-        (compat.sharesCommonThreat && rel.score >= 15) ||
-        rel.score >= 25);
+      (compat.score >= 38 ||
+        (compat.sharesCommonThreat && rel.score >= 22) ||
+        rel.score >= 35) &&
+      (compat.sharesCommonWarEnemy ||
+        worldSeed === undefined ||
+        seededHash(worldSeed, `def_gate_${nextTick}_${actorId}_${peerId}`) < 0.28);
     const allianceReady =
       allianceCandidate &&
       evaluatePactGeopoliticalAcceptance({
@@ -378,41 +383,27 @@ export function evaluateAiDiplomacyAndOffers(params: {
         allianceType: 'DEFENSIVE', allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
         hasNonAggression: true, hasMilitaryAccess: true,
       });
-      diploNewsItem = {
-        title: `Bölgesel Savunma Paktı: ${actorNation.name} & ${peer.name}`,
-        description: compat.sharesCommonWarEnemy
-          ? `${actorNation.name} ve ${peer.name}, ortak savaş düşmanlarına karşı 5 yıllık savunma paktı kurdu.`
-          : compat.sharesCommonThreat
-          ? `${actorNation.name} ve ${peer.name}, ortak bölgesel tehditlere karşı 5 yıllık savunma paktı kurdu.`
-          : `${actorNation.name} ve ${peer.name}, bölgesel güç dengesini korumak amacıyla 5 yıllık ortak savunma paktı imzaladı.`,
-        type: 'COALITION',
-      };
       break;
     }
 
-    // 1B) Upgrade strong Defensive Pact to Offensive Coalition when interests align
+    // 1B) Upgrade strong Defensive Pact to Offensive Coalition only in shared war or overwhelming peacetime alignment
     if (
+      !isYearOneBraked &&
       !compat.blocked &&
       rel.allianceType === 'DEFENSIVE' &&
-      rel.score >= 45 &&
-      (compat.sharesCommonThreat ||
-        compat.sharesCommonWarEnemy ||
-        actorPersonality === 'CONQUEROR' ||
-        actorPersonality === 'REVANCHIST') &&
-      (worldSeed === undefined ||
-        seededHash(worldSeed, `off_upg_${nextTick}_${actorId}_${peerId}`) <
-          0.45)
+      (compat.sharesCommonWarEnemy ||
+        (rel.score >= 88 &&
+          compat.score >= 58 &&
+          compat.sharesCommonThreat &&
+          (actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST') &&
+          (worldSeed === undefined ||
+            seededHash(worldSeed, `off_upg_${nextTick}_${actorId}_${peerId}`) < 0.08)))
     ) {
       updatedRelations = makeRelUpdate(rKey, {
         ...rel, score: Math.min(100, rel.score + 8), isAllied: true,
         allianceType: 'OFFENSIVE', allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
         hasMilitaryAccess: true,
       });
-      diploNewsItem = {
-        title: `Saldırı Koalisyonu: ${actorNation.name} & ${peer.name}`,
-        description: `${actorNation.name} ile ${peer.name}, mevcut savunma paktını 5 yıllık ortak taarruz ittifakına yükseltti.`,
-        type: 'COALITION',
-      };
       break;
     }
 
@@ -422,7 +413,9 @@ export function evaluateAiDiplomacyAndOffers(params: {
       !rel.hasTradeAgreement &&
       !rel.hasEmbargo &&
       actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
-      rel.score >= (actorPersonality === 'MERCHANT' ? 0 : 6) &&
+      rel.score >= (actorPersonality === 'MERCHANT' ? 4 : 10) &&
+      (worldSeed === undefined ||
+        seededHash(worldSeed, `trade_gate_${nextTick}_${actorId}_${peerId}`) < 0.45) &&
       countActiveDiplomaticPacts(peerId, nations, relations).activeTradePacts <
         computeNationDiplomaticQuotas(peer, activeTerrs).maxTradePacts
     ) {
@@ -436,7 +429,9 @@ export function evaluateAiDiplomacyAndOffers(params: {
       neighborIds.has(peerId) &&
       !rel.hasNonAggression &&
       !rel.isAllied &&
-      rel.score >= 10
+      rel.score >= 12 &&
+      (worldSeed === undefined ||
+        seededHash(worldSeed, `nap_gate_${nextTick}_${actorId}_${peerId}`) < 0.45)
     ) {
       const peerTroops =
         precomputedTotalTroopsByNation?.get(peerId) ??
@@ -451,16 +446,17 @@ export function evaluateAiDiplomacyAndOffers(params: {
       }
     }
 
-    // 4) Organic Diplomatic Warming: compatible peers gradually warm relations so natural alliances emerge
+    // 4) Organic Diplomatic Warming: compatible peers gradually warm relations at measured pace
     if (
       !compat.blocked &&
       !rel.isAllied &&
       rel.score < 32 &&
-      (compat.score >= 12 ||
+      (!isYearOneBraked || compat.sharesCommonThreat) &&
+      (compat.score >= 18 ||
         compat.sharesCommonThreat ||
         compat.sharesCommonWarEnemy) &&
       (worldSeed === undefined ||
-        seededHash(worldSeed, `warm_${nextTick}_${actorId}_${peerId}`) < 0.42)
+        seededHash(worldSeed, `warm_${nextTick}_${actorId}_${peerId}`) < 0.24)
     ) {
       updatedRelations = makeRelUpdate(rKey, { ...rel, score: Math.min(100, rel.score + 1) });
       break;
@@ -608,12 +604,6 @@ export function evaluateAiDiplomacyAndOffers(params: {
           description: `${actorNation.name}, yükselen gerilim ve agresif genişleme nedeniyle devletimize ticaret ambargosu başlattı.`,
           type: 'COALITION',
         };
-      } else if (targetNat) {
-        diploNewsItem = {
-          title: `Ambargo: ${actorNation.name} → ${targetNat.name}`,
-          description: `${actorNation.name}, ${targetNat.name} devletine ekonomik yaptırım ve ticaret ambargosu uyguladı.`,
-          type: 'ECONOMY',
-        };
       }
     }
   }
@@ -751,7 +741,7 @@ export function evaluateAiAllyExpulsion(params: {
   updatedRelations: Record<string, DiplomaticRelation>;
   updatedTerritories?: Record<string, Territory>;
   updatedWars?: ActiveWar[];
-  newsItem: AiTurnResult['newsItem'];
+  newsItem?: AiTurnResult['newsItem'];
   playerAlert?: string;
 } | null {
   const {
@@ -887,15 +877,22 @@ export function evaluateAiAllyExpulsion(params: {
       ? 'öz vatan toprakları anlaşmazlığı'
       : 'çöken diplomatik ilişkiler';
 
+    const involvesPlayer =
+      peer.id === playerNationId || actorId === playerNationId;
+
     return {
       updatedRelations,
       ...(evac.evacuatedCount > 0 || occSettled ? { updatedTerritories: clonedTerrs } : {}),
       ...(warsModified ? { updatedWars: nextWars } : {}),
-      newsItem: {
-        title: `İttifaktan Çıkarma: ${actorNation.name} ✕ ${peer.name}`,
-        description: `${actorNation.name}, ${reasonText} nedeniyle ${peer.name} devletini tek taraflı olarak ittifaktan çıkardı!`,
-        type: 'COALITION',
-      },
+      ...(involvesPlayer
+        ? {
+            newsItem: {
+              title: `İttifaktan Çıkarma: ${actorNation.name} ✕ ${peer.name}`,
+              description: `${actorNation.name}, ${reasonText} nedeniyle ${peer.name} devletini tek taraflı olarak ittifaktan çıkardı!`,
+              type: 'COALITION' as const,
+            },
+          }
+        : {}),
       ...(peer.id === playerNationId
         ? {
             playerAlert: `⚠️ İTTİFAKTAN KOVULDUK: ${actorNation.name}, ${reasonText} nedeniyle devletimizi ittifaktan çıkardı!`,

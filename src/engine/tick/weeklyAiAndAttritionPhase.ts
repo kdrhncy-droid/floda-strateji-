@@ -631,9 +631,9 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     if (coalRes.formedCoalitions.length > 0) {
       ctx.nextRelations = coalRes.updatedRelations;
       for (const coal of coalRes.formedCoalitions) {
-        const membersStr = coal.memberNames.join(', ');
-        ctx.appendNews(`Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`, `${membersStr} devletleri, ${coal.hegemonName} devletinin yüksek agresif genişlemesine karşı ortak savunma koalisyonu imzaladı!`, 'COALITION');
         if (coal.isAgainstPlayer) {
+          const membersStr = coal.memberNames.join(', ');
+          ctx.appendNews(`Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`, `${membersStr} devletleri, ${coal.hegemonName} devletinin yüksek agresif genişlemesine karşı ortak savunma koalisyonu imzaladı!`, 'COALITION');
           ctx.toasts.push(`KOALİSYON PAKTI! Yüksek agresif genişlememiz nedeniyle ${membersStr} bize karşı ortak savunma koalisyonu kurdu!`);
         }
       }

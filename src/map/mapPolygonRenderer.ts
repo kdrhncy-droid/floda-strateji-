@@ -19,6 +19,10 @@ import { TRADE_CORRIDORS } from '../engine/straitsAndTradeEngine';
 import { renderClosedStraitMarkers } from './closedStraitMarkerRenderer';
 import { getEconomyInvestmentFillColor } from './economyInvestmentMapColors';
 import {
+  getEconomicEfficiencyFillColor,
+  getPopulationDensityFillColor,
+} from './efficiencyAndPopulationMapLayers';
+import {
   GeoCountryFeature,
   isTerritoryCoastal,
   relationKey,
@@ -214,6 +218,14 @@ export function resolveTerritoryFillColor(params: {
 
   if (mapMode === 'ECONOMIC') {
     return getEconomyInvestmentFillColor(t, owner, t.ownerId === playerNationId);
+  }
+
+  if (mapMode === 'ECONOMIC_EFFICIENCY') {
+    return getEconomicEfficiencyFillColor(t, owner);
+  }
+
+  if (mapMode === 'POPULATION_DENSITY') {
+    return getPopulationDensityFillColor(t);
   }
 
   if (mapMode === 'RESOURCES') {

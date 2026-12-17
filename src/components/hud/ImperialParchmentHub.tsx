@@ -600,7 +600,7 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
                                   }}
                                   className="px-2.5 py-1 rounded-md bg-[#cfa144] hover:bg-[#dfb55d] text-[#14100b] text-[10.5px] font-extrabold cursor-pointer"
                                 >
-                                  Mirasları Aç
+                                  Medeniyet Mirası
                                 </button>
                               )}
 
