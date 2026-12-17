@@ -230,20 +230,7 @@ export function executeTacticalOrderDomain(params: {
             w.attackers.includes(playerNationId) ||
             w.defenders.includes(playerNationId)
         );
-        if (remainingTerritories.length > 0) {
-          const nextCapital = remainingTerritories[0];
-          updatedNations = {
-            ...nations,
-            [playerNationId]: {
-              ...playerNation,
-              capitalTerritoryId: nextCapital.id,
-            },
-          };
-          updatedTerritories[nextCapital.id] = {
-            ...updatedTerritories[nextCapital.id],
-            isCapital: true,
-          };
-        } else if (!hasActivePlayerWar) {
+        if (remainingTerritories.length === 0 && !hasActivePlayerWar) {
           updatedNations = {
             ...nations,
             [playerNationId]: {

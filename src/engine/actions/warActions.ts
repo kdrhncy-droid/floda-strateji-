@@ -163,10 +163,14 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           cur.rebelledFromOwnerId === finalBattle.attackerNationId;
         const conqueredGarrison = Math.max(0, outcome.attackerSurvivingTroops);
         const conqueredUnits = fitUnitsToTargetTroops(finalBattle.attackerUnits, conqueredGarrison);
+        const restoresOwnCapital =
+          isRightfulOwner &&
+          nextNations[finalBattle.attackerNationId]?.capitalTerritoryId ===
+            finalBattle.territoryId;
         nextTerrs[finalBattle.territoryId] = {
           ...cur,
           ownerId: finalBattle.attackerNationId,
-          isCapital: false,
+          isCapital: restoresOwnCapital,
           fiefLordId: undefined,
           constructionQueue: [],
           recruitmentQueue: [],
@@ -223,16 +227,6 @@ export function resolveTacticalBattleOutcomeDomain(params: {
               vassalOf: null,
             };
           }
-        } else if (prevDefNation.capitalTerritoryId === finalBattle.territoryId) {
-          const newCap = remainingDefProvs[0];
-          nextNations[previousOwnerId] = {
-            ...prevDefNation,
-            capitalTerritoryId: newCap.id,
-          };
-          nextTerrs[newCap.id] = {
-            ...newCap,
-            isCapital: true,
-          };
         }
       }
     } else {

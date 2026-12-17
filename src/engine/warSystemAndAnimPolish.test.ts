@@ -14,6 +14,9 @@ import { runAiCoordinatedPincer } from './ai/aiWartimePincer';
 import { runAiWartimeNavalOps } from './ai/aiWartimeNaval';
 import { renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
 import { renderLiveBattleWidgets } from '../map/labels/battleWidgetRenderer';
+import { ensureNationValidCapital } from './capitalRelocationEngine';
+import { resolvePeaceConferenceDomain } from './actions/peaceConferenceAction';
+import { applyEnemyPeaceDictateDomain } from './ai/aiPeaceSettlements';
 
 const emptyUnits = { infantry: 0, armor: 0, airDrone: 0 };
 
@@ -367,4 +370,178 @@ test('upgraded land battle clash VFX and animated battle widgets render cleanly 
   });
   assert.ok(spy2.ops.includes('rotate') && spy2.ops.includes('fillRect'), 'animated battle widget should render crossed swords and clash bar');
   assert.equal(emptyUnits.infantry, 0);
+});
+
+test('wartime capital occupation does NOT relocate capital; recapture or white peace restores it, while peace annexation relocates it', () => {
+  const nations = {
+    P: mkFaz3Nation('P', { capitalTerritoryId: 'ANK', treasury: 2000, manpower: 5000 }),
+    ENM: mkFaz3Nation('ENM', { capitalTerritoryId: 'ECAP', treasury: 2000, manpower: 5000 }),
+  };
+  const war: ActiveWar = {
+    id: 'W_CAP',
+    name: 'Capital Test War',
+    attackerId: 'ENM',
+    defenderId: 'P',
+    attackers: ['ENM'],
+    defenders: ['P'],
+    attackerWarScore: 0,
+    startedTick: 0,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+  };
+  const territories: Record<string, Territory> = {
+    ANK: makeProv('ANK', 'P', 0, ['IST', 'ECAP'], {
+      name: 'Ankara',
+      isCapital: true,
+      baseGdp: 50,
+      siege: {
+        territoryId: 'ANK',
+        attackerId: 'ENM',
+        defenderId: 'P',
+        attackerTroops: 5000,
+        attackerUnits: { infantry: 5000, armor: 0, airDrone: 0 },
+        progress: 99,
+        wallIntegrity: 30,
+        startedTick: 1,
+      },
+    }),
+    IST: makeProv('IST', 'P', 4000, ['ANK', 'IZM'], { name: 'İstanbul', baseGdp: 90 }),
+    IZM: makeProv('IZM', 'P', 2000, ['IST'], { name: 'İzmir', baseGdp: 40 }),
+    ECAP: makeProv('ECAP', 'ENM', 3000, ['ANK'], { name: 'Düşman Başkenti', isCapital: true }),
+  };
+
+  // 1. Enemy captures player's capital in a siege (run on day 7 boundary so weekly pass runs too!)
+  const afterFall = computeGameTick({
+    tick: 6,
+    hour: 22,
+    hoursStep: 4,
+    speed: 1,
+    gameMode: 'STANDARD_2026',
+    playerNationId: 'P',
+    nations,
+    territories,
+    relations: {},
+    wars: [war],
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    diplomaticEnvoys: [],
+    settings: DEFAULT_GAME_SETTINGS,
+  });
+
+  assert.equal(afterFall.territories.ANK.ownerId, 'ENM');
+  assert.equal(afterFall.territories.ANK.isOccupied, true);
+  assert.equal(afterFall.nations.P.capitalTerritoryId, 'ANK', 'wartime occupation must NOT relocate capitalTerritoryId');
+  assert.equal(Boolean(afterFall.territories.IST.isCapital), false, 'other cities must NOT become capital during war');
+  assert.equal(Boolean(afterFall.territories.IZM.isCapital), false);
+
+  // Weekly capital safety pass must also keep the occupied capital intact
+  const weeklyCheck = ensureNationValidCapital(afterFall.nations.P, afterFall.territories);
+  assert.equal(weeklyCheck.nation.capitalTerritoryId, 'ANK');
+  assert.equal(weeklyCheck.territoriesChanged, null);
+
+  // 2. Recapturing our own capital during war restores isCapital: true on ANK
+  const recaptureSetup: Record<string, Territory> = {
+    ...afterFall.territories,
+    ANK: {
+      ...afterFall.territories.ANK,
+      garrison: 0,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
+      siege: {
+        territoryId: 'ANK',
+        attackerId: 'P',
+        defenderId: 'ENM',
+        attackerTroops: 4000,
+        attackerUnits: { infantry: 4000, armor: 0, airDrone: 0 },
+        progress: 99,
+        wallIntegrity: 20,
+        startedTick: 8,
+      },
+    },
+  };
+  const afterRecapture = computeGameTick({
+    tick: 9,
+    hour: 4,
+    hoursStep: 4,
+    speed: 1,
+    gameMode: 'STANDARD_2026',
+    playerNationId: 'P',
+    nations: afterFall.nations,
+    territories: recaptureSetup,
+    relations: afterFall.relations,
+    wars: afterFall.wars,
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    diplomaticEnvoys: [],
+    settings: DEFAULT_GAME_SETTINGS,
+  });
+  assert.equal(afterRecapture.territories.ANK.ownerId, 'P');
+  assert.equal(afterRecapture.territories.ANK.isOccupied, false);
+  assert.equal(afterRecapture.territories.ANK.isCapital, true, 'recapturing own capital must restore isCapital');
+  assert.equal(afterRecapture.nations.P.capitalTerritoryId, 'ANK');
+
+  // 3. White peace while ANK is occupied restores ANK with isCapital: true and keeps capitalTerritoryId = ANK
+  const whitePeaceRes = resolvePeaceConferenceDomain({
+    request: { warId: 'W_CAP', mode: 'WHITE_PEACE', demandedTerritoryIds: [] },
+    playerNationId: 'P',
+    tick: 12,
+    gameMode: 'STANDARD_2026',
+    nations: afterFall.nations,
+    territories: afterFall.territories,
+    relations: afterFall.relations,
+    wars: [{ ...afterFall.wars[0], attackerWarScore: -60 }],
+    newsEvents: [],
+  });
+  assert.equal(whitePeaceRes.territories?.ANK.ownerId, 'P');
+  assert.equal(whitePeaceRes.territories?.ANK.isCapital, true, 'returning non-annexed capital in peace must restore isCapital');
+  assert.equal(whitePeaceRes.nations?.P.capitalTerritoryId, 'ANK');
+
+  // 4. Peace surrender permanently ceding occupied ANK relocates player capital to strongest remaining city (IST)
+  const surrenderRes = resolvePeaceConferenceDomain({
+    request: { warId: 'W_CAP', mode: 'SURRENDER', demandedTerritoryIds: [] },
+    playerNationId: 'P',
+    tick: 12,
+    gameMode: 'STANDARD_2026',
+    nations: afterFall.nations,
+    territories: afterFall.territories,
+    relations: afterFall.relations,
+    wars: afterFall.wars,
+    newsEvents: [],
+  });
+  assert.equal(surrenderRes.territories?.ANK.ownerId, 'ENM');
+  assert.equal(surrenderRes.territories?.ANK.isOccupied, false);
+  assert.equal(surrenderRes.nations?.P.capitalTerritoryId, 'IST', 'peace annexation of capital must relocate capital to strongest remaining city');
+  assert.equal(surrenderRes.territories?.IST.isCapital, true);
+
+  // 5. Enemy peace dictate permanently annexing ANK also relocates player capital in the treaty
+  const dictateRes = applyEnemyPeaceDictateDomain({
+    offer: {
+      id: 'dict_cap',
+      warId: 'W_CAP',
+      winnerNationId: 'ENM',
+      warName: 'Capital Test War',
+      annexedTerritoryIds: ['ANK'],
+      annexedTerritoryNames: ['Ankara'],
+      playerRemainingProvincesAfter: 2,
+      createdTick: 14,
+      goldReparations: 200,
+      vassalizePlayer: false,
+    },
+    playerNationId: 'P',
+    tick: 14,
+    gameMode: 'STANDARD_2026',
+    nations: afterFall.nations,
+    territories: afterFall.territories,
+    relations: afterFall.relations,
+    wars: afterFall.wars,
+    movements: [],
+    battles: [],
+    newsEvents: [],
+  });
+  assert.equal(dictateRes.territories.ANK.ownerId, 'ENM');
+  assert.equal(dictateRes.nations.P.capitalTerritoryId, 'IST');
+  assert.equal(dictateRes.territories.IST.isCapital, true);
 });

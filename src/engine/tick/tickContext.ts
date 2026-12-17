@@ -585,7 +585,7 @@ export function createTickContext(input: GameTickInput): TickContext {
       ctx.writeTerritory(target.id, {
         ...target,
         ownerId: conquerorId,
-        isCapital: false,
+        isCapital: isRightfulOwner && ctx.nextNations[conquerorId]?.capitalTerritoryId === target.id,
         rebelHeld: undefined,
         rebelHeldSinceTick: undefined,
         garrison: survivors,

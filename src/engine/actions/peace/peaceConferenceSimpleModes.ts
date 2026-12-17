@@ -12,6 +12,7 @@ import {
 import { AiAggressivenessLevel } from '../../gameSettings';
 import { getRealisticGeopoliticsModifiers } from '../../realisticGeopolitics';
 import { PEACE_TRUCE_TICKS } from '../../core/diplomacyHelpers';
+import { ensureNationValidCapital } from '../../capitalRelocationEngine';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
   DomainActionPatch,
@@ -295,11 +296,28 @@ export function resolveSurrenderMode(
   );
 
   const indemnity = Math.round(Math.max(150, playerNation.treasury * 0.3));
-  nextNations[playerNationId] = {
+  const remainingPlayerProvs = Object.values(nextTerritories).filter(
+    (t) => t && t.ownerId === playerNationId
+  );
+  const stillOccupiedByOthers = Object.values(nextTerritories).some(
+    (t) => t && t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId
+  );
+  const playerEliminated = remainingPlayerProvs.length === 0 && !stillOccupiedByOthers;
+
+  let nextPlayerNation: Nation = {
     ...nextNations[playerNationId],
     treasury: Math.max(0, nextNations[playerNationId].treasury - indemnity),
     stability: Math.max(15, nextNations[playerNationId].stability - 10),
+    isEliminated: playerEliminated,
   };
+  if (!playerEliminated) {
+    const capCheck = ensureNationValidCapital(nextPlayerNation, nextTerritories);
+    nextPlayerNation = capCheck.nation;
+    if (capCheck.territoriesChanged) {
+      Object.assign(nextTerritories, capCheck.territoriesChanged);
+    }
+  }
+  nextNations[playerNationId] = nextPlayerNation;
   nextNations[enemyNationId] = {
     ...nextNations[enemyNationId],
     treasury: nextNations[enemyNationId].treasury + indemnity,

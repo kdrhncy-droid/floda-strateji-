@@ -536,21 +536,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         );
       }
     } else {
-      const sovereign = ctx.nextNations[ev.ownerId];
-      if (sovereign && sovereign.capitalTerritoryId === ev.territoryId) {
-        const remaining = Object.values(ctx.nextTerritories)
-          .filter((t) => t && t.ownerId === ev.ownerId && !t.rebelHeld)
-          .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
-        if (remaining.length > 0) {
-          const newCap = remaining[0];
-          ctx.writeNation(ev.ownerId, {
-            ...sovereign,
-            capitalTerritoryId: newCap.id,
-          });
-          ctx.writeTerritory(newCap.id, { ...newCap, isCapital: true });
-        }
-      }
-
       if (isPlayerRelevantRebellion) {
         ctx.appendNews(
           ev.spread

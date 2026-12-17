@@ -424,7 +424,8 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
           ctx.removeIncomingOffersFromNation(previousOwnerId);
         }
       } else if (prevNation.capitalTerritoryId === terr.id) {
-        const newCap = remainingPrevProvs[0];
+        // Keep the nation's de-jure capital intact during wartime occupation;
+        // capital only relocates if permanently annexed in a peace treaty.
         ctx.nextWars = ctx.nextWars.map((war) => {
           const involved =
             war.attackers.includes(previousOwnerId) ||
@@ -437,14 +438,6 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
               [previousOwnerId]: terr.id,
             },
           };
-        });
-        ctx.writeNation(previousOwnerId, {
-          ...prevNation,
-          capitalTerritoryId: newCap.id,
-        });
-        ctx.writeTerritory(newCap.id, {
-          ...newCap,
-          isCapital: true,
         });
       }
     }

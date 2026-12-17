@@ -697,8 +697,8 @@ test('manual retreat preserves troops, units, ownership, capitals and war score 
     assert.equal(state.territories.target.ownerId, 'A');
     assert.equal(state.territories.target.garrison, 600);
     assert.equal(state.territories.target.isCapital, false);
-    assert.equal(state.territories['b-home'].isCapital, true);
-    assert.equal(state.nations.B.capitalTerritoryId, 'b-home');
+    assert.equal(state.territories['b-home'].isCapital, false);
+    assert.equal(state.nations.B.capitalTerritoryId, 'target');
     assert.equal(state.wars[0].attackerWarScore, 28);
   } finally {
     useGameStore.setState(original, true);

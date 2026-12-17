@@ -12,6 +12,7 @@ import {
   purgeEliminatedNationDiplomacy,
   relationKey,
 } from '../../core/diplomacyHelpers';
+import { ensureNationValidCapital } from '../../capitalRelocationEngine';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import { getUnitCompositionTotal, scaleUnits } from '../../core/unitHelpers';
 import {
@@ -351,20 +352,14 @@ export function resolvePeaceDemandsMode(
       ...nextNations[enemyNationId],
       isEliminated: true,
     };
-  } else if (
-    nextTerritories[enemy.capitalTerritoryId]?.ownerId !== enemyNationId
-  ) {
-    const newCap = stillOwnedByEnemy[0];
-    if (newCap) {
-      nextNations[enemyNationId] = {
-        ...nextNations[enemyNationId],
-        isEliminated: false,
-        capitalTerritoryId: newCap.id,
-      };
-      nextTerritories[newCap.id] = {
-        ...newCap,
-        isCapital: true,
-      };
+  } else {
+    const capCheck = ensureNationValidCapital(
+      { ...nextNations[enemyNationId], isEliminated: false },
+      nextTerritories
+    );
+    nextNations[enemyNationId] = capCheck.nation;
+    if (capCheck.territoriesChanged) {
+      Object.assign(nextTerritories, capCheck.territoriesChanged);
     }
   }
 

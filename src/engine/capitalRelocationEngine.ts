@@ -379,6 +379,16 @@ export function ensureNationValidCapital(
     return { nation, territoriesChanged: null };
   }
 
+  // Keep the nation's de-jure capital intact while it is only under wartime occupation;
+  // it should only relocate if permanently annexed in a peace treaty.
+  if (
+    currentCap &&
+    currentCap.isOccupied &&
+    (currentCap.occupiedFromId ?? currentCap.coreOwnerId) === nation.id
+  ) {
+    return { nation, territoriesChanged: null };
+  }
+
   const owned = Object.values(territories).filter(
     (t) => t && t.ownerId === nation.id
   );

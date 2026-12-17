@@ -78,9 +78,14 @@ export function restoreOccupiedTerritoryToOwner(
       ? terr.units
       : { infantry: restoredGarrison, armor: 0, airDrone: 0 };
 
+  const rightfulNation = nextNations[rightfulOwnerId];
+  const isReturningCapital = Boolean(
+    rightfulNation && rightfulNation.capitalTerritoryId === terr.id
+  );
   nextTerritories[terr.id] = {
     ...terr,
     ownerId: rightfulOwnerId,
+    isCapital: isReturningCapital || terr.isCapital,
     isOccupied: false,
     occupiedById: undefined,
     occupiedFromId: undefined,
@@ -89,7 +94,6 @@ export function restoreOccupiedTerritoryToOwner(
     units: restoredUnits,
   };
 
-  const rightfulNation = nextNations[rightfulOwnerId];
   if (rightfulNation) {
     const capOwned =
       nextTerritories[rightfulNation.capitalTerritoryId]?.ownerId ===

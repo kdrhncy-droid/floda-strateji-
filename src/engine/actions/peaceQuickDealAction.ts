@@ -21,6 +21,7 @@ import {
   evaluateWorldCoalitionAt100AE,
   purgeEliminatedNationDiplomacy,
 } from "../core/diplomacyHelpers";
+import { ensureNationValidCapital } from "../capitalRelocationEngine";
 import {
   DomainActionPatch,
   prependNews,
@@ -322,20 +323,12 @@ export function resolvePeaceDealDomain(params: {
         ...nextNations[enemyId],
         isEliminated: true,
       };
-    } else if (
-      stillOwned.length > 0 &&
-      nextNations[enemyId] &&
-      nextTerritories[nextNations[enemyId].capitalTerritoryId]?.ownerId !== enemyId
-    ) {
-      const newCap = stillOwned[0];
-      nextNations[enemyId] = {
-        ...nextNations[enemyId],
-        capitalTerritoryId: newCap.id,
-      };
-      nextTerritories[newCap.id] = {
-        ...newCap,
-        isCapital: true,
-      };
+    } else if (stillOwned.length > 0 && nextNations[enemyId]) {
+      const capCheck = ensureNationValidCapital(nextNations[enemyId], nextTerritories);
+      nextNations[enemyId] = capCheck.nation;
+      if (capCheck.territoriesChanged) {
+        Object.assign(nextTerritories, capCheck.territoriesChanged);
+      }
     }
 
     const aeCalc = calculateProjectedPeaceAE({
