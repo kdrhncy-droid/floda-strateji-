@@ -234,14 +234,20 @@ export function buildTargetNationIntelDossier(params: {
   };
 
   if (tier >= 1) {
+    // P0 (2026-12-17): wars → activeMovements ve navalFleets → wars yuvaları
+    // karışmıştı; filolar "savaş" listesine girip evaluateActiveStraits/isAtWar
+    // içinde `w.attackers` erişimiyle TypeError'a yol açıyordu. Doğru çağrı:
+    // hareketler boş, savaşlar kendi yuvasında, filolar options üzerinden.
     const econ = calculateNationEconomy(
       targetNation,
       territories,
       nations,
       relations,
+      [],
       wars,
-      navalFleets,
-      gameMode
+      gameMode,
+      [],
+      { navalFleets }
     );
     const grossDailyIncome = Number(
       (
@@ -259,16 +265,16 @@ export function buildTargetNationIntelDossier(params: {
     );
     let activeFocusTitle: string | null = null;
     let activeFocusProgressPct: number | null = null;
-    if (targetNation.nationalFocus?.activeFocusId) {
+    // Nation'daki doğru alan `activeNationalFocus` (eski `nationalFocus` alanı yoktu).
+    const activeFocus = targetNation.activeNationalFocus;
+    if (activeFocus?.focusId) {
       const catalog = getUniversalFocusCatalog(gameMode);
-      const found = catalog.find(
-        (f) => f.id === targetNation.nationalFocus?.activeFocusId
-      );
-      activeFocusTitle = found?.title ?? targetNation.nationalFocus.activeFocusId;
-      const total = Math.max(1, targetNation.nationalFocus.totalDays || 1);
+      const found = catalog.find((f) => f.id === activeFocus.focusId);
+      activeFocusTitle = found?.title ?? activeFocus.focusId;
+      const total = Math.max(1, activeFocus.durationDays || 1);
       activeFocusProgressPct = Math.min(
         100,
-        Math.round(((targetNation.nationalFocus.progressDays || 0) / total) * 100)
+        Math.round(((activeFocus.progressDays || 0) / total) * 100)
       );
     }
     dossier.tier1 = {
@@ -329,10 +335,11 @@ export function buildTargetNationIntelDossier(params: {
   }
 
   if (tier >= 3) {
+    // Savunma zinciri: bozuk/eksik kayıtlarda `attackers` yoksa çökme yerine sayılır.
     const activeWarCount = wars.filter(
       (w) =>
-        w.attackers.includes(targetNation.id) ||
-        w.defenders.includes(targetNation.id)
+        w.attackers?.includes(targetNation.id) ||
+        w.defenders?.includes(targetNation.id)
     ).length;
     const allyCount = Object.values(relations).filter(
       (r) =>

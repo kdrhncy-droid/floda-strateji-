@@ -138,11 +138,11 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'university': {
-      summaryText = `+%24 Bilim · +%12 Araştırma Tavanı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      summaryText = `+%24 Bilim · +0,75 Maks Tek. Tavanı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'observatory': {
-      summaryText = `+%22 Bilim · +%15 Araştırma Tavanı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      summaryText = `+%22 Bilim · +%8 Kalkınma · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
     }
     case 'courthouse': {
@@ -204,9 +204,9 @@ export const BUILDING_CLEAR_HIGHLIGHTS: Record<BuildingType, string[]> = {
   airDefenseComplex: ['+%22 Şehir Savunması', '-%5 Asker Kaybı'],
   school: ['+%10 Bilim Üretimi', '+%5 Eyalet Kalkınması'],
   highSchool: ['+%16 Bilim Üretimi', '+%8 Şehir Üretimi'],
-  university: ['+%24 Bilim Üretimi', '+%12 Araştırma Tavanı'],
-  observatory: ['+%22 Bilim Üretimi', '+%15 Araştırma Tavanı'],
-  researchCenter: ['+%30 Bilim Üretimi', '+%18 Araştırma Tavanı', '+%12 Medeniyet Mirası'],
+  university: ['+%24 Bilim Üretimi', '+%8 Kalkınma'],
+  observatory: ['+%22 Bilim Üretimi', '+%8 Kalkınma'],
+  researchCenter: ['+%30 Bilim Üretimi', '+%12 Medeniyet Mirası'],
   capitalPalace: ['+%25 Medeniyet Mirası', '-%15 İdare Gideri'],
   courthouse: ['-%12 İdare Gideri', '+%5 Kalkınma'],
   policeStation: ['+%8 Vergi Verimi', '+%4 Kalkınma'],
@@ -275,7 +275,7 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
   militaryAcademy: 'Komuta kalitesi, muharebe gücü ve insan gücü',
   industrialComplex: 'İleri sanayi üretimi, teknokent ve bilim',
   centralBankBranch: 'Vergi verimliliği ve ticaret',
-  researchCenter: 'İleri Ar-Ge üretimi, bilim tavanı ve miras',
+  researchCenter: 'İleri Ar-Ge üretimi, bilim ve miras',
   diplomaticEmbassy: 'Diplomasi, medeniyet mirası ve idari verim',
 };
 
@@ -291,7 +291,7 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   school: 'Teknoloji araştırması için günlük bilim puanı üretir ve eyaletin kalkınma hızını artırır.',
   highSchool: 'Günlük bilim puanını yükseltir ve nitelikli iş gücü sayesinde şehir ekonomisini güçlendirir.',
   university: 'Teknoloji araştırmaları için yüksek günlük bilim puanı ve her ay düzenli Medeniyet Mirası kazandırır.',
-  observatory: 'Günlük bilim puanını artırır, aylık araştırma tavanını yükseltir ve Medeniyet Mirası sağlar.',
+  observatory: 'Günlük bilim puanını artırır, Medeniyet Mirası kazandırır ve eyalet kalkınmasına katkı sağlar.',
   capitalPalace: 'Yalnızca başkentte kurulur. Her ay yüksek Medeniyet Mirası üretir, idare giderini azaltır ve diğer şehir binalarının azami kapasitesini genişletir.',
   monument: 'Her ay düzenli Medeniyet Mirası puanı üretir ve şehir refahına katkı sağlar.',
   nationalMuseum: 'Her ay yüksek Medeniyet Mirası puanı kazandırır ve günlük bilim üretimine destek olur.',
@@ -308,7 +308,7 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   militaryAcademy: 'Ordunun muharebe gücünü ve insan gücü tavanını yükseltir; şehirdeki garnizonun bakım masrafını düşürür.',
   industrialComplex: 'Yüksek kapasiteli modern üretim hatları kurarak şehir ekonomisini, teçhizat üretimini ve günlük bilimi güçlü biçimde büyütür.',
   centralBankBranch: 'Şehirdeki vergi ve ticaret gelirini ciddi oranda artırır.',
-  researchCenter: 'Ülkenin en yüksek günlük bilim puanını ve araştırma tavanı artışını üretir; ayrıca aylık Medeniyet Mirası kazandırır.',
+  researchCenter: 'Ülkenin en yüksek günlük bilim puanını üretir ve aylık Medeniyet Mirası kazandırır.',
   diplomaticEmbassy: 'Aylık Medeniyet Mirası üretimini artırır ve yönetim giderlerini düşürür.',
 };
 

@@ -607,7 +607,7 @@ export interface NationResearchProfile {
   capBreakdown: {
     baseCap: number;
     capitalLevelBonus: number;
-    buildingsAndReformsBonus: number;
+    reformsAndTechBonus: number;
     advantageBonus: number;
     startingTierBonus: number;
     difficultyBonus: number;
@@ -643,7 +643,6 @@ export function calculateNationResearchProfile(params: {
   let rawBuildingOutput = 0;
   let devScoreSum = 0;
   let unassimilatedCount = 0;
-  let advancedScienceBuildings = 0;
   let resourceResearchFlat = 0;
   const claimedResources = new Set<string>();
 
@@ -666,10 +665,6 @@ export function calculateNationResearchProfile(params: {
       ((bld.university || 0) * 26 + (bld.observatory || 0) * 30 + (bld.highSchool || 0) * 16 +
         (bld.school || 0) * 10 + (bld.nationalMuseum || 0) * 12 + (bld.monument || 0) * 2 +
         (bld.capitalPalace || 0) * 8) * assimEff + advBldRes.rawOutput;
-
-    advancedScienceBuildings +=
-      ((bld.university || 0) + (bld.observatory || 0) + (bld.nationalMuseum || 0) * 0.5 +
-        (bld.highSchool || 0) * 0.5) * assimEff + advBldRes.advancedCount;
 
     const totalBldLevels =
       (bld.factory || 0) + (bld.tradeHub || 0) + (bld.university || 0) + (bld.observatory || 0) +
@@ -840,9 +835,11 @@ export function calculateNationResearchProfile(params: {
       ? 84
       : 92;
   const capitalLevelBonus = capitalLevel * 9;
-  const buildingsAndReformsBonus = Number(
+  // Tavan kısıtı (2026-12-17): bilim binaları aylık araştırma TAVANI vermiyor —
+  // hız/çıktı (rawBuildingOutput) vermeye devam ediyorlar. Tavanda yalnız
+  // reform + açık bilim teknolojisi sayısı + avantaj + miras + başkent payı var.
+  const reformsAndTechBonus = Number(
     (
-      Math.min(54, advancedScienceBuildings * 6.5) +
       (enactedReforms.includes('ref_welfare_state') ? 18 : 0) +
       Math.min(66, unlockedSciCount * 7.5)
     ).toFixed(1)
@@ -860,7 +857,7 @@ export function calculateNationResearchProfile(params: {
         320,
         baseCap +
           capitalLevelBonus +
-          buildingsAndReformsBonus +
+          reformsAndTechBonus +
           advantageBonus +
           startingTierBonus +
           difficultyBonus
@@ -896,7 +893,7 @@ export function calculateNationResearchProfile(params: {
     capBreakdown: {
       baseCap,
       capitalLevelBonus,
-      buildingsAndReformsBonus,
+      reformsAndTechBonus,
       advantageBonus,
       startingTierBonus,
       difficultyBonus,

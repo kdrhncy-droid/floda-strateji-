@@ -718,8 +718,10 @@ export function computeCivilizationLegacyModifiers(
     researchSpeedMult: Number(
       ((innoSpeedMap[inno] ?? 1) + extLeg.extraResearchSpeedDelta + courtMods.researchSpeedPct / 100).toFixed(3)
     ),
-    researchCapBonus:
-      (innoCapMap[inno] ?? 0) + resInvTier * 6 + capitalInvTier * 5,
+    // Tavan kısıtı (2026-12-17): yatırım kalemleri aylık araştırma TAVANI vermiyor;
+    // tavan katkısını yalnız İnovasyon mirası veriyor. Yatırım hız (+3,5/ay Bilim)
+    // ve başkent/başka etkiler vermeye devam ediyor.
+    researchCapBonus: innoCapMap[inno] ?? 0,
     productionTradeBonusPct: prodTradePct,
     productionMult: Number((1 + prodTradePct / 100).toFixed(4)),
     tradeMult: Number((1 + prodTradePct / 100).toFixed(4)),
