@@ -22,6 +22,12 @@ import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
 import { formatGameDate, getOrCreateRelation } from '../simulationEngine';
 import { relationKey } from '../worldBuilder';
 import { AiTurnResult } from './aiSharedUtils';
+import {
+  canFullAnnexTargetBySize, computeDictateTargetMaxProvs, countUnoccupiedOwnedProvinces,
+  FULL_ANNEX_MIN_PROVINCE_RATIO, WW2_1934_PEACE_THRESHOLD_MULT,
+} from './peaceGuardrails';
+
+export { canFullAnnexTargetBySize, FULL_ANNEX_MIN_PROVINCE_RATIO, WW2_1934_PEACE_THRESHOLD_MULT };
 
 /**
  * Step 0: Evaluates AI War Leader peace settlements (both pure AI-vs-AI wars AND
@@ -42,16 +48,8 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   aiAggressiveness?: AiAggressivenessLevel;
 }): AiTurnResult | null {
   const {
-    actorId,
-    playerNationId,
-    nextTick,
-    nations,
-    territories,
-    relations,
-    wars,
-    gameMode,
-    campaignDifficulty,
-    aiAggressiveness,
+    actorId, playerNationId, nextTick, nations, territories, relations, wars,
+    gameMode, campaignDifficulty, aiAggressiveness,
   } = params;
 
   const aiLedWar = wars.find((w) => {
@@ -80,17 +78,22 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   const absScore = Math.max(Math.abs(aiLedWar.attackerWarScore), maxTerrScore);
 
   const realisticMods = getRealisticGeopoliticsModifiers(campaignDifficulty, aiAggressiveness);
-  const minWhitePeaceScore =
-    PEACE_WHITE_PEACE_MIN_SCORE + Math.max(0, Math.round(realisticMods.peaceResistanceBonus * 0.5));
+  const eraThresholdMult = gameMode === 'WW2_1934' ? WW2_1934_PEACE_THRESHOLD_MULT : 1;
+  const minWhitePeaceScore = Math.min(
+    85,
+    Math.round(PEACE_WHITE_PEACE_MIN_SCORE * eraThresholdMult) +
+      Math.max(0, Math.round(realisticMods.peaceResistanceBonus * 0.5))
+  );
+  const decisiveScoreThreshold = Math.min(90, Math.round(45 * eraThresholdMult));
 
-  // Strict >=25/100 White Peace rule (higher in Realistic/Legendary): NO nation may conclude peace below minimum score!
+  // Strict >=25/100 White Peace rule (scaled 1.25x in WW2_1934 and higher in Realistic/Legendary)
   if (absScore < minWhitePeaceScore && !attBudget.capitalMainlandControlled && !defBudget.capitalMainlandControlled) {
     return null;
   }
 
   const isDecisive =
     (warDuration >= 40 && (attBudget.canDemandTerritory || defBudget.canDemandTerritory)) ||
-    (warDuration >= 40 && absScore >= 45) ||
+    (warDuration >= 40 && absScore >= decisiveScoreThreshold) ||
     (warDuration >= 95 && absScore >= minWhitePeaceScore);
   const isExhaustedStalemate =
     warDuration >= 130 && absScore >= minWhitePeaceScore;
@@ -201,16 +204,19 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       }
     }
 
-    // Hibrit Barış: at 100% occupation the AI may swallow a <=32-province nation whole; huge
-    // empires are only ever taken in budget-sized chunks (never whole in a single war).
+    const winnerProvCount = countUnoccupiedOwnedProvinces(territories, winner.id);
+
+    // Hibrit Barış + §4.5 tam ilhak kalkanı: at 100% occupation the AI may swallow a <=32-province
+    // nation whole ONLY when the victor holds >= 2x the target's provinces (micro-states <=1 prov exempt).
     const aiMayFullAnnex =
       winnerBudgetInfo.canFullAnnexUnconditionally &&
-      loserTotalProvinces <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES;
+      loserTotalProvinces <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES &&
+      canFullAnnexTargetBySize(winnerProvCount, loserTotalProvinces);
     const maxProvsByScore =
       winnerTerrBalance >= 95
         ? aiMayFullAnnex
           ? uniqueCandidates.length
-          : Math.min(uniqueCandidates.length - 1, Math.floor(uniqueCandidates.length * 0.6))
+          : Math.max(1, Math.min(uniqueCandidates.length - 1, Math.floor(uniqueCandidates.length * 0.6)))
         : winnerBudgetInfo.canDemandTerritory
         ? Math.min(6, uniqueCandidates.length)
         : 0;
@@ -219,9 +225,6 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       winnerBudgetInfo.canDemandTerritory
         ? winnerBudgetInfo.availableBudget
         : 0;
-    const winnerProvCount = Object.values(territories).filter(
-      (t) => t && t.ownerId === winner.id && !t.isOccupied
-    ).length;
     let spentPeaceScore = 0;
 
     // Strict 90% territory rule: NO nation (AI or player) may annex territory below 90% occupied balance
@@ -231,6 +234,9 @@ export function evaluateAiVsAiPeaceSettlement(params: {
     ) {
       for (const cand of uniqueCandidates) {
         if (demandedIds.length >= maxProvsByScore) break;
+        if (!aiMayFullAnnex && loserTotalProvinces > 1 && demandedIds.length + 1 >= loserTotalProvinces) {
+          break;
+        }
         const isOccByWinnerSide =
           Boolean(cand.isOccupied) && winningSideIds.has(cand.ownerId);
         const provPeaceCost = calculateProvincePeaceScoreCost(
@@ -241,6 +247,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
             victorNation: winner,
             victorProvinceCount: Math.max(1, winnerProvCount),
             defeatedProvinceCount: Math.max(1, loserTotalProvinces),
+            gameMode,
           }
         );
         if (spentPeaceScore + provPeaceCost > availablePeaceBudget) {
@@ -701,12 +708,16 @@ export function buildEnemyPeaceDictateOffer(params: {
       ? 72
       : 68;
 
-  const targetMaxProvs =
-    winnerPersonality === 'CONQUEROR' || winnerPersonality === 'REVANCHIST'
-      ? playerHomelandProvs.length
-      : winnerPersonality === 'MERCHANT'
-      ? Math.max(1, Math.min(3, Math.ceil(playerHomelandProvs.length * 0.45)))
-      : Math.max(1, Math.min(2, Math.ceil(playerHomelandProvs.length * 0.35)));
+  const winnerProvCount = countUnoccupiedOwnedProvinces(territories, winnerNationId);
+  const mayFullAnnexPlayer =
+    playerHomelandProvs.length <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES &&
+    canFullAnnexTargetBySize(winnerProvCount, playerHomelandProvs.length);
+  const targetMaxProvs = computeDictateTargetMaxProvs({
+    winnerPersonality,
+    playerHomelandCount: playerHomelandProvs.length,
+    mayFullAnnexPlayer,
+    gameMode,
+  });
 
   const annexedIds: string[] = [];
   for (const cand of sortedCandidates) {

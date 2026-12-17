@@ -41,7 +41,6 @@ export function runAiCoordinatedPincer(input: AiCoordinatedPincerInput): boolean
     activeBattleIds,
     marchingFromKeys,
     scoreEnemyTarget,
-    scaleUnitComp,
     writeTerritory,
     recordNewMovement,
   } = input;
@@ -60,7 +59,6 @@ export function runAiCoordinatedPincer(input: AiCoordinatedPincerInput): boolean
       continue;
     }
     const minDonorGarrison = isEnemyMopUp ? 1600 : 2200;
-    const donorReserve = isEnemyMopUp ? 750 : 900;
     const adjDonors = enemyHoldout.neighbors
       .map((nId) => nextTerritories[nId])
       .filter(
@@ -76,7 +74,7 @@ export function runAiCoordinatedPincer(input: AiCoordinatedPincerInput): boolean
     if (adjDonors.length < 2) continue;
 
     const pooledSendable = adjDonors.reduce(
-      (sum, d) => sum + Math.max(0, d.garrison - donorReserve),
+      (sum, d) => sum + Math.max(0, d.garrison),
       0
     );
     const holdoutTerrainFactor = isEnemyMopUp
@@ -96,13 +94,13 @@ export function runAiCoordinatedPincer(input: AiCoordinatedPincerInput): boolean
 
     if (pooledSendable >= requiredPincerTroops) {
       for (const donor of adjDonors.slice(0, 3)) {
-        const sendAmt = Math.max(0, donor.garrison - donorReserve);
+        const sendAmt = Math.max(0, Math.floor(donor.garrison));
         if (sendAmt < 600) continue;
-        const ratio = sendAmt / Math.max(1, donor.garrison);
         writeTerritory(donor.id, {
           ...donor,
-          garrison: donorReserve,
-          units: scaleUnitComp(donor.units, 1 - ratio),
+          garrison: 0,
+          ownArmies: undefined,
+          units: { infantry: 0, armor: 0, airDrone: 0 },
         });
         recordNewMovement({
           id: `ai_pincer_mv_${nextTick}_${donor.id}_${enemyHoldout.id}`,
@@ -111,7 +109,7 @@ export function runAiCoordinatedPincer(input: AiCoordinatedPincerInput): boolean
           toTerritoryId: enemyHoldout.id,
           finalDestinationId: enemyHoldout.id,
           troops: sendAmt,
-          units: scaleUnitComp(donor.units, ratio),
+          units: { ...donor.units },
           progress: 0,
           isAttack: true,
         });

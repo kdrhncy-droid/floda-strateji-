@@ -671,7 +671,10 @@ export function generateStartingNavalFleets(
 
     // Keep starting fleets genuinely small & precious (much smaller than land armies!)
     let ships: NavalShipComposition = { heavy: 0, ranged: 0, fast: 0 };
-    if (totalProvs >= 22 || (isHistoricMaritime && totalProvs >= 10)) {
+    if (gameMode === 'WW2_1934' && nation.id === '620') {
+      // Historically, 1934 Estado Novo Portugal fielded light colonial escorts/sloops rather than dreadnoughts.
+      ships = { heavy: 0, ranged: 1, fast: 2 };
+    } else if (totalProvs >= 22 || (isHistoricMaritime && totalProvs >= 10)) {
       ships = { heavy: 2, ranged: 2, fast: 2 }; // 6 warships for top naval empires
     } else if (totalProvs >= 11 || (isHistoricMaritime && totalProvs >= 4)) {
       ships = { heavy: 1, ranged: 1, fast: 2 }; // 4 warships for strong regional coastal powers

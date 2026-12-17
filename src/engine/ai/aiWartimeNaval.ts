@@ -8,7 +8,7 @@ import type {
   Territory,
 } from '../../types/game';
 import type { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
-import { scaleUnitComp, type WartimeAiBatchResult } from './aiSharedUtils';
+import type { WartimeAiBatchResult } from './aiSharedUtils';
 
 export interface AiWartimeNavalInput {
   actorId: string;
@@ -90,12 +90,7 @@ export function runAiWartimeNavalOps(input: AiWartimeNavalInput): boolean {
   if (coastalStrongProvs.length === 0) return false;
 
   const srcCoast = coastalStrongProvs[0];
-  const navalSendRatio = isPlayerWarAlly
-    ? 0.78
-    : srcCoast.isCapital
-    ? 0.45
-    : 0.55;
-  const navalTroops = Math.round(srcCoast.garrison * navalSendRatio);
+  const navalTroops = Math.max(0, Math.floor(srcCoast.garrison));
   if (navalTroops < (isPlayerWarAlly ? 1600 : 3000)) return false;
 
   // 4A. Counter-Fleet: intercept a hostile SeaArmy blockading our coastline
@@ -116,14 +111,11 @@ export function runAiWartimeNavalOps(input: AiWartimeNavalInput): boolean {
     .sort((a, b) => a.troops - b.troops)[0];
 
   if (hostileNearFleet) {
-    const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
     writeTerritory(srcCoast.id, {
       ...srcCoast,
-      garrison: remainingGarrison,
-      units: scaleUnitComp(
-        srcCoast.units,
-        remainingGarrison / Math.max(1, srcCoast.garrison)
-      ),
+      garrison: 0,
+      ownArmies: undefined,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
     });
     recordNewMovement({
       id: `ai_naval_int_${nextTick}_${srcCoast.id}`,
@@ -135,7 +127,7 @@ export function runAiWartimeNavalOps(input: AiWartimeNavalInput): boolean {
       targetSeaName: hostileNearFleet.name,
       isNaval: true,
       troops: navalTroops,
-      units: scaleUnitComp(srcCoast.units, navalSendRatio),
+      units: { ...srcCoast.units },
       progress: 0,
       isAttack: true,
     });
@@ -205,14 +197,11 @@ export function runAiWartimeNavalOps(input: AiWartimeNavalInput): boolean {
   }
 
   if (amphibTarget) {
-    const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
     writeTerritory(srcCoast.id, {
       ...srcCoast,
-      garrison: remainingGarrison,
-      units: scaleUnitComp(
-        srcCoast.units,
-        remainingGarrison / Math.max(1, srcCoast.garrison)
-      ),
+      garrison: 0,
+      ownArmies: undefined,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
     });
     recordNewMovement({
       id: `ai_amphib_${nextTick}_${srcCoast.id}_${amphibTarget.id}`,
@@ -223,7 +212,7 @@ export function runAiWartimeNavalOps(input: AiWartimeNavalInput): boolean {
       fromCoords: srcCoast.centroid,
       isNaval: true,
       troops: navalTroops,
-      units: scaleUnitComp(srcCoast.units, navalSendRatio),
+      units: { ...srcCoast.units },
       progress: 0,
       isAttack: true,
     });

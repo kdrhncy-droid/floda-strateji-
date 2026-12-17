@@ -1,0 +1,1680 @@
+{
+  "generatedAt": "2026-12-17T11:15:26.454Z",
+  "engine": "computeGameTick (production headless)",
+  "years": 6,
+  "hoursStep": 24,
+  "scenarios": [
+    {
+      "mode": "WW2_1934",
+      "name": "1934: Fırtına Öncesi Sessizlik",
+      "initial": {
+        "year": 0,
+        "tick": 0,
+        "wallMs": 1238,
+        "msPerTick": 1238.29,
+        "activeNations": 76,
+        "wars": 0,
+        "warParticipants": 0,
+        "battles": 0,
+        "movements": 0,
+        "armiesInProvinces": 0,
+        "maxArmiesInOneProvince": 0,
+        "provincesWithSplitArmies": 0,
+        "totalGarrisonTroops": 1448435,
+        "totalMovingTroops": 0,
+        "fractionalGarrisons": 0,
+        "fractionalMovements": 0,
+        "tinyGarrisons": 0,
+        "tinyMovements": 0,
+        "negativeTreasuryNations": 0,
+        "zeroTreasuryNations": 0,
+        "negativeIncomeNations": 1,
+        "aggregateNetDailyGold": 5872,
+        "medianTreasury": 441,
+        "medianNetDailyGold": 72,
+        "newWarsThisYear": 0,
+        "maxNewWarAttackers": 0,
+        "maxWarAttackers": 0,
+        "turkey": {
+          "exists": true,
+          "rank": 14,
+          "score": 7910,
+          "treasury": 1080,
+          "manpower": 101750,
+          "provinces": 80,
+          "army": 20700,
+          "movements": 0,
+          "provinceArmies": 0,
+          "netDailyGold": 86,
+          "militaryUpkeep": 19,
+          "infrastructureUpkeep": 78,
+          "wars": 0
+        },
+        "watchedNationEconomies": [
+          {
+            "id": "643",
+            "name": "Sovyetler Birliği",
+            "isPlayerEconomy": false,
+            "provinces": 372,
+            "treasury": 2205,
+            "netMonthlyGold": 10320,
+            "taxMonthlyGold": 7530,
+            "productionMonthlyGold": 6510,
+            "tradeMonthlyGold": 5070,
+            "expensesMonthlyGold": 8400,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "840",
+            "name": "Amerika Birleşik Devletleri",
+            "isPlayerEconomy": false,
+            "provinces": 156,
+            "treasury": 2880,
+            "netMonthlyGold": 7380,
+            "taxMonthlyGold": 4860,
+            "productionMonthlyGold": 4080,
+            "tradeMonthlyGold": 2280,
+            "expensesMonthlyGold": 3930,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "276",
+            "name": "Nazi Almanyası",
+            "isPlayerEconomy": false,
+            "provinces": 144,
+            "treasury": 2070,
+            "netMonthlyGold": 5160,
+            "taxMonthlyGold": 3630,
+            "productionMonthlyGold": 3060,
+            "tradeMonthlyGold": 2070,
+            "expensesMonthlyGold": 3300,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "380",
+            "name": "İtalya Krallığı",
+            "isPlayerEconomy": false,
+            "provinces": 172,
+            "treasury": 1485,
+            "netMonthlyGold": 4830,
+            "taxMonthlyGold": 3360,
+            "productionMonthlyGold": 2880,
+            "tradeMonthlyGold": 2550,
+            "expensesMonthlyGold": 3900,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "792",
+            "name": "Türkiye Cumhuriyeti",
+            "isPlayerEconomy": true,
+            "provinces": 80,
+            "treasury": 1080,
+            "netMonthlyGold": 2580,
+            "taxMonthlyGold": 1560,
+            "productionMonthlyGold": 1290,
+            "tradeMonthlyGold": 2850,
+            "expensesMonthlyGold": 2910,
+            "ecoScienceTechs": 1
+          },
+          {
+            "id": "616",
+            "name": "İkinci Polonya Cumhuriyeti",
+            "isPlayerEconomy": false,
+            "provinces": 73,
+            "treasury": 968,
+            "netMonthlyGold": 2640,
+            "taxMonthlyGold": 1800,
+            "productionMonthlyGold": 1650,
+            "tradeMonthlyGold": 1080,
+            "expensesMonthlyGold": 1740,
+            "ecoScienceTechs": 1
+          },
+          {
+            "id": "250",
+            "name": "Üçüncü Fransız Cumhuriyeti",
+            "isPlayerEconomy": false,
+            "provinces": 448,
+            "treasury": 2025,
+            "netMonthlyGold": 5430,
+            "taxMonthlyGold": 6180,
+            "productionMonthlyGold": 5400,
+            "tradeMonthlyGold": 5310,
+            "expensesMonthlyGold": 10860,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "826",
+            "name": "Britanya İmparatorluğu",
+            "isPlayerEconomy": false,
+            "provinces": 331,
+            "treasury": 2520,
+            "netMonthlyGold": 4020,
+            "taxMonthlyGold": 4800,
+            "productionMonthlyGold": 4170,
+            "tradeMonthlyGold": 3780,
+            "expensesMonthlyGold": 10380,
+            "ecoScienceTechs": 2
+          },
+          {
+            "id": "620",
+            "name": "Portekiz (Estado Novo)",
+            "isPlayerEconomy": false,
+            "provinces": 60,
+            "treasury": 743,
+            "netMonthlyGold": -120,
+            "taxMonthlyGold": 1080,
+            "productionMonthlyGold": 900,
+            "tradeMonthlyGold": 540,
+            "expensesMonthlyGold": 2550,
+            "ecoScienceTechs": 0
+          },
+          {
+            "id": "392",
+            "name": "Japon İmparatorluğu",
+            "isPlayerEconomy": false,
+            "provinces": 135,
+            "treasury": 1755,
+            "netMonthlyGold": 4410,
+            "taxMonthlyGold": 2970,
+            "productionMonthlyGold": 2430,
+            "tradeMonthlyGold": 2760,
+            "expensesMonthlyGold": 4050,
+            "ecoScienceTechs": 2
+          }
+        ],
+        "top10": [
+          {
+            "id": "840",
+            "name": "Amerika Birleşik Devletleri",
+            "rank": 1,
+            "score": 22258
+          },
+          {
+            "id": "826",
+            "name": "Britanya İmparatorluğu",
+            "rank": 2,
+            "score": 19142
+          },
+          {
+            "id": "643",
+            "name": "Sovyetler Birliği",
+            "rank": 3,
+            "score": 18654
+          },
+          {
+            "id": "276",
+            "name": "Nazi Almanyası",
+            "rank": 4,
+            "score": 16668
+          },
+          {
+            "id": "250",
+            "name": "Üçüncü Fransız Cumhuriyeti",
+            "rank": 5,
+            "score": 16465
+          },
+          {
+            "id": "392",
+            "name": "Japon İmparatorluğu",
+            "rank": 6,
+            "score": 14544
+          },
+          {
+            "id": "156",
+            "name": "Çin Cumhuriyeti",
+            "rank": 7,
+            "score": 12275
+          },
+          {
+            "id": "380",
+            "name": "İtalya Krallığı",
+            "rank": 8,
+            "score": 12212
+          },
+          {
+            "id": "356",
+            "name": "Britanya Hindistanı (Raj)",
+            "rank": 9,
+            "score": 11157
+          },
+          {
+            "id": "724",
+            "name": "İkinci İspanya Cumhuriyeti",
+            "rank": 10,
+            "score": 8551
+          }
+        ]
+      },
+      "yearly": [
+        {
+          "year": 1,
+          "tick": 365,
+          "wallMs": 53326,
+          "msPerTick": 146.1,
+          "activeNations": 73,
+          "wars": 0,
+          "warParticipants": 0,
+          "battles": 0,
+          "movements": 71,
+          "armiesInProvinces": 30,
+          "maxArmiesInOneProvince": 10,
+          "provincesWithSplitArmies": 8,
+          "totalGarrisonTroops": 1024001,
+          "totalMovingTroops": 308649,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 0,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 2,
+          "negativeIncomeNations": 2,
+          "aggregateNetDailyGold": 6167,
+          "medianTreasury": 874,
+          "medianNetDailyGold": 74,
+          "newWarsThisYear": 0,
+          "maxNewWarAttackers": 0,
+          "maxWarAttackers": 0,
+          "turkey": {
+            "exists": true,
+            "rank": 14,
+            "score": 8101,
+            "treasury": 35542,
+            "manpower": 318309,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 96,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 372,
+              "treasury": 747,
+              "netMonthlyGold": 14970,
+              "taxMonthlyGold": 8460,
+              "productionMonthlyGold": 8400,
+              "tradeMonthlyGold": 5340,
+              "expensesMonthlyGold": 6570,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 815,
+              "netMonthlyGold": 7440,
+              "taxMonthlyGold": 5940,
+              "productionMonthlyGold": 5070,
+              "tradeMonthlyGold": 1290,
+              "expensesMonthlyGold": 4950,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 159,
+              "treasury": 1125,
+              "netMonthlyGold": 6930,
+              "taxMonthlyGold": 4680,
+              "productionMonthlyGold": 4230,
+              "tradeMonthlyGold": 2610,
+              "expensesMonthlyGold": 4200,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 172,
+              "treasury": 685,
+              "netMonthlyGold": 6210,
+              "taxMonthlyGold": 3900,
+              "productionMonthlyGold": 3690,
+              "tradeMonthlyGold": 2760,
+              "expensesMonthlyGold": 3960,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 35542,
+              "netMonthlyGold": 2880,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2790,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 1458,
+              "netMonthlyGold": 2250,
+              "taxMonthlyGold": 1920,
+              "productionMonthlyGold": 2040,
+              "tradeMonthlyGold": 780,
+              "expensesMonthlyGold": 2310,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 448,
+              "treasury": 657,
+              "netMonthlyGold": 6120,
+              "taxMonthlyGold": 6390,
+              "productionMonthlyGold": 5430,
+              "tradeMonthlyGold": 5400,
+              "expensesMonthlyGold": 10290,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 493,
+              "netMonthlyGold": 3840,
+              "taxMonthlyGold": 4890,
+              "productionMonthlyGold": 4320,
+              "tradeMonthlyGold": 3330,
+              "expensesMonthlyGold": 10380,
+              "ecoScienceTechs": 2
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": -180,
+              "taxMonthlyGold": 990,
+              "productionMonthlyGold": 930,
+              "tradeMonthlyGold": 570,
+              "expensesMonthlyGold": 2550,
+              "ecoScienceTechs": 0
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 592,
+              "netMonthlyGold": 4920,
+              "taxMonthlyGold": 3210,
+              "productionMonthlyGold": 3120,
+              "tradeMonthlyGold": 3120,
+              "expensesMonthlyGold": 4710,
+              "ecoScienceTechs": 2
+            }
+          ],
+          "top10": [
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 1,
+              "score": 23892
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 2,
+              "score": 21605
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 3,
+              "score": 20170
+            },
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 4,
+              "score": 19988
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 5,
+              "score": 17264
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 6,
+              "score": 15697
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 7,
+              "score": 13497
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 12890
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 11697
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "rank": 10,
+              "score": 10657
+            }
+          ]
+        },
+        {
+          "year": 2,
+          "tick": 730,
+          "wallMs": 45518,
+          "msPerTick": 124.71,
+          "activeNations": 71,
+          "wars": 1,
+          "warParticipants": 3,
+          "battles": 0,
+          "movements": 66,
+          "armiesInProvinces": 33,
+          "maxArmiesInOneProvince": 10,
+          "provincesWithSplitArmies": 9,
+          "totalGarrisonTroops": 1107629,
+          "totalMovingTroops": 286808,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 0,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 1,
+          "negativeIncomeNations": 0,
+          "aggregateNetDailyGold": 6305,
+          "medianTreasury": 739,
+          "medianNetDailyGold": 70,
+          "newWarsThisYear": 1,
+          "maxNewWarAttackers": 1,
+          "maxWarAttackers": 1,
+          "turkey": {
+            "exists": true,
+            "rank": 15,
+            "score": 8222,
+            "treasury": 68205,
+            "manpower": 528816,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 81,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 382,
+              "treasury": 1150,
+              "netMonthlyGold": 16050,
+              "taxMonthlyGold": 9960,
+              "productionMonthlyGold": 9480,
+              "tradeMonthlyGold": 6840,
+              "expensesMonthlyGold": 9450,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 1234,
+              "netMonthlyGold": 6870,
+              "taxMonthlyGold": 6930,
+              "productionMonthlyGold": 5430,
+              "tradeMonthlyGold": 1080,
+              "expensesMonthlyGold": 5700,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 164,
+              "treasury": 1642,
+              "netMonthlyGold": 6930,
+              "taxMonthlyGold": 4920,
+              "productionMonthlyGold": 4440,
+              "tradeMonthlyGold": 2310,
+              "expensesMonthlyGold": 4200,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 172,
+              "treasury": 422,
+              "netMonthlyGold": 6210,
+              "taxMonthlyGold": 4440,
+              "productionMonthlyGold": 3870,
+              "tradeMonthlyGold": 3780,
+              "expensesMonthlyGold": 5520,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 68205,
+              "netMonthlyGold": 2430,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2730,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 579,
+              "netMonthlyGold": 2700,
+              "taxMonthlyGold": 2040,
+              "productionMonthlyGold": 2310,
+              "tradeMonthlyGold": 1080,
+              "expensesMonthlyGold": 2490,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 448,
+              "treasury": 391,
+              "netMonthlyGold": 5910,
+              "taxMonthlyGold": 6270,
+              "productionMonthlyGold": 5460,
+              "tradeMonthlyGold": 5880,
+              "expensesMonthlyGold": 10380,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 463,
+              "netMonthlyGold": 4680,
+              "taxMonthlyGold": 5640,
+              "productionMonthlyGold": 5010,
+              "tradeMonthlyGold": 3240,
+              "expensesMonthlyGold": 9960,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": 0,
+              "taxMonthlyGold": 1080,
+              "productionMonthlyGold": 990,
+              "tradeMonthlyGold": 690,
+              "expensesMonthlyGold": 2670,
+              "ecoScienceTechs": 0
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 1212,
+              "netMonthlyGold": 5400,
+              "taxMonthlyGold": 3330,
+              "productionMonthlyGold": 3300,
+              "tradeMonthlyGold": 3030,
+              "expensesMonthlyGold": 4290,
+              "ecoScienceTechs": 4
+            }
+          ],
+          "top10": [
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 1,
+              "score": 25004
+            },
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 2,
+              "score": 24853
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 3,
+              "score": 22782
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 4,
+              "score": 20605
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 5,
+              "score": 17625
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 6,
+              "score": 16150
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 7,
+              "score": 15116
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 13567
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 12252
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "rank": 10,
+              "score": 11103
+            }
+          ]
+        },
+        {
+          "year": 3,
+          "tick": 1095,
+          "wallMs": 61331,
+          "msPerTick": 168.03,
+          "activeNations": 70,
+          "wars": 1,
+          "warParticipants": 6,
+          "battles": 0,
+          "movements": 79,
+          "armiesInProvinces": 48,
+          "maxArmiesInOneProvince": 10,
+          "provincesWithSplitArmies": 10,
+          "totalGarrisonTroops": 1106722,
+          "totalMovingTroops": 324666,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 1,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 3,
+          "negativeIncomeNations": 0,
+          "aggregateNetDailyGold": 6013,
+          "medianTreasury": 830,
+          "medianNetDailyGold": 72,
+          "newWarsThisYear": 1,
+          "maxNewWarAttackers": 2,
+          "maxWarAttackers": 2,
+          "turkey": {
+            "exists": true,
+            "rank": 19,
+            "score": 8225,
+            "treasury": 95650,
+            "manpower": 529831,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 69,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 382,
+              "treasury": 1016,
+              "netMonthlyGold": 16680,
+              "taxMonthlyGold": 11160,
+              "productionMonthlyGold": 10710,
+              "tradeMonthlyGold": 7110,
+              "expensesMonthlyGold": 10320,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 1361,
+              "netMonthlyGold": 6060,
+              "taxMonthlyGold": 7650,
+              "productionMonthlyGold": 5790,
+              "tradeMonthlyGold": 1170,
+              "expensesMonthlyGold": 7590,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 185,
+              "treasury": 572,
+              "netMonthlyGold": 2160,
+              "taxMonthlyGold": 3990,
+              "productionMonthlyGold": 3330,
+              "tradeMonthlyGold": 1380,
+              "expensesMonthlyGold": 5610,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 198,
+              "treasury": 0,
+              "netMonthlyGold": 240,
+              "taxMonthlyGold": 4380,
+              "productionMonthlyGold": 3570,
+              "tradeMonthlyGold": 2280,
+              "expensesMonthlyGold": 9360,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 95650,
+              "netMonthlyGold": 2070,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2700,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 703,
+              "netMonthlyGold": 3210,
+              "taxMonthlyGold": 2040,
+              "productionMonthlyGold": 2430,
+              "tradeMonthlyGold": 1200,
+              "expensesMonthlyGold": 2100,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 439,
+              "treasury": 0,
+              "netMonthlyGold": 1650,
+              "taxMonthlyGold": 4920,
+              "productionMonthlyGold": 4080,
+              "tradeMonthlyGold": 3990,
+              "expensesMonthlyGold": 10110,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 1148,
+              "netMonthlyGold": 4050,
+              "taxMonthlyGold": 5520,
+              "productionMonthlyGold": 5250,
+              "tradeMonthlyGold": 2850,
+              "expensesMonthlyGold": 10020,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": 0,
+              "taxMonthlyGold": 1200,
+              "productionMonthlyGold": 1020,
+              "tradeMonthlyGold": 600,
+              "expensesMonthlyGold": 2730,
+              "ecoScienceTechs": 0
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 875,
+              "netMonthlyGold": 6060,
+              "taxMonthlyGold": 3630,
+              "productionMonthlyGold": 3720,
+              "tradeMonthlyGold": 3150,
+              "expensesMonthlyGold": 4050,
+              "ecoScienceTechs": 4
+            }
+          ],
+          "top10": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 1,
+              "score": 28700
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 2,
+              "score": 26858
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 3,
+              "score": 25412
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 4,
+              "score": 21399
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 5,
+              "score": 18725
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 6,
+              "score": 18183
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 7,
+              "score": 16946
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 14097
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 12980
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "rank": 10,
+              "score": 11553
+            }
+          ]
+        },
+        {
+          "year": 4,
+          "tick": 1460,
+          "wallMs": 55908,
+          "msPerTick": 153.17,
+          "activeNations": 70,
+          "wars": 1,
+          "warParticipants": 2,
+          "battles": 0,
+          "movements": 67,
+          "armiesInProvinces": 73,
+          "maxArmiesInOneProvince": 10,
+          "provincesWithSplitArmies": 16,
+          "totalGarrisonTroops": 1453879,
+          "totalMovingTroops": 286027,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 0,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 3,
+          "negativeIncomeNations": 0,
+          "aggregateNetDailyGold": 7204,
+          "medianTreasury": 997,
+          "medianNetDailyGold": 79,
+          "newWarsThisYear": 1,
+          "maxNewWarAttackers": 1,
+          "maxWarAttackers": 1,
+          "turkey": {
+            "exists": true,
+            "rank": 22,
+            "score": 8227,
+            "treasury": 116987,
+            "manpower": 530879,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 51,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 382,
+              "treasury": 1779,
+              "netMonthlyGold": 20040,
+              "taxMonthlyGold": 13530,
+              "productionMonthlyGold": 13080,
+              "tradeMonthlyGold": 7800,
+              "expensesMonthlyGold": 11490,
+              "ecoScienceTechs": 7
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 951,
+              "netMonthlyGold": 10170,
+              "taxMonthlyGold": 9780,
+              "productionMonthlyGold": 7770,
+              "tradeMonthlyGold": 2640,
+              "expensesMonthlyGold": 8250,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 164,
+              "treasury": 1168,
+              "netMonthlyGold": 4650,
+              "taxMonthlyGold": 5070,
+              "productionMonthlyGold": 4890,
+              "tradeMonthlyGold": 1260,
+              "expensesMonthlyGold": 5220,
+              "ecoScienceTechs": 5
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 194,
+              "treasury": 1246,
+              "netMonthlyGold": 4800,
+              "taxMonthlyGold": 6330,
+              "productionMonthlyGold": 5220,
+              "tradeMonthlyGold": 1950,
+              "expensesMonthlyGold": 7920,
+              "ecoScienceTechs": 5
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 116987,
+              "netMonthlyGold": 1530,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2550,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 1143,
+              "netMonthlyGold": 3390,
+              "taxMonthlyGold": 2250,
+              "productionMonthlyGold": 2640,
+              "tradeMonthlyGold": 1260,
+              "expensesMonthlyGold": 2160,
+              "ecoScienceTechs": 3
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 448,
+              "treasury": 0,
+              "netMonthlyGold": 1890,
+              "taxMonthlyGold": 5940,
+              "productionMonthlyGold": 5070,
+              "tradeMonthlyGold": 3390,
+              "expensesMonthlyGold": 11130,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 1302,
+              "netMonthlyGold": 5460,
+              "taxMonthlyGold": 6330,
+              "productionMonthlyGold": 6240,
+              "tradeMonthlyGold": 2640,
+              "expensesMonthlyGold": 9450,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": 150,
+              "taxMonthlyGold": 1320,
+              "productionMonthlyGold": 1230,
+              "tradeMonthlyGold": 390,
+              "expensesMonthlyGold": 2640,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 1212,
+              "netMonthlyGold": 5670,
+              "taxMonthlyGold": 4110,
+              "productionMonthlyGold": 3840,
+              "tradeMonthlyGold": 3210,
+              "expensesMonthlyGold": 5400,
+              "ecoScienceTechs": 4
+            }
+          ],
+          "top10": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 1,
+              "score": 30275
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 2,
+              "score": 27671
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 3,
+              "score": 23746
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 4,
+              "score": 21635
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 5,
+              "score": 19267
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 6,
+              "score": 18762
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 7,
+              "score": 17692
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 14405
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 12905
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "rank": 10,
+              "score": 11957
+            }
+          ]
+        },
+        {
+          "year": 5,
+          "tick": 1825,
+          "wallMs": 57463,
+          "msPerTick": 157.43,
+          "activeNations": 70,
+          "wars": 0,
+          "warParticipants": 0,
+          "battles": 0,
+          "movements": 46,
+          "armiesInProvinces": 100,
+          "maxArmiesInOneProvince": 17,
+          "provincesWithSplitArmies": 20,
+          "totalGarrisonTroops": 1945576,
+          "totalMovingTroops": 194190,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 0,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 2,
+          "negativeIncomeNations": 0,
+          "aggregateNetDailyGold": 8613,
+          "medianTreasury": 885,
+          "medianNetDailyGold": 96,
+          "newWarsThisYear": 0,
+          "maxNewWarAttackers": 0,
+          "maxWarAttackers": 0,
+          "turkey": {
+            "exists": true,
+            "rank": 25,
+            "score": 8229,
+            "treasury": 133215,
+            "manpower": 531955,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 35,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 382,
+              "treasury": 3009,
+              "netMonthlyGold": 21330,
+              "taxMonthlyGold": 17130,
+              "productionMonthlyGold": 15870,
+              "tradeMonthlyGold": 7530,
+              "expensesMonthlyGold": 16020,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 541,
+              "netMonthlyGold": 9960,
+              "taxMonthlyGold": 10470,
+              "productionMonthlyGold": 8610,
+              "tradeMonthlyGold": 3000,
+              "expensesMonthlyGold": 10110,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 164,
+              "treasury": 1352,
+              "netMonthlyGold": 4800,
+              "taxMonthlyGold": 5700,
+              "productionMonthlyGold": 5700,
+              "tradeMonthlyGold": 1470,
+              "expensesMonthlyGold": 6480,
+              "ecoScienceTechs": 7
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 194,
+              "treasury": 410,
+              "netMonthlyGold": 6600,
+              "taxMonthlyGold": 7350,
+              "productionMonthlyGold": 6450,
+              "tradeMonthlyGold": 2220,
+              "expensesMonthlyGold": 8160,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 133215,
+              "netMonthlyGold": 1050,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2400,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 1223,
+              "netMonthlyGold": 2970,
+              "taxMonthlyGold": 2400,
+              "productionMonthlyGold": 2700,
+              "tradeMonthlyGold": 1020,
+              "expensesMonthlyGold": 2580,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 448,
+              "treasury": 0,
+              "netMonthlyGold": 4140,
+              "taxMonthlyGold": 6780,
+              "productionMonthlyGold": 5580,
+              "tradeMonthlyGold": 3450,
+              "expensesMonthlyGold": 10440,
+              "ecoScienceTechs": 5
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 1279,
+              "netMonthlyGold": 7170,
+              "taxMonthlyGold": 6870,
+              "productionMonthlyGold": 6690,
+              "tradeMonthlyGold": 2700,
+              "expensesMonthlyGold": 9030,
+              "ecoScienceTechs": 5
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": 60,
+              "taxMonthlyGold": 1380,
+              "productionMonthlyGold": 1230,
+              "tradeMonthlyGold": 300,
+              "expensesMonthlyGold": 2610,
+              "ecoScienceTechs": 3
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 548,
+              "netMonthlyGold": 7260,
+              "taxMonthlyGold": 4860,
+              "productionMonthlyGold": 4920,
+              "tradeMonthlyGold": 3570,
+              "expensesMonthlyGold": 5730,
+              "ecoScienceTechs": 7
+            }
+          ],
+          "top10": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 1,
+              "score": 31458
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 2,
+              "score": 29455
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 3,
+              "score": 24453
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 4,
+              "score": 22267
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 5,
+              "score": 19991
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 6,
+              "score": 18985
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 7,
+              "score": 18165
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 14741
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 13895
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "rank": 10,
+              "score": 12560
+            }
+          ]
+        },
+        {
+          "year": 6,
+          "tick": 2190,
+          "wallMs": 67580,
+          "msPerTick": 185.15,
+          "activeNations": 70,
+          "wars": 3,
+          "warParticipants": 10,
+          "battles": 0,
+          "movements": 106,
+          "armiesInProvinces": 91,
+          "maxArmiesInOneProvince": 10,
+          "provincesWithSplitArmies": 22,
+          "totalGarrisonTroops": 1943945,
+          "totalMovingTroops": 403904,
+          "fractionalGarrisons": 0,
+          "fractionalMovements": 0,
+          "tinyGarrisons": 0,
+          "tinyMovements": 2,
+          "negativeTreasuryNations": 0,
+          "zeroTreasuryNations": 3,
+          "negativeIncomeNations": 1,
+          "aggregateNetDailyGold": 8726,
+          "medianTreasury": 801,
+          "medianNetDailyGold": 102,
+          "newWarsThisYear": 3,
+          "maxNewWarAttackers": 1,
+          "maxWarAttackers": 1,
+          "turkey": {
+            "exists": true,
+            "rank": 33,
+            "score": 8232,
+            "treasury": 143482,
+            "manpower": 533049,
+            "provinces": 80,
+            "army": 20700,
+            "movements": 0,
+            "provinceArmies": 0,
+            "netDailyGold": 22,
+            "militaryUpkeep": 19,
+            "infrastructureUpkeep": 78,
+            "wars": 0
+          },
+          "watchedNationEconomies": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "isPlayerEconomy": false,
+              "provinces": 388,
+              "treasury": 1854,
+              "netMonthlyGold": 16590,
+              "taxMonthlyGold": 17340,
+              "productionMonthlyGold": 13950,
+              "tradeMonthlyGold": 7260,
+              "expensesMonthlyGold": 19140,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "isPlayerEconomy": false,
+              "provinces": 156,
+              "treasury": 405,
+              "netMonthlyGold": 11220,
+              "taxMonthlyGold": 12060,
+              "productionMonthlyGold": 9180,
+              "tradeMonthlyGold": 3090,
+              "expensesMonthlyGold": 11250,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "isPlayerEconomy": false,
+              "provinces": 164,
+              "treasury": 342,
+              "netMonthlyGold": 720,
+              "taxMonthlyGold": 3450,
+              "productionMonthlyGold": 3060,
+              "tradeMonthlyGold": 2220,
+              "expensesMonthlyGold": 6930,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "isPlayerEconomy": false,
+              "provinces": 194,
+              "treasury": 0,
+              "netMonthlyGold": -60,
+              "taxMonthlyGold": 4800,
+              "productionMonthlyGold": 3780,
+              "tradeMonthlyGold": 1950,
+              "expensesMonthlyGold": 9780,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "792",
+              "name": "Türkiye Cumhuriyeti",
+              "isPlayerEconomy": true,
+              "provinces": 80,
+              "treasury": 143482,
+              "netMonthlyGold": 660,
+              "taxMonthlyGold": 1650,
+              "productionMonthlyGold": 1380,
+              "tradeMonthlyGold": 2370,
+              "expensesMonthlyGold": 2910,
+              "ecoScienceTechs": 1
+            },
+            {
+              "id": "616",
+              "name": "İkinci Polonya Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 85,
+              "treasury": 432,
+              "netMonthlyGold": 1200,
+              "taxMonthlyGold": 2250,
+              "productionMonthlyGold": 2040,
+              "tradeMonthlyGold": 810,
+              "expensesMonthlyGold": 3420,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "isPlayerEconomy": false,
+              "provinces": 448,
+              "treasury": 390,
+              "netMonthlyGold": 2850,
+              "taxMonthlyGold": 6840,
+              "productionMonthlyGold": 5610,
+              "tradeMonthlyGold": 3660,
+              "expensesMonthlyGold": 11610,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 331,
+              "treasury": 1376,
+              "netMonthlyGold": 7470,
+              "taxMonthlyGold": 8190,
+              "productionMonthlyGold": 7500,
+              "tradeMonthlyGold": 2670,
+              "expensesMonthlyGold": 10950,
+              "ecoScienceTechs": 8
+            },
+            {
+              "id": "620",
+              "name": "Portekiz (Estado Novo)",
+              "isPlayerEconomy": false,
+              "provinces": 60,
+              "treasury": 0,
+              "netMonthlyGold": 150,
+              "taxMonthlyGold": 1470,
+              "productionMonthlyGold": 1230,
+              "tradeMonthlyGold": 300,
+              "expensesMonthlyGold": 2610,
+              "ecoScienceTechs": 4
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "isPlayerEconomy": false,
+              "provinces": 135,
+              "treasury": 1711,
+              "netMonthlyGold": 8700,
+              "taxMonthlyGold": 6450,
+              "productionMonthlyGold": 5640,
+              "tradeMonthlyGold": 3720,
+              "expensesMonthlyGold": 6660,
+              "ecoScienceTechs": 8
+            }
+          ],
+          "top10": [
+            {
+              "id": "643",
+              "name": "Sovyetler Birliği",
+              "rank": 1,
+              "score": 34521
+            },
+            {
+              "id": "840",
+              "name": "Amerika Birleşik Devletleri",
+              "rank": 2,
+              "score": 30881
+            },
+            {
+              "id": "276",
+              "name": "Nazi Almanyası",
+              "rank": 3,
+              "score": 24820
+            },
+            {
+              "id": "826",
+              "name": "Britanya İmparatorluğu",
+              "rank": 4,
+              "score": 23191
+            },
+            {
+              "id": "380",
+              "name": "İtalya Krallığı",
+              "rank": 5,
+              "score": 20412
+            },
+            {
+              "id": "250",
+              "name": "Üçüncü Fransız Cumhuriyeti",
+              "rank": 6,
+              "score": 19740
+            },
+            {
+              "id": "392",
+              "name": "Japon İmparatorluğu",
+              "rank": 7,
+              "score": 18702
+            },
+            {
+              "id": "156",
+              "name": "Çin Cumhuriyeti",
+              "rank": 8,
+              "score": 15109
+            },
+            {
+              "id": "356",
+              "name": "Britanya Hindistanı (Raj)",
+              "rank": 9,
+              "score": 14097
+            },
+            {
+              "id": "203",
+              "name": "Çekoslovakya Cumhuriyeti",
+              "rank": 10,
+              "score": 13653
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

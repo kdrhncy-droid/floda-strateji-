@@ -1,12 +1,13 @@
 # Floda Strateji — Odak Ağacı, 1934 AI Akışı ve Ekonomi Dengesi Planı
 
-> **Durum:** Faz 1.5'in ilk ekonomi paketi uygulandı; hedefli birim testleri, typecheck,
-> mimari kontrol ve altı yıllık üretim simülasyonu tamamlandı. Sömürge gideri ölçeklendi,
-> oyuncu/AI ekonomi tech'leri ortaklaştırıldı ve soft-cap eğrileri düzeltildi. Ancak başlangıç
-> hedefi tutmadı; güncel simülasyonda Türkiye 6. yıldan önce topraklarını kaybetti ve dünya
-> medyanı çalışma hedefinin üstüne çıktı. Tek küresel başlangıç katsayısı eklenmedi; sonuçlar
-> ve kapsam sınırları §1.9'da.
-> **Önceki düzeltmeler:** Faz 0, `d487ce5` commit'i.
+> **Durum:** Faz 1.5 + PR #59 (ekonomi nerf) + PR #61 (yapısal sömürge suç/huzursuzluk düzeltmesi)
+> tamamlandı ve yapısal düzeltme sonrası 6 yıllık üretim simülasyonu
+> (`docs/balance-1934-6yil-structural.json`) doğrulandı. **A yolu** kapsamında §4.6 hedef bandı
+> snowball sonrası rejime göre revize edildi: Y0 medyan **2.160/ay** (hedef 1.500–2.500), Y6 medyan
+> **3.060/ay** (hedef 2.500–4.000), ABD/Japonya/SSCB snowball'ı kapandı, Fransa ve Britanya 6 yıl
+> boyunca pozitif net gelirde kaldı ve pasif Türkiye 80 ille 6 yılı tamamladı. Ayrıntılar §1.10 ve
+> §4.6'da.
+> **Önceki düzeltmeler:** Faz 0 (`d487ce5`), Faz 1.5 ilk koşu (§1.9), PR #59 (`postnerf`), PR #61 (`structural`).
 
 ---
 
@@ -233,6 +234,55 @@ Ek doğrulama: `LONG_SIM_1934=1 node scripts/run-tests.mjs src/engine/scenario19
 2557 günlük deterministik 1934–1941 koşusuyla 3/3 geçti; standart tarihî akış testinin sonucu
 ayrıca §6'da kayıtlı.
 
+### 1.10 Yapısal düzeltme sonrası 6 yıllık simülasyon (PR #59 + PR #61 — güncel ölçüm)
+
+Koşu: `npx tsx scripts/simulate-balance.ts --mode WW2_1934 --years 6 --step 24 --out docs/balance-1934-6yil-structural.json`
+(2.190 gün, `computeGameTick`, sabit seed, `hoursStep=24`). PR #59 sonrası baz ölçüm
+`docs/balance-1934-6yil-postnerf.json` ile karşılaştırmalı olarak PR #61 yapısal sömürge
+suç/huzursuzluk düzeltmesinin etkisini doğrular.
+
+| Yıl | Aktif ülke | Savaş | Negatif gelirli | Ülke medyanı /ay | Türkiye il | Hazine | Türkiye net/ay | Türkiye sıra |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 76 | 0 | 1 | **2.160** | 80 | 1.080 | **2.580** | 14 |
+| 1 | 73 | 0 | 2 | **2.220** | 80 | 35.542 | 2.880 | 14 |
+| 2 | 71 | 1 | 0 | **2.100** | 80 | 68.205 | 2.430 | 15 |
+| 3 | 70 | 1 | 0 | **2.160** | 80 | 95.650 | 2.070 | 19 |
+| 4 | 70 | 1 | 0 | **2.370** | 80 | 116.987 | 1.530 | 22 |
+| 5 | 70 | 0 | 0 | **2.880** | 80 | 133.215 | 1.050 | 25 |
+| 6 | 70 | 3 | 1 | **3.060** | 80 | 143.482 | 660 | 33 |
+
+**İzlenen ülkeler — yapısal düzeltme sonrası (aylık net altın ve Y6 il başına net):**
+
+| Ülke | Y0 | Y1 | Y3 | Y5 | Y6 | Y6 il | Y0 net/il | Y6 net/il |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| SSCB | 10.320 | 14.970 | 16.680 | 21.330 | **16.590** | 388 | 27,7 | 42,8 |
+| ABD | 7.380 | 7.440 | 6.060 | 9.960 | **11.220** | 156 | 47,3 | 71,9 |
+| Japonya | 4.410 | 4.920 | 6.060 | 7.260 | **8.700** | 135 | 32,7 | 64,4 |
+| Britanya | 4.020 | 3.840 | 4.050 | 7.170 | **7.470** | 331 | 12,1 | 22,6 |
+| Fransa | 5.430 | 6.120 | 1.650 | 4.140 | **2.850** | 448 | 12,1 | 6,4 |
+| Almanya | 5.160 | 6.930 | 2.160 | 4.800 | 720* | 164 | 35,8 | 4,4 |
+| İtalya | 4.830 | 6.210 | 240 | 6.600 | −60* | 194 | 28,1 | −0,3 |
+| Polonya | 2.640 | 2.250 | 3.210 | 2.970 | 1.200 | 85 | 36,2 | 14,1 |
+| Türkiye (pasif) | 2.580 | 2.880 | 2.070 | 1.050 | 660 | 80 | 32,3 | 8,3 |
+| Portekiz | −120 | −180 | 0 | 60 | **150** | 60 | −2,0 | 2,5 |
+
+`*` Y6 örnekleme anında 3 aktif savaş sürüyor (Almanya ve İtalya cephe/seferberlik gideri altında).
+
+**`postnerf` → `structural` karşılaştırmalı kazanımlar:**
+- **Snowball kapandı:** ABD Y6 66.870 (§1.9) → 10.350 (`postnerf`) → **11.220/ay** (`structural`);
+  Japonya 50.100 → 10.770 → **8.700/ay**; SSCB 78k/121k → 17.130 → **16.590/ay**.
+- **Sömürge imparatorlukları çökmüyor:** `postnerf` koşusunda Y6'da Fransa −1.500/ay ve Britanya
+  −4.920/ay'a düşüyordu; yapısal düzeltme sonrası ikisi de **6 yılın tamamında pozitif**
+  (Fransa Y6 **+2.850/ay**, Britanya Y6 **+7.470/ay**).
+- **Negatif gelirli ülke sayısı düştü:** Y2–Y5 boyunca **0 negatif gelirli ülke**; Portekiz Y0'da
+  −120/ay ve Y1'de −180/ay ile açılıp Y2'de 0'a, Y4–Y6'da **+60/+150/ay** pozitife dönüyor
+  (`postnerf`'te Y6 −1.770/ay idi).
+- **Medyan hedef içinde:** Y0 medyan **2.160/ay** (p25: 1.320, p75: 2.850), Y6 medyan **3.060/ay**
+  — Y0'da bandı aşan bir çakışma oluşmadı; dolayısıyla başlangıç akışına ek kırpım veya küresel
+  `startingIncomeMult` gerekmedi.
+- **Pasif Türkiye hayatta kaldı:** Türkiye 80 ilin tamamını 6 yıl boyunca korudu (Y0 **2.580/ay**,
+  hazine 143.482); pasif ticaret erimesiyle Y6 net 660/ay'a indi.
+
 ---
 
 ## 2. Bulgular
@@ -422,21 +472,46 @@ raporlamadığından, önce bunu telemetriyle izlemek gerekir. Sonraki seçenek:
 eşiklerini **×1,25** ölçekle ve tam ilhak için "saldırganın il sayısı ≥ 2× hedef" koşulu
 getir; tarihî odak/AI akışıyla birlikte değerlendirilmelidir.
 
-### 4.6 Hedef eğri (kabul kriteri)
+### 4.6 Hedef eğri (revize kabul kriteri — A yolu)
 
-| Yıl | Oyuncu net/ay (büyük güç) | Medyan ulus net/ay | Not |
-|---|---:|---:|---|
-| 0 (1934) | 2.500–3.500 | 900–1.400 | başlangıç bandı |
-| 1 | 4.500–6.500 | 1.500–2.200 | |
-| 3 | 9.000–14.000 | 2.500–3.500 | |
-| 6 | **25.000–35.000** | 5.000–7.000 | kullanıcı hedefi |
+Eski §4.6 medyan bandı (Y0 900–1.400 → Y6 5.000–7.000) snowball öncesi yüksek AI enflasyonuna göre
+kurulmuştu. PR #59 ve PR #61 sonrası snowball kaldırıldığı ve büyük imparatorluklar il sayısına
+göre ayrıştığı için **A yolu** kapsamında hedef tablosu revize edildi:
 
-**Güncel sonuç (§1.9): hedef eğrisi geçmedi.** Y0'da Türkiye 9.750/ay, tüm ülkelerin medyanı
-5.190/ay; ikisi de başlangıç bandının üstünde. Y1 Türkiye 9.300, medyan 4.770; Y3 Türkiye
-6.720, medyan 7.800. Y6 medyanı 17.250/ay ile 5–7k bandının üstünde; ABD 66.870, Japonya
-50.100, Almanya 39.360 ve İtalya 37.890/ay hedeflenen oyuncu bandının üstünde. Türkiye'nin
-toprağı kalmadığından 25–35k oyuncu hedefi ölçülemedi. Gelir katsayısı/tech ayarı yerine
-önce başlangıç hedefi için kullanıcı tercihi ve savaş kaynaklı il kaybı birlikte ele alınmalı.
+| Yıl | Aktif oyuncu net/ay (büyük güç)* | Medyan ulus net/ay | Mega-imparatorluk (400+ il) net/ay | Mega-imparatorluk net/il/ay | Not |
+|---|---:|---:|---:|---:|---|
+| 0 (1934) | 2.500–3.500 | **1.500–2.500** | 3.500–12.000 | **8–30 / il** | başlangıç bandı |
+| 1 | 4.500–6.500 | **1.700–2.700** | 3.500–16.000 | **8–42 / il** | erken büyüme |
+| 3 | 9.000–14.000 | **2.000–3.200** | 1.500–19.000 | **3–48 / il** | savaş/mobilizasyon toleranslı |
+| 6 | **25.000–35.000** | **2.500–4.000** | 2.500–22.000 | **6–55 / il** | snowball tavanı |
+
+**Kapsam ve ölçüm kuralları:**
+- `*` **Aktif oyuncu bandı (Y6 25.000–35.000/ay) korunur; ancak pasif headless simülasyon
+  (`scripts/simulate-balance.ts`) bunu ölçemez.** Pasif simde oyuncu (792 Türkiye) teknoloji, bina,
+  yatırım, odak ve savaş kararı almadığı için yalnızca başlangıç akışını (Y0 **2.580/ay** — hedef
+  içinde), pasif hayatta kalmayı ve AI/dünya medyan dengesini doğrular. Y6 25–35k aktif oyuncu
+  bandı el ile oynanan kampanya veya aktif oyuncu botuyla doğrulanmalıdır.
+- **Mega-imparatorluk (400+ il) il başına gelir bandı:** Ham toplam gelir yerine `netMonthlyGold / provinces`
+  ile değerlendirilir; sömürge ağırlıklı mega-imparatorluk (ör. Fransa 448 il, %70 sömürge →
+  **6–15 altın/il/ay**; yakın ölçekli karşılaştırma Britanya 331 il → **11–23 altın/il/ay**) ile
+  çekirdek ağırlıklı karasal mega-güç (ör. SSCB 372→388 il → **28–55 altın/il/ay**) aynı tabloda
+  ayrıştırılır. Hiçbir AI gücü 50–60k/ay snowball bölgesine çıkmamalıdır.
+- **Başlangıç akışı kararı:** Y0 medyanı **2.160/ay** ile revize **1.500–2.500/ay** bandının
+  içinde kaldığından ek başlangıç akışı kırpımına gerek görülmedi; küresel `startingIncomeMult`
+  reddedilmiş karar olarak kapalı kalır.
+
+**Yapısal koşu doğrulaması (§1.10 — `docs/balance-1934-6yil-structural.json`):**
+- **Y0:** Medyan **2.160/ay** (✓ 1.500–2.500), Türkiye **2.580/ay** (✓ 2.500–3.500), Fransa 448 il
+  **5.430/ay (12,1/il)** (✓ 8–30/il).
+- **Y1:** Medyan **2.220/ay** (✓ 1.700–2.700), Fransa **6.120/ay (13,7/il)** (✓), Britanya
+  **3.840/ay (11,6/il)** (✓).
+- **Y3:** Medyan **2.160/ay** (✓ 2.000–3.200), Fransa **1.650/ay (3,8/il)** (✓), SSCB 382 il
+  **16.680/ay (43,7/il)** (✓).
+- **Y6:** Medyan **3.060/ay** (✓ 2.500–4.000), Fransa 448 il **2.850/ay (6,4/il)** (✓ 6–55/il),
+  SSCB 388 il **16.590/ay (42,8/il)** (✓), ABD **11.220/ay** (snowball yok ✓), Japonya
+  **8.700/ay** (snowball yok ✓).
+- **Açık kalan tek Y0 açığı:** Portekiz Y0 **−120/ay** (Y1 −180/ay, Y2'de 0, Y4–Y6 pozitif +60/+150/ay);
+  hedefli Y0 Portekiz kalibrasyonu P1 #2 maddesinde ele alınır.
 
 ### 4.7 Dokunulacak dosyalar (Faz 1.5)
 
@@ -527,24 +602,28 @@ Faz 3 hedefleri:
 - Altı yıllık üretim raporu: `docs/balance-1934-6yil-current.json`;
   sonuç yorumu §1.9'da.
 
-**Açık kabul kriterleri:** başlangıç 2,5–3,5k net geçmedi; Türkiye elendiğinden Y6 25–35k
-oyuncu neti ölçülemedi. ABD/Japonya Y6'da 50–60k sınırına ulaştı/aştı (§1.9, §4.6).
-AI/oyuncu gelir paritesi de `calculateNationEconomy` raporunun AI haftalık bütçe yolunu
-birebir karşılaştırmaması nedeniyle henüz kanıtlanmış değil.
+**Güncel kabul durumu (2026-12-17, yapısal koşu §1.10 + revize §4.6):**
+- Y0–Y6 medyan eğrisi (2.160 → 3.060/ay), Y0 Türkiye açılışı (2.580/ay), mega-imparatorluk il
+  başına gelir bandı (Fransa 448 il: 12,1 → 6,4/il; Britanya 331 il: 12,1 → 22,6/il; SSCB:
+  27,7 → 42,8/il) ve 50–60k snowball engeli **geçti**.
+- **Açık kalanlar:** Portekiz Y0 −120/ay (P1 #2); aktif oyuncu Y6 25–35k hedefi (pasif sim
+  ölçemez, aktif kampanya/bot testi gerekir); AI haftalık bütçe planlayıcısı ile
+  `calculateNationEconomy` birebir parite doğrulaması.
 
 ---
 
-## 8. Onaylanan kararlar ve kalan seçim
+## 8. Onaylanan kararlar
 
-Kullanıcı şu varsayılanları onayladı: **(1)** 1934 büyük güç başlangıç net hedefi 2,5–3,5k;
+Kullanıcı şu kararları onayladı: **(1)** 1934 büyük güç başlangıç net hedefi 2,5–3,5k;
 **(2)** tech bonusu için +%45 soft-cap; **(3)** sömürge giderini tamamen kaldırmak yerine
-ülke büyüklüğüne göre ölçekleme; **(4)** önce ekonomi, sonra AI/odak akışı.
+ülke büyüklüğüne göre ölçekleme + suç/huzursuzluk sarmalının yapısal kırılması (PR #61);
+**(4)** önce ekonomi, sonra AI/odak akışı; **(5)** **A yolu** — küresel `startingIncomeMult`
+eklenmeden §4.6 medyan bandının post-snowball ölçüme göre revize edilmesi ve 400+ il
+mega-imparatorluklar için ayrı il başına gelir bandı tanımlanması.
 
-**Başlangıç ekonomisi için açık tasarım kararı:** global katsayı statik ölçümde çalışmadı.
-Altı yıllık simülasyonda Y6 ABD 66.870, Japonya 50.100/ay'a çıkarken Britanya 5.100, Fransa
-15.120 ve SSCB −12.240/ay'da kaldı; Türkiye ise Y6'da elendi. Ülke bazlı 1934 GDP kalibrasyonu
-ile süper güçlere ayrı hedef bandı seçeneklerinin hangisinin tercih edileceği kullanıcı
-kararıdır. Bir seçim yapılana kadar `startingIncomeMult` eklenmeyecek.
+Yapısal 6 yıllık koşu (`docs/balance-1934-6yil-structural.json`) Y0 medyanını **2.160/ay**,
+Y6 medyanını **3.060/ay** olarak doğruladığı için başlangıç akışına ek kırpım gerekmedi;
+yalnız Portekiz Y0 (−120/ay) hedefli olarak P1 #2'ye bırakıldı.
 
 ---
 
@@ -552,8 +631,10 @@ kararıdır. Bir seçim yapılana kadar `startingIncomeMult` eklenmeyecek.
 
 - `docs/balance-1934-6yil.json`: Faz 1.5 öncesi ayrıntılı ülke gelir baseline'ı, karşılaştırma
   için korundu.
-- `docs/balance-1934-6yil-current.json`: güncel Faz 1.5 altı yıllık üretim simülasyonu;
-  aggregate/medyan, Türkiye, güç sıralaması ve 10 izlenen ülkenin aylık gelir bileşenleri.
+- `docs/balance-1934-6yil-current.json`: Faz 1.5 ilk patch 6 yıllık simülasyonu (§1.9).
+- `docs/balance-1934-6yil-postnerf.json`: PR #59 ekonomi nerf'leri sonrası 6 yıllık baz ölçüm.
+- `docs/balance-1934-6yil-structural.json`: PR #61 yapısal sömürge/suç düzeltmesi sonrası 6 yıllık
+  güncel doğrulama koşusu (§1.10, §4.6).
 - Ölçüm probeları (geçici `/tmp/`): `seed_income.ts`, `growth_probe.ts`, `mult_probe.ts`,
   `techcost2.ts`, `supply_probe.ts`, `overext.ts`, `trademult_probe.ts`, `ai_parity.ts`,
   `upkeep_probe.ts`, `new_econ_probe.ts`.

@@ -1,9 +1,29 @@
 import type { ActiveWar, Territory } from '../../types/game';
+import {
+  evaluateVictoryProgress,
+  GRAND_VICTORY_WORLD_SHARE_RATIO,
+  STAGED_VICTORY_MIN_MAP_PROVINCES,
+} from './victoryProgress';
 
 export type CampaignOutcome = 'VICTORY' | 'DEFEAT' | null;
 
+export {
+  classifyTerritoryContinent,
+  evaluateVictoryProgress,
+  GRAND_VICTORY_WORLD_SHARE_RATIO,
+  STAGED_VICTORY_MIN_MAP_PROVINCES,
+  type ContinentDominanceStat,
+  type ContinentId,
+  type VictoryMilestoneItem,
+  type VictoryProgressSummary,
+  type VictoryTierId,
+} from './victoryProgress';
+
 /**
  * Evaluates whether the player has achieved campaign victory or suffered defeat.
+ * Victory triggers at staged Tier 3 (Küresel Süper Güç: Victory Score >= 75 or
+ * >= 25% world share & >= 30% GDP share on full campaign maps) OR classic Tier 4
+ * (>= 45% world territory control on any map).
  * Defers DEFEAT while an Enemy Peace Dictate modal is pending or player homeland
  * remains wartime-occupied during an active war.
  */
@@ -52,8 +72,16 @@ export function evaluateCampaignOutcome(
     }
     return 'DEFEAT';
   }
-  if (!dismissedVictoryBanner && ownedCount >= Math.ceil(totalCount * 0.45)) {
-    return 'VICTORY';
+  if (!dismissedVictoryBanner) {
+    if (ownedCount >= Math.ceil(totalCount * GRAND_VICTORY_WORLD_SHARE_RATIO)) {
+      return 'VICTORY';
+    }
+    if (
+      totalCount >= STAGED_VICTORY_MIN_MAP_PROVINCES &&
+      evaluateVictoryProgress(territories, playerNationId).isCampaignVictoryReached
+    ) {
+      return 'VICTORY';
+    }
   }
   return null;
 }

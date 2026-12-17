@@ -18,6 +18,8 @@ import { cleanNationName } from '../../utils/formatters';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { getScenarioCampaignLabel } from '../../data/scenarioRegistry';
 import { getTechArtwork } from '../drawers/techArtwork';
+import { evaluateVictoryProgress } from '../../engine/core/victoryProgress';
+import { CampaignVictoryProgressPanel } from './CampaignVictoryProgressPanel';
 
 interface CampaignOutcomeModalProps {
   outcome: 'VICTORY' | 'DEFEAT';
@@ -62,6 +64,16 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
       totalArmy,
     };
   }, [territories, playerNation.id]);
+
+  const victoryProgress = useMemo(
+    () => evaluateVictoryProgress(territories, playerNation.id),
+    [territories, playerNation.id]
+  );
+
+  const isGrandWorldVictory = victoryProgress.currentTier === 'WORLD_DOMINANCE';
+  const victoryHeadline = isGrandWorldVictory
+    ? 'Büyük Cihan Zaferi!'
+    : 'Küresel Süper Güç Zaferi!';
 
   const artwork = isVictory
     ? getTechArtwork('COURT', 'ADMINISTRATION')
@@ -125,11 +137,13 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
                   isVictory ? 'text-[#e0b86e]' : 'text-rose-300'
                 }`}
               >
-                {isVictory ? 'Büyük Cihan Zaferi!' : 'Devlet Yıkıldı'}
+                {isVictory ? victoryHeadline : 'Devlet Yıkıldı'}
               </h2>
               <p className="text-xs text-[#d8cbb5] leading-relaxed max-w-xs mx-auto">
                 {isVictory
-                  ? `${nationName}, dünya eyaletlerinin %${stats.dominancePct} kadarını sancağı altında birleştirerek çağın hakimi oldu.`
+                  ? isGrandWorldVictory
+                    ? `${nationName}, dünya eyaletlerinin %${stats.dominancePct} kadarını sancağı altında birleştirerek çağın mutlak hakimi oldu.`
+                    : `${nationName}, ${victoryProgress.victoryScore}/100 Zafer Puanı ve küresel üstünlüğüyle çağın süper gücü ilan edildi. Dilerseniz haritada devam ederek Büyük Cihan Zaferi'ne ulaşabilirsiniz.`
                   : `${nationName} tüm topraklarını kaybetti ve sefer sona erdi.`}
               </p>
             </div>
@@ -208,6 +222,12 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
               </div>
             </div>
           </div>
+
+          <CampaignVictoryProgressPanel
+            territories={territories}
+            playerNationId={playerNation.id}
+            compact
+          />
 
           <div className="space-y-2 pt-1">
             {isVictory && (

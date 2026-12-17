@@ -18,6 +18,7 @@ export function renderLiveBattleWidgets(params: {
   projection: GeoProjection;
   transform: { x: number; y: number; k: number };
   playerNationId: string;
+  nowMs?: number;
 }): void {
   const {
     ctx,
@@ -27,10 +28,12 @@ export function renderLiveBattleWidgets(params: {
     projection,
     transform,
     playerNationId,
+    nowMs = Date.now(),
   } = params;
 
   const unitScale = computeMapUnitScale(transform.k);
   const isHoi4 = isHoi4HybridMapActive();
+  const tSec = nowMs * 0.001;
 
   for (const btl of visibleBattles) {
     const t = territories[btl.territoryId];
@@ -90,19 +93,26 @@ export function renderLiveBattleWidgets(params: {
       Math.min(0.88, btl.attackerTroops / totalTroops)
     );
 
-    const pillW = 120;
-    const pillH = 22;
+    const pillW = 122;
+    const pillH = 23;
     const bx = -pillW / 2;
     const by = -8 - pillH / 2;
+    const isPlayerInvolved =
+      btl.attackerId === playerNationId || btl.defenderId === playerNationId;
+    const clashCycle = (tSec * 2.2) % 1;
+    const clashPulse = clashCycle < 0.25 ? Math.sin((clashCycle / 0.25) * Math.PI) : 0;
+    const swordSwing = Math.sin(tSec * 6.8) * 0.16;
 
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(unitScale, unitScale);
 
-    // Main dark battle frame (clean crisp border, no yellow glow)
-    ctx.fillStyle = 'rgba(14, 16, 22, 0.96)';
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-    ctx.lineWidth = 1.25;
+    // Main dark battle frame with subtle clash-beat border highlight
+    ctx.fillStyle = 'rgba(12, 14, 20, 0.96)';
+    ctx.strokeStyle = isPlayerInvolved
+      ? `rgba(251, 191, 36, ${(0.72 + clashPulse * 0.26).toFixed(3)})`
+      : `rgba(226, 232, 240, ${(0.68 + clashPulse * 0.24).toFixed(3)})`;
+    ctx.lineWidth = isPlayerInvolved ? 1.4 : 1.2;
     ctx.beginPath();
     ctx.roundRect(bx, by, pillW, pillH, 4);
     ctx.fill();
@@ -136,39 +146,77 @@ export function renderLiveBattleWidgets(params: {
     ctx.font = '700 8.5px "JetBrains Mono", monospace';
     ctx.fillStyle =
       btl.attackerId === playerNationId ? '#A7F3D0' : '#FECDD3';
-    ctx.fillText(attStr, bx + 38, by + 9);
+    ctx.fillText(attStr, bx + 38, by + 9.5);
 
-    // Crisp crossed swords vector emblem between attacker and defender counts
-    const cy = by + 9;
+    // Animated crossed swords emblem (metallic blades + golden crossguards + clash glint)
+    const cy = by + 9.5;
     ctx.save();
-    ctx.strokeStyle = '#F87171';
-    ctx.lineWidth = 1.35;
+    ctx.translate(0, cy);
     ctx.lineCap = 'round';
+    // Left blade swinging right
+    ctx.save();
+    ctx.rotate(swordSwing);
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.45;
     ctx.beginPath();
-    ctx.moveTo(-3.6, cy + 3.4);
-    ctx.lineTo(3.6, cy - 3.4);
-    ctx.moveTo(3.6, cy + 3.4);
-    ctx.lineTo(-3.6, cy - 3.4);
+    ctx.moveTo(-4.2, 4.0);
+    ctx.lineTo(4.0, -4.2);
     ctx.stroke();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-4.4, 1.8);
+    ctx.lineTo(-1.8, 4.4);
+    ctx.stroke();
+    ctx.restore();
+
+    // Right blade swinging left
+    ctx.save();
+    ctx.rotate(-swordSwing);
+    ctx.strokeStyle = '#F8FAFC';
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.moveTo(4.2, 4.0);
+    ctx.lineTo(-4.0, -4.2);
+    ctx.stroke();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(4.4, 1.8);
+    ctx.lineTo(1.8, 4.4);
+    ctx.stroke();
+    ctx.restore();
+
+    // Periodic white-gold steel clash spark right at the sword intersection
+    if (clashPulse > 0.08) {
+      ctx.fillStyle = `rgba(254, 240, 138, ${(clashPulse * 0.95).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(0, -0.3, 1.4 + clashPulse * 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     ctx.font = '700 8.5px "JetBrains Mono", monospace';
     ctx.fillStyle =
       btl.defenderId === playerNationId ? '#A7F3D0' : '#E2E8F0';
-    ctx.fillText(defStr, bx + pillW - 38, by + 9);
+    ctx.fillText(defStr, bx + pillW - 38, by + 9.5);
 
-    // Bottom Tug-of-War Balance Bar
-    const barY = by + pillH - 4;
+    // Bottom Tug-of-War Balance Bar with live clash spark seam
+    const barY = by + pillH - 4.2;
     const barW = pillW - 4;
     const attBarW = Math.round(barW * attRatio);
 
     ctx.fillStyle =
       btl.attackerId === playerNationId ? '#10B981' : '#EF4444';
-    ctx.fillRect(bx + 2, barY, attBarW, 2.5);
+    ctx.fillRect(bx + 2, barY, attBarW, 2.7);
 
     ctx.fillStyle =
       btl.defenderId === playerNationId ? '#10B981' : '#3B82F6';
-    ctx.fillRect(bx + 2 + attBarW, barY, barW - attBarW, 2.5);
+    ctx.fillRect(bx + 2 + attBarW, barY, barW - attBarW, 2.7);
+
+    // Animated frontline clash seam marker
+    ctx.fillStyle = `rgba(255, 251, 235, ${(0.7 + clashPulse * 0.3).toFixed(3)})`;
+    ctx.fillRect(bx + 1.5 + attBarW, barY - 0.6, 1.6, 3.9);
 
     ctx.restore();
   }

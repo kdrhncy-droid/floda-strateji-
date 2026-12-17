@@ -9,6 +9,7 @@ import {
   RankingSortBy,
   WorldRankingsSection,
 } from '../drawers/military/WorldRankingsSection';
+import { CampaignVictoryProgressPanel } from './CampaignVictoryProgressPanel';
 
 interface WorldRankingsModalProps {
   isOpen: boolean;
@@ -119,7 +120,11 @@ export const WorldRankingsModal: React.FC<WorldRankingsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-3 sm:p-4 overflow-y-auto overscroll-contain flex-1">
+        <div className="p-3 sm:p-4 overflow-y-auto overscroll-contain flex-1 space-y-3">
+          <CampaignVictoryProgressPanel
+            territories={territories}
+            playerNationId={playerNation.id}
+          />
           <WorldRankingsSection
             playerNation={playerNation}
             territories={territories}

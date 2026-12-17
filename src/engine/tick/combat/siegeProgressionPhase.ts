@@ -13,6 +13,9 @@ import { checkStraitMilitaryBlockade } from '../../straitsAndTradeEngine';
 import type { ActiveBattle, Territory } from '../../../types/game';
 import type { TickContext } from '../tickContext';
 
+/** Maximum surrounding undefended cities that automatically fall when a province is captured. */
+export const MAX_CASCADE_OCCUPATION_CITIES = 4;
+
 /** Only the immediate, undefended homeland of the siege's current defender can fall. */
 export function getSiegeOccupationNeighbors(
   target: Territory,
@@ -32,6 +35,61 @@ export function getSiegeOccupationNeighbors(
       !(t.stationedArmies || []).some((army) => army.troops > 0) &&
       !t.siege && !fighting.has(t.id)
     ));
+}
+
+/**
+ * Finds up to `maxCaptures` (default 4) surrounding undefended enemy cities within `maxHops`
+ * (default 2, prioritizing 1-hop immediate neighbors first) that collapse automatically
+ * when `target` is captured and have no defending army, fortress, capital, siege, or active battle.
+ */
+export function getCascadeOccupationTargets(
+  target: Territory,
+  territories: Record<string, Territory>,
+  battles: ActiveBattle[],
+  defenderCapitalId?: string,
+  maxCaptures = MAX_CASCADE_OCCUPATION_CITIES,
+  maxHops = 2
+): Territory[] {
+  if (maxCaptures <= 0 || maxHops <= 0) return [];
+  const fighting = new Set(battles.map((battle) => battle.territoryId));
+  const isUndefendedEnemyCity = (t: Territory | undefined): t is Territory =>
+    Boolean(
+      t &&
+        t.id !== target.id &&
+        t.ownerId === target.ownerId &&
+        !t.rebelHeld &&
+        !t.isCapital &&
+        t.id !== defenderCapitalId &&
+        (t.buildings?.fortress ?? 0) <= 0 &&
+        (t.garrison ?? 0) <= 0 &&
+        !(t.ownArmies || []).some((army) => army.troops > 0) &&
+        !(t.stationedArmies || []).some((army) => army.troops > 0) &&
+        !t.siege &&
+        !fighting.has(t.id)
+    );
+
+  const visited = new Set<string>([target.id]);
+  const captured: Territory[] = [];
+  let frontier: Territory[] = [target];
+
+  for (let hop = 1; hop <= maxHops && frontier.length > 0 && captured.length < maxCaptures; hop++) {
+    const nextFrontier: Territory[] = [];
+    for (const node of frontier) {
+      for (const nbId of node.neighbors || []) {
+        if (visited.has(nbId)) continue;
+        visited.add(nbId);
+        const cand = territories[nbId];
+        if (!isUndefendedEnemyCity(cand)) continue;
+        captured.push(cand);
+        nextFrontier.push(cand);
+        if (captured.length >= maxCaptures) break;
+      }
+      if (captured.length >= maxCaptures) break;
+    }
+    frontier = nextFrontier;
+  }
+
+  return captured;
 }
 
 /** A 35% slower siege, with the same daily rate at every simulation speed. */
@@ -239,14 +297,13 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
       clearSiege: true,
     });
 
-    // Only a real wartime conquest spreads, and only one hop from this siege.
+    // Wartime capture cascades into up to 4 surrounding undefended enemy cities (no army/fort/capital).
     const nearbyOccupation =
       !isRebelSiege &&
       !captureRes.liberatedAllyId &&
       survivors > 0 &&
-      ctx.nextTerritories[terr.id]?.isOccupied &&
       ctx.nextTerritories[terr.id]?.ownerId === siege.attackerId
-        ? getSiegeOccupationNeighbors(
+        ? getCascadeOccupationTargets(
             terr,
             ctx.nextTerritories,
             ctx.nextBattles,
@@ -267,7 +324,7 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
       (siege.attackerId === playerNationId || previousOwnerId === playerNationId)
     ) {
       ctx.toasts.push(
-        `${terr.name} kuşatmasının ardından ${nearbyOccupation.length} savunmasız komşu eyalet işgal edildi: ${nearbyOccupation.map((t) => t.name).join(', ')}.`
+        `${terr.name} düştü! Çevredeki ${nearbyOccupation.length} savunmasız komşu şehir de kontrol altına alındı: ${nearbyOccupation.map((t) => t.name).join(', ')}.`
       );
     }
 

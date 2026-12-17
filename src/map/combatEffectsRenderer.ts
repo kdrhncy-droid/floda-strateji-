@@ -19,6 +19,7 @@ import {
   isNationPlayerOrAlly,
 } from './labels/mapLabelPolicy';
 import type { MapCameraTransform } from './worldAtlasViewport';
+import { drawLandBattleVfx, drawSmokePuff } from './landBattleVfxRenderer';
 
 export interface CombatEffectRenderParams {
   ctx: CanvasRenderingContext2D;
@@ -165,123 +166,6 @@ export function hasVisibleCombatEffects(params: {
     }
   }
   return false;
-}
-
-function drawSmokePuff(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  alpha: number,
-  warmTint = false
-): void {
-  if (alpha <= 0.02 || radius <= 0.5) return;
-  ctx.fillStyle = warmTint
-    ? `rgba(72, 52, 38, ${alpha.toFixed(3)})`
-    : `rgba(38, 43, 52, ${alpha.toFixed(3)})`;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function drawLandBattleVfx(params: {
-  ctx: CanvasRenderingContext2D;
-  sx: number;
-  sy: number;
-  axisAngle: number;
-  unitScale: number;
-  nowMs: number;
-  seedOffset: number;
-  isLowQuality: boolean;
-  isPlayerInvolved: boolean;
-}): void {
-  const {
-    ctx,
-    sx,
-    sy,
-    axisAngle,
-    unitScale,
-    nowMs,
-    seedOffset,
-    isLowQuality,
-    isPlayerInvolved,
-  } = params;
-  const tSec = nowMs * 0.001 + seedOffset * 13.7;
-  const pulse = 0.5 + 0.5 * Math.sin(tSec * 4.4);
-  const cosA = Math.cos(axisAngle);
-  const sinA = Math.sin(axisAngle);
-
-  ctx.save();
-  ctx.translate(sx, sy);
-  ctx.scale(unitScale, unitScale);
-
-  // Subtle tactical clash shockwave halo underneath the live battle widget
-  const ringRadius = 19 + pulse * 6;
-  ctx.beginPath();
-  ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
-  ctx.fillStyle = isPlayerInvolved
-    ? `rgba(245, 158, 11, ${(0.1 + pulse * 0.09).toFixed(3)})`
-    : `rgba(239, 68, 68, ${(0.09 + pulse * 0.08).toFixed(3)})`;
-  ctx.fill();
-  ctx.strokeStyle = isPlayerInvolved
-    ? `rgba(251, 191, 36, ${(0.42 + (1 - pulse) * 0.34).toFixed(3)})`
-    : `rgba(248, 113, 113, ${(0.38 + (1 - pulse) * 0.3).toFixed(3)})`;
-  ctx.lineWidth = 1.45;
-  ctx.stroke();
-
-  // Rising gunsmoke puffs along battle line
-  const puffCount = isLowQuality ? 1 : 3;
-  for (let i = 0; i < puffCount; i++) {
-    const phase = (tSec * 0.55 + i / puffCount) % 1;
-    const spread = (i - 1) * 9.5;
-    const px = spread * cosA + Math.sin(tSec * 1.9 + i * 2.1) * 2.8;
-    const py = spread * sinA - phase * 18 - 4;
-    drawSmokePuff(
-      ctx,
-      px,
-      py,
-      3.8 + phase * 6.0,
-      (1 - phase) * 0.5,
-      i === 1
-    );
-  }
-
-  // Alternating artillery / rifle muzzle flashes from attacker & defender flanks
-  const volleyCount = isLowQuality ? 2 : 4;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < volleyCount; i++) {
-    const cycle = (tSec * 2.4 + i * 0.37) % 1;
-    if (cycle > 0.45) continue;
-    const flashAlpha = Math.sin((cycle / 0.45) * Math.PI);
-    const side = i % 2 === 0 ? -1 : 1;
-    const lateral = (i < 2 ? -1 : 1) * 6.0;
-    const perpX = -sinA * lateral;
-    const perpY = cosA * lateral;
-    const startDist = 21 * side;
-    const travel = cycle / 0.45;
-    const x1 = startDist * cosA + perpX;
-    const y1 = startDist * sinA + perpY;
-    const x2 = (startDist - side * 14 * travel) * cosA + perpX * 0.35;
-    const y2 = (startDist - side * 14 * travel) * sinA + perpY * 0.35;
-
-    ctx.strokeStyle =
-      side < 0
-        ? `rgba(253, 224, 71, ${(flashAlpha * 0.95).toFixed(3)})`
-        : `rgba(251, 146, 60, ${(flashAlpha * 0.92).toFixed(3)})`;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    // Spark burst at tip
-    ctx.fillStyle = `rgba(254, 249, 195, ${(flashAlpha * 0.98).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(x2, y2, 1.8 + flashAlpha * 1.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
 }
 
 function drawSiegeBombardmentVfx(params: {

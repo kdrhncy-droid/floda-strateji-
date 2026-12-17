@@ -518,10 +518,7 @@ export function evaluateWartimeAiOperations(params: {
         !marchingFromKeys.has(`${actorId}|${p.id}`) && p.garrison >= 600 &&
         (!p.ownArmies || p.ownArmies.every(isSimpleAiStack)));
       const options = donors.flatMap(p => {
-        const exposed = p.isCapital || p.id === actorNation.capitalTerritoryId ||
-          p.neighbors.some(id => actorEnemies.has(nextTerritories[id]?.ownerId));
-        const reserve = exposed ? Math.min(500, p.garrison) : 0;
-        const send = Math.max(0, Math.floor(p.garrison - reserve));
+        const send = Math.max(0, Math.floor(p.garrison));
         if (send < 351) return [];
         const route = getCachedArmyRoute({ fromId: p.id, toId: target.id, moverNationId: actorId,
           territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
@@ -566,7 +563,7 @@ export function evaluateWartimeAiOperations(params: {
         const route = getCachedArmyRoute({ fromId: donor.id, toId: emergencyTarget.id, moverNationId: actorId,
           territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
         if (!route.reachable || !route.hops.length) continue;
-        const detachment = deductFromProvinceOwnArmy(donor, Math.round(donor.garrison * (emergencyTarget.ownerId === actorId ? 0.65 : 0.78)));
+        const detachment = deductFromProvinceOwnArmy(donor, donor.garrison);
         if (!detachment.movedTroops) continue;
         writeTerritory(donor.id, detachment.updatedTerritory);
         recordNewMovement({ id: `ai_relief_${nextTick}_${donor.id}_${emergencyTarget.id}`,
@@ -794,34 +791,13 @@ export function evaluateWartimeAiOperations(params: {
 
       if (enemyNeighbors.length === 0) continue;
 
-      // Never strip our capital bare if multiple strong enemies border it
       const isSrcCapital =
         srcProv.isCapital || srcProv.id === actorNation.capitalTerritoryId;
       const isCapturedSpearhead = Boolean(
         srcProv.isOccupied && srcProv.ownerId === actorId && !isSrcCapital
       );
-      const sendRatio = aggressiveCleanupMode
-        ? isSrcCapital
-          ? 0.68
-          : 0.8
-        : isCapturedSpearhead
-        ? 0.76
-        : isPlayerWarAlly
-        ? isSrcCapital
-          ? 0.62
-          : 0.78
-        : isSrcCapital
-        ? 0.52
-        : srcProv.garrison >= 14000
-        ? 0.72
-        : 0.6;
-      // Keep the chosen defensive reserve without creating troops: older code
-      // applied a reserve floor after dispatching, duplicating that difference.
-      const reserve = aggressiveCleanupMode ? 500 : isCapturedSpearhead ? 600 : srcProv.garrison >= 5000 ? 2000 : 1000;
-      const dispatchable = Math.max(0, Math.min(
-        Math.round(srcProv.garrison * sendRatio),
-        Math.floor(srcProv.garrison - reserve)
-      ));
+      // Commit the full standing army in the province without splitting/leaving a token garrison behind.
+      const dispatchable = Math.max(0, Math.floor(srcProv.garrison));
       const minDispatchFloor = aggressiveCleanupMode
         ? 600
         : isCapturedSpearhead
@@ -885,15 +861,19 @@ export function evaluateWartimeAiOperations(params: {
       });
 
       if (viableTarget) {
-        const sendUnits = scaleUnitComp(srcProv.units, dispatchable / Math.max(1, srcProv.garrison));
-        const remainingGarrison = srcProv.garrison - dispatchable;
+        const sendUnits = { ...srcProv.units };
+        const remainingGarrison = Math.max(0, srcProv.garrison - dispatchable);
         writeTerritory(srcProv.id, {
           ...srcProv,
           garrison: remainingGarrison,
-          units: scaleUnitComp(
-            srcProv.units,
-            remainingGarrison / Math.max(1, srcProv.garrison)
-          ),
+          ownArmies: remainingGarrison > 0 ? srcProv.ownArmies : undefined,
+          units:
+            remainingGarrison > 0
+              ? scaleUnitComp(
+                  srcProv.units,
+                  remainingGarrison / Math.max(1, srcProv.garrison)
+                )
+              : { infantry: 0, armor: 0, airDrone: 0 },
         });
 
         recordNewMovement({

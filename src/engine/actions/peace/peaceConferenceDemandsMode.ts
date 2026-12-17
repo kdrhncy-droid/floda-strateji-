@@ -79,16 +79,9 @@ export function resolvePeaceDemandsMode(
   );
 
   const {
-    warBalanceScore,
-    claimableEnemyProvinces,
-    primaryClaimableProvinces,
-    allyClaimableProvinces,
-    availableBudget,
-    maxBudgetCapacity,
-    sovereignEnemyProvinceCount,
-    canFullAnnexUnconditionally,
-    isPlayerWarLeader,
-    allyWarLeaderId,
+    warBalanceScore, claimableEnemyProvinces, primaryClaimableProvinces, allyClaimableProvinces,
+    availableBudget, maxBudgetCapacity, sovereignEnemyProvinceCount, canFullAnnexUnconditionally,
+    isPlayerWarLeader, allyWarLeaderId,
   } = budgetInfo;
 
   // - Non-territorial demands require +25 effective war score (+resistance bonus in Realistic/Legendary)
@@ -165,6 +158,7 @@ export function resolvePeaceDemandsMode(
       playerNationId,
       playerSideIds,
       victorProvinceCount,
+      gameMode,
     });
 
   // Remaining PRIMARY-enemy provinces only; coalition spoils do not affect vassalization.

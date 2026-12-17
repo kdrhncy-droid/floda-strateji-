@@ -377,6 +377,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             defeatedProvinceCount: isAllySpoil
               ? allyClaimableProvinces.length
               : primaryClaimableProvinces.length,
+            gameMode,
           }
         );
         const prox = borderProximities.get(terr.id) ?? {

@@ -20,7 +20,6 @@ import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
-import { LEGACY_PROS_CONS_MAP } from '../../engine/legacyProsConsMetadata';
 import {
   LegacyCardTile,
   LegacyDetailInspectorModal,
@@ -520,12 +519,15 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
           </div>
         </main>
 
-        {/* Bottom Selected Legacy Inspector Bar (with 16:9 Artwork Preview) */}
-        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 px-3 sm:px-6 py-2 [@media(max-height:540px)]:py-1">
-          <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row [@media(orientation:landscape)]:flex-row [@media(orientation:landscape)]:items-center lg:items-center justify-between gap-2 [@media(max-height:540px)]:gap-1.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* Compact Bottom Selected Legacy Inspector Bar (ultra-slim in landscape) */}
+        <footer
+          data-testid="legacy-inspector-footer"
+          className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 px-3 sm:px-5 py-1.5 [@media(orientation:landscape)]:py-1 [@media(max-height:560px)]:py-0.5"
+        >
+          <div className="max-w-[1440px] mx-auto flex flex-row items-center justify-between gap-2 [@media(max-height:560px)]:gap-1.5">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               {!failedImages[inspectedLegacy.id] && (
-                <div className="hidden sm:block [@media(orientation:landscape)]:block w-20 [@media(max-height:540px)]:w-16 aspect-[16/9] rounded-md overflow-hidden border border-[#caa15a]/45 shrink-0 bg-[#0f0c09]">
+                <div className="hidden sm:block [@media(max-height:540px)]:hidden w-12 [@media(orientation:landscape)]:w-11 aspect-[16/9] rounded overflow-hidden border border-[#caa15a]/45 shrink-0 bg-[#0f0c09]">
                   <img
                     src={inspectedArtwork.src}
                     alt={inspectedLegacy.name}
@@ -535,36 +537,29 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 </div>
               )}
 
-              <div className="min-w-0 flex-1 space-y-1 [@media(max-height:540px)]:space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2 [@media(max-height:540px)]:gap-1.5">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   {inspectedBranchCfg.icon}
-                  <span className="font-display font-bold text-sm [@media(max-height:540px)]:text-xs text-[#faf2e0]">
+                  <span className="font-display font-bold text-xs sm:text-[13px] [@media(max-height:560px)]:text-[11px] text-[#faf2e0] truncate shrink-0 max-w-[42%]">
                     {inspectedLegacy.name}
                   </span>
-                  <span className="font-mono-num text-xs [@media(max-height:540px)]:text-[10.5px] font-bold text-[#e0b86e]">
-                    Sv. {inspectedTier}/{inspectedLegacy.maxTier}
+                  <span className="font-mono-num text-[10.5px] [@media(max-height:560px)]:text-[10px] font-bold text-[#e0b86e] shrink-0">
+                    Sv.{inspectedTier}/{inspectedLegacy.maxTier}
                   </span>
-                  <span className="text-xs text-[#b8a990] hidden md:inline [@media(max-height:540px)]:hidden">
-                    — {inspectedLegacy.description}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-[10.5px] [@media(max-height:540px)]:hidden">
-                  <span className="text-emerald-300 font-semibold">
-                    + Artı: {LEGACY_PROS_CONS_MAP[inspectedLegacy.id].pros[0]}
-                  </span>
-                  <span className="text-[#5e5242]">|</span>
-                  <span className="text-rose-300 font-semibold">
-                    - Eksi: {LEGACY_PROS_CONS_MAP[inspectedLegacy.id].cons[0]}
+                  <span className="text-[11px] [@media(max-height:560px)]:text-[10px] text-[#c7b89c] truncate min-w-0">
+                    · {inspectedIsMaxed
+                      ? inspectedLegacy.tierSummaries[inspectedLegacy.maxTier - 1]
+                      : `Sonraki: ${inspectedLegacy.tierSummaries[inspectedTier]}`}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:540px)]:gap-1 text-[11px] [@media(max-height:540px)]:text-[9.5px] font-mono-num">
+                <div className="hidden [@media(min-height:660px)]:flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap text-[10px] font-mono-num">
                   {inspectedLegacy.tierSummaries.map((sum, idx) => {
                     const unlocked = idx < inspectedTier;
                     const isNext = idx === inspectedTier && !inspectedIsMaxed;
                     return (
                       <span
                         key={idx}
-                        className={`px-2 [@media(max-height:540px)]:px-1.5 py-0.5 [@media(max-height:540px)]:py-0 rounded border ${
+                        className={`px-1.5 py-0 rounded border shrink-0 ${
                           unlocked
                             ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 font-bold'
                             : isNext
@@ -580,7 +575,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 data-testid="legacy-footer-detail-btn"
@@ -588,9 +583,10 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                   sound.playClick();
                   setDetailLegacyId(inspectedLegacy.id);
                 }}
-                className="min-h-[34px] [@media(max-height:540px)]:min-h-[26px] px-3 py-1.5 rounded-lg bg-[#1d1712] hover:bg-[#2a2118] border border-[#caa15a]/45 text-xs font-bold text-[#e6c580] cursor-pointer whitespace-nowrap"
+                className="min-h-[28px] [@media(max-height:560px)]:min-h-[24px] px-2.5 [@media(max-height:560px)]:px-2 py-1 [@media(max-height:560px)]:py-0.5 rounded-md bg-[#1d1712] hover:bg-[#2a2118] border border-[#caa15a]/45 text-[11px] [@media(max-height:560px)]:text-[10px] font-bold text-[#e6c580] cursor-pointer whitespace-nowrap"
               >
-                Artı / Eksi Detayı
+                <span className="hidden md:inline [@media(max-height:560px)]:hidden">Artı / Eksi Detayı</span>
+                <span className="md:hidden [@media(max-height:560px)]:inline">Detay</span>
               </button>
               <button
                 type="button"
@@ -600,7 +596,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                   sound.playClick();
                   onUnlockCivilizationLegacy(inspectedLegacy.id);
                 }}
-                className={`min-h-[34px] [@media(max-height:540px)]:min-h-[26px] px-3.5 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-0.5 rounded-lg [@media(max-height:540px)]:rounded-md text-xs [@media(max-height:540px)]:text-[10.5px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[28px] [@media(max-height:560px)]:min-h-[24px] px-3 [@media(max-height:560px)]:px-2 py-1 [@media(max-height:560px)]:py-0.5 rounded-md text-[11px] [@media(max-height:560px)]:text-[10px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
                   inspectedIsMaxed
                     ? 'bg-[#201b15] text-emerald-300 border border-emerald-500/25 cursor-default'
                     : inspectedCanAfford
@@ -610,7 +606,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
               >
                 {inspectedIsMaxed
                   ? 'Azami Seviye'
-                  : `Kademe ${inspectedTier + 1} Aç · ${inspectedNextCost} Miras`}
+                  : `Sv.${inspectedTier + 1} Aç · ${inspectedNextCost}M`}
               </button>
             </div>
           </div>

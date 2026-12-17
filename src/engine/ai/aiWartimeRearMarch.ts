@@ -17,8 +17,7 @@ import {
   AI_PERSONALITY_META,
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
-import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
-import { scaleUnitComp, type WartimeAiBatchResult } from './aiSharedUtils';
+import type { WartimeAiBatchResult } from './aiSharedUtils';
 
 export interface AiWartimeRearMarchInput {
   actorId: string;
@@ -382,28 +381,13 @@ export function runAiWartimeRearMarch(
     const liveTerrs = getTerritories();
     const firstHopId = route.hops[0];
     const firstHopTerr = liveTerrs[firstHopId];
-    const safeInterior =
-      !srcRear.isCapital &&
-      srcRear.neighbors.every((id) => liveTerrs[id]?.ownerId === actorId);
-    const overTarget =
-      countAiLandArmies(actorId, Object.values(liveTerrs), [
-        ...movements,
-        ...newMovements,
-      ]) >= AI_ARMY_SOFT_TARGET;
-    const moveRatio =
-      safeInterior && overTarget
-        ? 1
-        : isPlayerWarAlly
-        ? 0.82
-        : aggressiveCleanupMode
-        ? 0.78
-        : 0.65;
-    const moveTroops = Math.round(srcRear.garrison * moveRatio);
+    const moveTroops = Math.max(0, Math.floor(srcRear.garrison));
 
     writeTerritory(srcRear.id, {
       ...srcRear,
-      garrison: srcRear.garrison - moveTroops,
-      units: scaleUnitComp(srcRear.units, 1 - moveRatio),
+      garrison: 0,
+      ownArmies: undefined,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
     });
 
     const isFinalEnemy = Boolean(
@@ -424,7 +408,7 @@ export function runAiWartimeRearMarch(
       finalDestinationId: targetDest.id,
       routeQueue: route.hops.slice(1),
       troops: moveTroops,
-      units: scaleUnitComp(srcRear.units, moveRatio),
+      units: { ...srcRear.units },
       progress: 0,
       isAttack: isFirstHopAttack,
     });

@@ -495,7 +495,7 @@
       "treasury": 1650,
       "manpower": 110000,
       "targetArmy": 68000,
-      "targetGdp": 460,
+      "targetGdp": 780,
       "absorbedCountryIds": ["620", "024", "508", "624", "626"],
       "provinceRenames": {
         "620": "★ Lizbon",

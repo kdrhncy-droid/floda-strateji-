@@ -1,4 +1,4 @@
-import { Nation, Territory } from '../../../types/game';
+import { GameModeId, Nation, Territory } from '../../../types/game';
 import { calculateProvincePeaceScoreCost } from '../provincePeaceScoreCost';
 
 /**
@@ -156,6 +156,7 @@ export function computeCoalitionDemandCost(params: {
   playerNationId: string;
   playerSideIds: string[];
   victorProvinceCount: number;
+  gameMode?: GameModeId;
 }): CoalitionDemandCost {
   const {
     demandedIds,
@@ -167,6 +168,7 @@ export function computeCoalitionDemandCost(params: {
     playerNationId,
     playerSideIds,
     victorProvinceCount,
+    gameMode,
   } = params;
   const allyIds = new Set(allyClaimableProvinces.map((t) => t.id));
   let total = 0;
@@ -187,6 +189,7 @@ export function computeCoalitionDemandCost(params: {
       defeatedProvinceCount: isAllySpoil
         ? allyClaimableProvinces.length
         : primaryClaimableProvinces.length,
+      gameMode,
     });
     total += cost;
     if (isAllySpoil) allyTotal += cost;

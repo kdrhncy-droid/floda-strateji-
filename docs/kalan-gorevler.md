@@ -17,22 +17,12 @@
 | Barış dock'ında "Bizim Müttefikler" bölümü | PR #62 |
 | YZ Komutanı0–4 askerlik mini artıkları da birleştiriyor | PR #62 |
 |6 yıllık baz ölçüm (PR #59 sonrası ekonomi) | `docs/balance-1934-6yil-postnerf.json` |
+| P1-1 Yapısal düzeltme sonrası 6 yıllık koşu + §4.6 hedef bandı revizyonu (A yolu: medyan Y0 1.500–2.500 / Y6 2.500–4.000, 400+ il mega-imparatorluk il başına gelir bandı, aktif oyuncu notu) — ölçüm: Y0 medyan **2.160**, Y6 medyan **3.060**, Fransa/Britanya 6 yıl pozitif, pasif Türkiye 80 ille sağ kaldı | `docs/balance-1934-6yil-structural.json`, `docs/ekonomi-ve-odak-plani.md` (§1.10, §4.6) |
+| P1-2 Erken oyun negatif bütçeleri & denge kalanları: (1) Portekiz 1934 hedefli kalibrasyonu (`targetGdp` 460→780 + tarihsel sömürge eskort filosu `{0,1,2}`): canlı Y0 bütçesi **+120/ay** ve başlangıç filoları dâhil 76/76 devlet pozitif; (2) `WW2_1934` barış skoru maliyet ve eşik çarpanı **×1.25** + tam ilhak güvenlik kilidi (`galip il >= 2 × hedef il`, 1 illi mikro devlet hariç); (3) 4 kademeli zafer puanı (`0–100`, kıta/GSYİH/dünya payı — Bölgesel → Kıtasal → Küresel Süper Güç 75p / Büyük Cihan %45) motoru + `WorldRankingsModal` & `CampaignOutcomeModal` paneli | `src/data/json/scenario1934.json`, `src/engine/navalFleetEngine.ts`, `src/engine/actions/provincePeaceScoreCost.ts`, `src/engine/ai/aiPeaceSettlements.ts`, `src/engine/core/victoryProgress.ts`, `src/components/modals/CampaignVictoryProgressPanel.tsx`, `src/engine/p1BalanceAndPeaceGuardrails.test.ts` |
 
 ---
 
 ## P1 — Bu ay (sıralı)
-
-###1. §4.6 hedef bandının revizyonu +6 yıllık son koşu *(karar verildi: A yolu)*
-- **Yapılacak:** `npx tsx scripts/simulate-balance.ts --mode WW2_1934 --years 6 --step 24` koşusunu **yapısal düzeltme sonrası** çalıştır → `docs/balance-1934-6yil-structural.json`.
-- Medyan bandını yeni ölçüme göre düşür (yaklaşık: Y01.500–2.500, Y6 **2.500–4.000** — eski hedef snowball'a göre kurulmuştu, snowball kaldırıldı).
-- Mega-imparatorluk (400+ il) için ayrı, **il başına gelir** sütunlu bandı `docs/ekonomi-ve-odak-plani.md` §4.6'ya yaz.
-- Aktif oyuncu bandı (Y625–35k) korunur — pasif sim onu ölçemez, not düş.
-- Beklenen çakışma: Y0 medyanı hâlâ bandın üstünde olabilir → gerekirse başlangıç akışı hafif kırpımı (global `startingIncomeMult` YOK — denendi, reddedildi).
-
-###2. Erken oyun negatif bütçeleri & denge kalanları
-- Portekiz Y0 hâlâ **−120/ay** (yapısal tur sonrası) — hedef0+: gelir tarafına **hedefli** bak (son çare: ülke bazlı `baseGdp` kalibrasyonu; global katsayı denendi, Fransa/Britanya negatife itiyor).
-- Pasif/orta oyuncu5. yıl ezilmesi (barış skoru ×1.25 + tam ilhak koşulu önerisi belgede hazır — `docs/ekonomi-ve-odak-plani.md`).
-- Zafer eşiğini kademeliye bağla (kıta/ulus hedefleri, %45 tek sefer yerine aşamalı zafer puanı).
 
 ###3. "Kendi Ülkeni Kur" P2 paketi (rapor P2-6…P2-12)
 1. `extraTechCount` ölü parametre (`max(2, ·)` yüzünden her sınıf2 teknoloji alıyor).

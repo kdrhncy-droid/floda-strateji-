@@ -1,11 +1,18 @@
-import { Nation, Territory } from '../../types/game';
+import { GameModeId, Nation, Territory } from '../../types/game';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { calculateProvinceDevelopment } from '../simulationEngine';
+
+/**
+ * WW2_1934 peace score cost multiplier (§4.5 balance): makes 1934 provinces 25% more
+ * expensive in peace treaties so mid/major nations are not swallowed in a single war.
+ */
+export const WW2_1934_PEACE_SCORE_COST_MULT = 1.25;
 
 export interface PeaceScoreCostContext {
   victorNation?: Nation;
   victorProvinceCount?: number;
   defeatedProvinceCount?: number;
+  gameMode?: GameModeId;
 }
 
 /**
@@ -17,6 +24,7 @@ export interface PeaceScoreCostContext {
  *   so multi-province empires can be dismantled in 2-3 wars instead of ~10 nibbled wars.
  * - Occupied provinces -24%, unoccupied +12%.
  * - Strong Core (`Öz Vatan`) / reconquest discount (-58%) and `CONQUEST_CLAIMS` Civilization Legacy (-6%..-18%).
+ * - In `WW2_1934`, province peace costs scale by 1.25x (`WW2_1934_PEACE_SCORE_COST_MULT`).
  */
 export function calculateProvincePeaceScoreCost(
   territory: Territory,
@@ -65,5 +73,11 @@ export function calculateProvincePeaceScoreCost(
     }
   }
 
-  return Math.max(2, Math.min(24, Math.round(adjusted)));
+  const is1934 = context?.gameMode === 'WW2_1934';
+  if (is1934) {
+    adjusted *= WW2_1934_PEACE_SCORE_COST_MULT;
+  }
+
+  const maxCost = is1934 ? 28 : 24;
+  return Math.max(2, Math.min(maxCost, Math.round(adjusted)));
 }

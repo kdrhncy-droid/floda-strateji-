@@ -5,6 +5,7 @@ import { calculateProvincePeaceScoreCost } from './provincePeaceScoreCost';
 import type { PeaceScoreCostContext } from './provincePeaceScoreCost';
 export {
   calculateProvincePeaceScoreCost,
+  WW2_1934_PEACE_SCORE_COST_MULT,
   type PeaceScoreCostContext,
 } from './provincePeaceScoreCost';
 
@@ -217,6 +218,7 @@ export function suggestBorderNearestPeaceProvinces(params: {
   victorProvinceCount?: number;
   onlyOccupied?: boolean;
   priorityTerritoryIds?: string[];
+  gameMode?: GameModeId;
 }): string[] {
   const {
     claimableEnemyProvinces,
@@ -229,6 +231,7 @@ export function suggestBorderNearestPeaceProvinces(params: {
     victorProvinceCount,
     onlyOccupied = false,
     priorityTerritoryIds = [],
+    gameMode,
   } = params;
   const prioritySet = new Set<string>(priorityTerritoryIds);
 
@@ -269,6 +272,7 @@ export function suggestBorderNearestPeaceProvinces(params: {
           victorNation,
           victorProvinceCount,
           defeatedProvinceCount,
+          gameMode,
         }
       );
       const prox = proximities.get(terr.id) ?? {
@@ -345,6 +349,7 @@ export function pickBudgetFittingPeaceProvinces(params: {
   victorProvinceCount?: number;
   onlyOccupied?: boolean;
   priorityTerritoryIds?: string[];
+  gameMode?: GameModeId;
 }): string[] {
   const {
     claimableEnemyProvinces,
@@ -355,6 +360,7 @@ export function pickBudgetFittingPeaceProvinces(params: {
     victorProvinceCount,
     onlyOccupied = true,
     priorityTerritoryIds = [],
+    gameMode,
   } = params;
   const prioritySet = new Set<string>(priorityTerritoryIds);
 
@@ -377,6 +383,7 @@ export function pickBudgetFittingPeaceProvinces(params: {
           victorNation,
           victorProvinceCount,
           defeatedProvinceCount,
+          gameMode,
         }
       );
       return { terr, isOccupiedByUs, isOccupiedByPlayer, isCore, cost };

@@ -1078,7 +1078,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
       });
 
     const viableTarget = enemyCandidates.find((enemyTerr) => {
-      const dispatchable = Math.round(currentProv.garrison * 0.65);
+      const dispatchable = currentProv.garrison;
       const isHardTarget =
         enemyTerr.terrain === 'DAGLIK' || (enemyTerr.buildings.fortress || 0) >= 2;
       const terrainPenalty = isHardTarget
@@ -1094,13 +1094,13 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
     });
 
     if (viableTarget) {
-      const sendRatio = 0.65;
-      const sendTroops = Math.round(currentProv.garrison * sendRatio);
-      const sendUnits = scaleUnitComp(currentProv.units, sendRatio);
+      const sendTroops = currentProv.garrison;
+      const sendUnits = { ...currentProv.units };
       const nextSrcProv: Territory = {
         ...currentProv,
-        garrison: currentProv.garrison - sendTroops,
-        units: scaleUnitComp(currentProv.units, 1 - sendRatio),
+        garrison: 0,
+        ownArmies: undefined,
+        units: { infantry: 0, armor: 0, airDrone: 0 },
       };
       return {
         updatedNations,
