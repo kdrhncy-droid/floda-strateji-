@@ -829,7 +829,7 @@ test('ADM_1 reduces positive non-core weekly unrest drift and leaves relief unch
     coreOwnerId: 'ORIGINAL',
     isOccupied: true,
     garrison: 0,
-    unrest: 20,
+    unrest: 30,
     buildings: { supplyDepot: 0 },
   } as unknown as Territory);
 
@@ -837,8 +837,10 @@ test('ADM_1 reduces positive non-core weekly unrest drift and leaves relief unch
     { A: territory('A', 'A'), B: territory('B', 'B') },
     { A: nation('A', []), B: nation('B', ['adm_1']) }
   );
-  assert.equal(result.updatedTerritories.A.unrest, 24);
-  assert.equal(result.updatedTerritories.B.unrest, 23);
+  // Yapısal denge (2026-12-17): non-core taban artış 4.2 → 3.0, doyum çarpanı U=30'da ×0.7.
+  // A: 3.0×0.7=2.1 →32 | B (adm_1 ×0.7): 2.1×0.7=1.47 → 31
+  assert.equal(result.updatedTerritories.A.unrest, 32);
+  assert.equal(result.updatedTerritories.B.unrest, 31);
   assert.equal(adjustOccupiedUnrestDrift({ unlockedTechs: ['adm_1'] } as Nation, 4.2), 2.94);
   assert.equal(adjustOccupiedUnrestDrift({ unlockedTechs: ['adm_1'] } as Nation, -2), -2);
 });

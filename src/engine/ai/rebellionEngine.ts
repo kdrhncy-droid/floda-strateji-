@@ -69,11 +69,20 @@ export function evaluateWeeklyUnrestAndRebellions(
       continue;
     }
     const isCore = t.coreOwnerId === t.ownerId;
+    // Yapısal denge (2026-12-17): assimilmemiş illerde haftalık artış 4.2 → 3.0 ve
+    // adliye/süpürge rahatlaması güçlendirildi (1.5/1.2 → 2.4/1.5). Artış ayrıca
+    // huzursuzluk doyumuyla sınırlanır: rahatlaması tabanı aşan iller sakinleşir
+    // (adliye1+süpürge1 veya adliye1+welfare≥30), kısmi polislik hızı ciddi keser,
+    // ihmalkâr iller yıllar içinde yükselir. Fransa/Britanya Y6 iflası ile Portekiz'in
+    // negatif açılışı suç/htl yükselişine bağlıydı (econDiag).
     const welfareRelief = Math.max(0, ((owner.budget?.welfare ?? 15) - 20) * 0.08);
-    const depotRelief = (t.buildings?.supplyDepot ?? 0) * 1.2 + (t.buildings?.courthouse ?? 0) * 1.5;
+    const depotRelief = (t.buildings?.supplyDepot ?? 0) * 1.5 + (t.buildings?.courthouse ?? 0) * 2.4;
     const taxPressure = Math.max(0, ((owner.taxRate ?? 30) - 30) * 0.15);
+    const nonCoreBase = 3.0 + taxPressure - depotRelief - welfareRelief;
+    const nonCoreDrift =
+      nonCoreBase > 0 ? nonCoreBase * Math.max(0.2, 1 - t.unrest / 100) : nonCoreBase;
     const drift = isCore ? taxPressure - depotRelief - welfareRelief - 2 :
-      adjustOccupiedUnrestDrift(owner, 4.2 + taxPressure - depotRelief - welfareRelief);
+      adjustOccupiedUnrestDrift(owner, nonCoreDrift);
     const nextUnrest = Math.max(isCore ? 0 : 5, Math.min(100, Math.round(t.unrest + drift)));
     if (nextUnrest !== t.unrest) nextTerrs[t.id] = { ...t, unrest: nextUnrest };
   }

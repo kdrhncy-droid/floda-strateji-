@@ -1240,11 +1240,14 @@ export function computeNationCrimeProfile(
   const stability = Math.max(0, Math.min(100, nation.stability ?? 70));
   const warExhaustion = Math.max(0, Math.min(100, nation.warExhaustion ?? 0));
 
+  // Yapısal denge (2026-12-17): huzursuzluk/sınır suç katsayıları 0.28→0.24 ve 6.5→5.5.
+  // Sömürge ağırlıklı imparatorluklarda suç ~%40+ doyuma çıkıp geliri eritiyordu
+  // (econDiag: Fransa suç Y0 %26.6 → Y1 %40.3, düşüşün ~%100'ü suç kaynaklı).
   const sprawlCrime = Math.min(14, ownedCount * 0.34);
-  const unrestCrime = avgUnrest * 0.28;
+  const unrestCrime = avgUnrest * 0.24;
   const stabilityCrime = Math.max(0, 75 - stability) * 0.24;
   const warCrime = warExhaustion * 0.14;
-  const frontierCrime = unassimilatedRatio * 6.5;
+  const frontierCrime = unassimilatedRatio * 5.5;
 
   const baseCrimeDriversPct = Number(
     (

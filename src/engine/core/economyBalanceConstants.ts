@@ -49,7 +49,10 @@ export function dampenStackedIncomeMultiplier(
   );
 }
 
-export const OVEREXTENSION_GOLD_PER_PROVINCE = 1.8;
+// Yapısal denge (2026-12-17): aşırı assimilasyon gideri/province 1.8 → 1.5.
+// Sömürge ağırlıklı devletlerin (Portekiz açılışı, Fransa/Britanya gider yükü)
+// sabit giderlerini hafifletir; iskân politikası (adliye indirimi) aynen çalışır.
+export const OVEREXTENSION_GOLD_PER_PROVINCE = 1.5;
 
 /**
  * Daily cost of unassimilated territory. Large empires receive a floor-capped

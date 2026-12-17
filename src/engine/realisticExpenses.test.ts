@@ -78,8 +78,8 @@ test('Gerçekçi Giderler: every building level pays daily maintenance and provi
 });
 
 test('overextension upkeep scales with effective provinces and matches player/AI expense paths', () => {
-  assert.equal(calculateOverextensionUpkeep(4, 12, 1), 7);
-  assert.equal(calculateOverextensionUpkeep(4, 24, 1), 4);
+  assert.equal(calculateOverextensionUpkeep(4, 12, 1), 6);
+  assert.equal(calculateOverextensionUpkeep(4, 24, 1), 3);
   assert.equal(calculateOverextensionUpkeep(4, 60, 1), 1);
   assert.equal(calculateOverextensionUpkeep(4, 60, 0.8), 1);
   assert.equal(calculateOverextensionUpkeep(0, 60, 1), 0);
