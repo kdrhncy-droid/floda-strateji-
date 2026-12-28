@@ -25,7 +25,8 @@ export type EmpireSoundCue =
   | 'click'
   | 'coin'
   | 'victory'
-  | 'defeat';
+  | 'defeat'
+  | 'deny';
 
 export interface EmpireActionPatch {
   nations?: Record<string, Nation>;

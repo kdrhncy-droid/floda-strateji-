@@ -234,6 +234,11 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   height: 100dvh !important;
 }
 
+[data-testid='landscape-gate-overlay'] {
+  max-height: none !important;
+  height: 100dvh !important;
+}
+
 .safe-area-close-button {
   top: max(0.5rem, env(safe-area-inset-top, 0px)) !important;
   right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;

@@ -1,11 +1,4 @@
-import type {
-  ActiveWar,
-  GameModeId,
-  Nation,
-  Territory,
-  UnitComposition,
-  UnitType,
-} from '../types/game';
+import type { ActiveWar, EquipmentDoctrineId, GameModeId, Nation, Territory, UnitComposition, UnitType } from '../types/game';
 import { computeNationFocusModifiers } from './nationalFocusEngine';
 
 export const DEFAULT_MILITARY_FACTORY_SHARE = 35;
@@ -22,45 +15,25 @@ export interface EquipmentLabels {
 }
 
 export interface NationIndustrialEquipmentProfile {
-  /** 0..100 integer share allocated to Military Industry */
   militaryFactoryShare: number;
-  /** 0..100 integer share allocated to Civilian Industry (100 - militaryFactoryShare) */
   civilianFactoryShare: number;
-  /** Total equivalent industrial capacity units */
   totalIndustrialCapacity: number;
-  /** Effective civilian industrial units */
   civilianCapacity: number;
-  /** Effective military industrial units */
   militaryCapacity: number;
-  /** Owned factory levels contributing to industry */
   factoryLevels: number;
-  /** Owned industrial complex levels contributing to industry */
   industrialComplexLevels: number;
-  /** Owned artillery foundry / armory levels giving dedicated military output */
   artilleryFoundryLevels: number;
-  /** Construction queue daily progress multiplier from civilian industry (0.78x..1.22x) */
   constructionSpeedMult: number;
-  /** Civilian production income multiplier (0.88x..1.10x) */
   civilianIncomeMult: number;
-  /** Daily gross Light Equipment produced */
   dailyLightProduction: number;
-  /** Daily gross Heavy Equipment produced */
   dailyHeavyProduction: number;
-  /** Daily Light Equipment consumed by active army maintenance/war wear */
   dailyLightUpkeep: number;
-  /** Daily Heavy Equipment consumed by armor/artillery/air wear */
   dailyHeavyUpkeep: number;
-  /** Daily net Light Equipment change */
   netDailyLight: number;
-  /** Daily net Heavy Equipment change */
   netDailyHeavy: number;
-  /** Current Light Equipment stockpile */
   currentLight: number;
-  /** Current Heavy Equipment stockpile */
   currentHeavy: number;
-  /** Stockpile ceiling for Light Equipment */
   maxLightCap: number;
-  /** Stockpile ceiling for Heavy Equipment */
   maxHeavyCap: number;
   /** Target Light Equipment reserve for active army */
   targetLightReserve: number;
@@ -294,18 +267,21 @@ export function computeNationEquipmentCombatMultiplier(
   const readinessPct = Math.round(blended * 100);
 
   if (readinessPct >= 100) {
-    return { readinessPct, status: 'SURPLUS', combatMultiplier: 1.06 };
+    // Full arsenal surplus grants a decisive +16% edge over standard readiness
+    return { readinessPct, status: 'SURPLUS', combatMultiplier: 1.16 };
   }
   if (readinessPct >= 60) {
-    return { readinessPct, status: 'ADEQUATE', combatMultiplier: 1.0 };
+    const t = (readinessPct - 60) / 40; // 0..1
+    const mult = Number((0.94 + t * 0.1).toFixed(3));
+    return { readinessPct, status: 'ADEQUATE', combatMultiplier: mult };
   }
   if (readinessPct >= 25) {
     const t = (readinessPct - 25) / 35; // 0..1
-    const mult = Number((0.88 + t * 0.12).toFixed(3));
+    const mult = Number((0.7 + t * 0.22).toFixed(3));
     return { readinessPct, status: 'LOW', combatMultiplier: mult };
   }
   const t = Math.max(0, readinessPct) / 25;
-  const mult = Number((0.76 + t * 0.12).toFixed(3));
+  const mult = Number((0.48 + t * 0.22).toFixed(3));
   return { readinessPct, status: 'CRITICAL', combatMultiplier: mult };
 }
 
@@ -323,6 +299,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
     | 'militaryFactoryShare'
     | 'equipmentLight'
     | 'equipmentHeavy'
+    | 'equipmentDoctrine'
     | 'completedFocusIds'
   > | null | undefined;
   territories: Record<string, Territory> | Territory[];
@@ -473,17 +450,23 @@ export function computeNationIndustrialEquipmentProfile(params: {
   );
   const civilianIncomeMult = computeCivilianIncomeMult(militaryFactoryShare);
 
-  // Military Industry daily output
+  // Military Industry daily output (scaled by selected Equipment Production Doctrine)
+  const docId: EquipmentDoctrineId = nation.equipmentDoctrine ?? 'BALANCED';
+  const docLightMult =
+    docId === 'INFANTRY_FIREPOWER' ? 1.25 : docId === 'ANTI_ARMOR_DEFENSE' ? 1.12 : docId === 'ARMOR_SPEARHEAD' || docId === 'AIR_ARTILLERY_DOMINANCE' ? 0.9 : 1.0;
+  const docHeavyMult =
+    docId === 'ARMOR_SPEARHEAD' || docId === 'AIR_ARTILLERY_DOMINANCE' ? 1.25 : docId === 'ANTI_ARMOR_DEFENSE' ? 1.12 : docId === 'INFANTRY_FIREPOWER' ? 0.9 : 1.0;
   const effectiveMilProdMult = techProdMult * focusMods.militaryProdMult;
   const dailyLightProduction = Number(
-    ((militaryCapacity * 4.4 + factoryLevels * milShare * 1.6) * effectiveMilProdMult).toFixed(1)
+    ((militaryCapacity * 4.4 + factoryLevels * milShare * 1.6) * effectiveMilProdMult * docLightMult).toFixed(1)
   );
   const dailyHeavyProduction = Number(
     (
       (militaryCapacity * 1.5 +
         artilleryFoundryLevels * 3.0 +
         industrialComplexLevels * milShare * 2.2) *
-      effectiveMilProdMult
+      effectiveMilProdMult *
+      docHeavyMult
     ).toFixed(1)
   );
 

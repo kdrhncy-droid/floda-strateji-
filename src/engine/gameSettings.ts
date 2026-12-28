@@ -234,6 +234,7 @@ export interface GameSettings {
   smoothArmyAnimations: boolean;
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   autoOpenAnnualNewspaper: boolean;
   borderThickness: BorderThicknessOption;
   mapLabelScale: MapLabelScaleOption;
@@ -266,6 +267,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   smoothArmyAnimations: true,
   seasonalSnowEnabled: true,
   borderGlowEnabled: true,
+  oceanSunGlintEnabled: true,
   autoOpenAnnualNewspaper: false,
   borderThickness: 'NORMAL',
   mapLabelScale: 'NORMAL',

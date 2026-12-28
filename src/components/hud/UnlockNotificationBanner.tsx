@@ -1,6 +1,10 @@
 import React, { useEffect } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { useEconomyInvestUiStore } from '../../store/useEconomyInvestUiStore';
+import {
+  useDiplomacyWarningStore,
+  type DiplomacyWarWarningNotice,
+} from '../../store/useDiplomacyWarningStore';
 import type {
   EconomyCapWarningNotice,
   SpeedLevel,
@@ -12,6 +16,9 @@ export const UNLOCK_BANNER_RUNNING_DISMISS_MS = 1000;
 
 /** Duration (ms) before the compact population-cap economy warning fades away. */
 export const ECONOMY_CAP_WARNING_DISMISS_MS = 1800;
+
+/** Duration (ms) before the wartime diplomacy pact rejection warning fades away. */
+export const DIPLOMACY_WAR_WARNING_DISMISS_MS = 3200;
 
 /**
  * Pure helper: the top-center unlock banner auto-dismisses ONLY while time is flowing.
@@ -127,7 +134,44 @@ export const EconomyCapWarningToast: React.FC<EconomyCapWarningToastProps> = ({
   );
 };
 
-/** Store-connected overlay combining the pause-aware unlock banner, economy cap warning, and "Bir Eyalet Seç" map prompt. */
+interface DiplomacyWarWarningToastProps {
+  warning: DiplomacyWarWarningNotice | null;
+  onDismiss: () => void;
+}
+
+/**
+ * Compact red text over semi-transparent black alert shown at top-center (`z-[95]`)
+ * above all diplomacy/proposal modals when a country rejects a pact due to an active war.
+ */
+export const DiplomacyWarWarningToast: React.FC<DiplomacyWarWarningToastProps> = ({
+  warning,
+  onDismiss,
+}) => {
+  useEffect(() => {
+    if (!warning) return;
+    const timer = globalThis.setTimeout(() => {
+      onDismiss();
+    }, DIPLOMACY_WAR_WARNING_DISMISS_MS);
+    return () => globalThis.clearTimeout(timer);
+  }, [warning, onDismiss]);
+
+  if (!warning) return null;
+
+  return (
+    <div
+      data-testid="diplomacy-war-warning-toast"
+      role="alert"
+      aria-live="assertive"
+      className="fixed top-[calc(env(safe-area-inset-top,0px)+4.1rem)] sm:top-[70px] left-1/2 -translate-x-1/2 z-[95] pointer-events-none max-w-[92vw] px-3 py-1 rounded bg-black/75 border border-rose-500/45 shadow-lg backdrop-blur-[2px] text-center"
+    >
+      <span className="text-[11.5px] sm:text-[12px] font-bold tracking-tight text-rose-400 leading-snug sm:whitespace-nowrap">
+        {warning.text}
+      </span>
+    </div>
+  );
+};
+
+/** Store-connected overlay combining the pause-aware unlock banner, economy cap warning, wartime diplomacy alert, and "Bir Eyalet Seç" map prompt. */
 export const PlayingUnlockNotificationsOverlay: React.FC = () => {
   const speed = useGameStore((s) => s.speed);
   const activeTab = useGameStore((s) => s.activeTab);
@@ -135,6 +179,8 @@ export const PlayingUnlockNotificationsOverlay: React.FC = () => {
   const dismissUnlockBanner = useGameStore((s) => s.dismissUnlockBanner);
   const economyCapWarning = useGameStore((s) => s.economyCapWarning);
   const dismissEconomyCapWarning = useGameStore((s) => s.dismissEconomyCapWarning);
+  const diplomacyWarWarning = useDiplomacyWarningStore((s) => s.warning);
+  const dismissDiplomacyWarWarning = useDiplomacyWarningStore((s) => s.dismissWarning);
   const investMode = useEconomyInvestUiStore((s) => s.mode);
 
   return (
@@ -144,7 +190,8 @@ export const PlayingUnlockNotificationsOverlay: React.FC = () => {
         activeTab === 'TAX_EFFICIENCY' ||
         activeTab === 'MANPOWER_INVEST') &&
         !activeUnlockBanner &&
-        !economyCapWarning && (
+        !economyCapWarning &&
+        !diplomacyWarWarning && (
           <div
             data-testid="choose-province-map-banner"
             className="fixed top-[calc(env(safe-area-inset-top,0px)+3.65rem)] sm:top-[62px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[3.15rem] left-1/2 sm:left-[69%] landscape:left-[69%] -translate-x-1/2 z-[45] pointer-events-none px-4 py-1 rounded bg-gradient-to-r from-transparent via-[#0c1018]/88 to-transparent border-y border-[#caa15a]/45 shadow-md"
@@ -164,6 +211,10 @@ export const PlayingUnlockNotificationsOverlay: React.FC = () => {
       <EconomyCapWarningToast
         warning={economyCapWarning}
         onDismiss={dismissEconomyCapWarning}
+      />
+      <DiplomacyWarWarningToast
+        warning={diplomacyWarWarning}
+        onDismiss={dismissDiplomacyWarWarning}
       />
     </>
   );

@@ -387,7 +387,7 @@ export function getReliefMultiplyOpacityForZoom(
       : 0.32;
   if (zoomK <= 2.6) return base;
   const fadeT = Math.min(1, (zoomK - 2.6) / 3.8);
-  const closeMult = mapMode === 'TERRAIN' ? 0.72 : isDetailed ? 0.58 : 0.46;
+  const closeMult = mapMode === 'TERRAIN' ? 0.74 : isDetailed ? 0.62 : 0.56;
   return Number((base * (1 - fadeT * (1 - closeMult))).toFixed(3));
 }
 
@@ -577,9 +577,9 @@ export function renderTopographicReliefOverlay(params: {
     relief.spanH
   );
 
-  // 3. Gentle close-zoom daylight airiness lift so zoomed-in provinces stay crisp and bright
+  // 3. Gentle close-zoom daylight airiness lift without washing out mountain relief
   if (isPolitical && zoomK > 2.2) {
-    const daylightLift = Math.min(0.085, ((zoomK - 2.2) / 3.8) * 0.085);
+    const daylightLift = Math.min(0.038, ((zoomK - 2.2) / 3.8) * 0.038);
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = daylightLift;
     if (relief.landMasked && relief.landMaskCanvas) {

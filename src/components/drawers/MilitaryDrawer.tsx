@@ -22,6 +22,7 @@ import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
 import { NavalDockyardSection } from "./military/NavalDockyardSection";
 import { MilitaryIndustryEquipmentSection } from "./military/MilitaryIndustryEquipmentSection";
+import { EquipmentDoctrineSelector } from "./military/EquipmentDoctrineSelector";
 import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
 import { computeNationIndustrialEquipmentProfile } from "../../engine/industrialEquipmentEngine";
 import { HOI4_HYBRID_PROFILE_ID, MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
@@ -556,17 +557,24 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
       )}
 
       {!hideEquipment && militaryTab === "INDUSTRY" && (
-        <MilitaryIndustryEquipmentSection
-          playerNation={playerNation}
-          ownedProvinces={ownedProvinces}
-          wars={wars}
-          gameMode={gameMode}
-          energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
-          profile={equipmentProfile}
-          onUpdateMilitaryFactoryShare={onUpdateMilitaryFactoryShare}
-          onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}
-          onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
-        />
+        <>
+          <EquipmentDoctrineSelector
+            playerNation={playerNation}
+            gameMode={gameMode}
+            profile={equipmentProfile}
+          />
+          <MilitaryIndustryEquipmentSection
+            playerNation={playerNation}
+            ownedProvinces={ownedProvinces}
+            wars={wars}
+            gameMode={gameMode}
+            energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
+            profile={equipmentProfile}
+            onUpdateMilitaryFactoryShare={onUpdateMilitaryFactoryShare}
+            onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}
+            onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
+          />
+        </>
       )}
 
       {militaryTab === "RECRUIT" && (

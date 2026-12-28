@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.11.7';
+export const APP_VERSION = '1.11.9';
 export const APP_BUILD_DATE = '17 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,35 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.9',
+    title: 'Duraklatılmış Oyunda Barış/Diplomasi Geri Bildirimi ve Savaşta Pakt Reddi Uyarısı',
+    dateLabel: '17 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Zaman Durdurulmuşken Barış & Pakt Netliği: Savaş ve Barış Konferansı ile Harita Barış Panelinde ("Barış İmzala", "Galipsiz Barış" vb.) kilitli düğmelere basıldığında sessiz kalma sorunu giderildi; eksik savaş skoru, puan aşımı veya müttefik çağrısı gerekçeleri anında pencere içi bildirim şeridinde gösterilir ve çevrim içi barış penceresi yanıt beklenmeden kapanmaz.',
+      'Savaş Nedeniyle Pakt Reddi Üst Uyarısı: Aktif savaş nedeniyle ittifak, savunma/saldırmazlık paktı, ticaret anlaşması veya askeri geçiş teklifleri reddedildiğinde ekranın üst ortasında, tüm diplomasi ve teklif pencerelerinin üstünde yarı saydam siyah zemin üzerinde kırmızı "Şu anda savaştasınız!" uyarısı belirir.',
+      'Duraklatılmış Diplomasi Tepkisi: Yabancı devletlerin aktif savaş kaynaklı pakt tereddütleri teklif değerlendirmesine ve onay/red akışına tutarlı biçimde bağlandı.',
+    ],
+  },
+  {
+    version: '1.11.8',
+    title: 'Zafer Puanı, Kendi Ülkeni Kur Paketi, Savaş & Başkent İyileştirmeleri ve Sade HUD',
+    dateLabel: '17 Aralık 2026',
+    isCurrent: false,
+    highlights: [
+      '4 Kademeli Zafer Puanı & 1934 Denge Güncellemesi: Sıralama ve kampanya sonu ekranlarına 0–100 arası aşamalı Zafer Puanı göstergesi eklendi; 1934 Portekiz başlangıç ekonomisi ile eskort filosu dengelenip 76/76 devlet pozitif bütçeye alındı, 1934 barış skoru maliyeti ×1.25 artırıldı ve tam ilhak için en az 2 kat il üstünlüğü şartı getirildi.',
+      'Kendi Ülkeni Kur P2 Paketi: +1/+2 başlangıç teknoloji farkı gerçeğe bağlandı, ordu önizlemesi tüm illerin toplam garnizonunu gösterir hale getirildi, 0 ilde alt bardaki "Oyna" kilidi açılmadan engellendi, kopuk toprak uyarısı ile "Sadece Komşu İl Seç" modu eklendi, ilhak edilen devletlerle −40 başlangıç ilişkisi ve taslak kalıcılığı sağlandı.',
+      'Savaş Süresi, Moral/Disiplin & Başkent Koruması: Muharebeler daha gerçekçi ve uzun süreye çekildi, çarpışma animasyonu geliştirildi, birlik seçildiğinde karşı ordunun moral ve disiplin etkisi netleştirildi; başkent artık savaş içinde otomatik değil yalnızca barış antlaşmasıyla kalıcı kayıpta taşınır.',
+      'Savaş Yapay Zekâsı & Barış Mantığı: Savunmasız çevre illerin düşüşü iyileştirildi, yapay zekâ saldırı öncesi geride gereksiz küçük ordu bırakmayı durdurdu ve barış masasında mantıklı toprak talepleri yapacak şekilde güncellendi.',
+      'Sade Arayüz, Hazine Temizliği & Ekonomi Özeti Senkronu: Eyalet ve seçili ordu çubukları sadeleştirildi, Hazine Bütçesi sekmesinden gereksiz teknoloji/ekonomi yatırımı ve teçhizat kalabalığı kaldırıldı, inşaat menüsü mükerrer inşa hatası giderildi ve Ekonomi Kaynakları özeti güncel yatırım (0.51), iç ticaret (0.08) ve bina (%90) katsayılarıyla eşitlendi.',
+      'Medeniyet Mirası & Ana Menü (i) Sürüm Bilgisi: Yatay ekranda miras açıklama kutusu küçültüldü; sürüm numarası, değişiklik geçmişi ve paket metaverisi v1.11.8 ile güncellendi.',
+    ],
+  },
+  {
     version: '1.11.7',
     title: 'Casusluk Güvenliği, Araştırma Tavanı Sadeleşmesi, Sömürge Ekonomisi Düzeltmesi ve Müttefik Cephesi',
     dateLabel: '17 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Casusluk Dosyası Çökmesi Giderildi (P0): Diplomasi ekranında istihbarat dosyası açılırken oyunu çökerten motor hatası ve ana daldaki8 tip hatası düzeltildi; casusluk testi ve çalışma zamanı doğrulaması eklendi.',
       'Araştırma Tavanından Yatırım ve Bina Payı Kaldırıldı: Bilim Akademisi ve Başkent yatırımları ile bilim binaları artık aylık araştırma TAVANINI değil, araştırma hızını (Bilim/gün) artırır; İnovasyon mirası, avantaj kademesi ve reformlar tavan kaynağı olarak kalır.',

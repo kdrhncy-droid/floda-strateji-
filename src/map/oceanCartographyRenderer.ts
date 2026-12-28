@@ -11,8 +11,14 @@ import { MapGeometryCache } from './spatialIndex';
 import { buildCoastalDistanceField } from './worldLandMaskCache';
 import { sampleBathymetricOceanRgb } from './oceanBathymetryPalette';
 import { isHoi4HybridMapActive } from './hoi4CartographyMode';
+import {
+  computeOceanSunGlintSpec,
+  renderOceanSunGlint,
+  type OceanSunGlintSpec,
+} from './oceanSunGlintRenderer';
 
-export { sampleBathymetricOceanRgb };
+export { computeOceanSunGlintSpec, sampleBathymetricOceanRgb };
+export type { OceanSunGlintSpec };
 
 export interface SeaLabelDef {
   id: string;
@@ -24,6 +30,8 @@ export interface SeaLabelDef {
   sizeScale?: number;
   minZoom?: number;
   maxZoom?: number;
+  /** Optional longitudinal basin width in degrees; label font shrinks smoothly to stay strictly inside water. */
+  maxLonSpanDeg?: number;
 }
 
 export interface CompassRoseDef {
@@ -127,6 +135,7 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     letterSpacing: 0.75,
     sizeScale: 0.56,
     minZoom: 2.15,
+    maxLonSpanDeg: 4.0,
   },
   {
     id: 'sea_adriatic',
@@ -137,6 +146,7 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     letterSpacing: 0.65,
     sizeScale: 0.54,
     minZoom: 2.4,
+    maxLonSpanDeg: 3.8,
   },
   {
     id: 'sea_red',
@@ -147,6 +157,7 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     letterSpacing: 0.75,
     sizeScale: 0.58,
     minZoom: 2.15,
+    maxLonSpanDeg: 4.4,
   },
   {
     id: 'sea_persian',
@@ -157,6 +168,7 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     letterSpacing: 0.75,
     sizeScale: 0.56,
     minZoom: 2.25,
+    maxLonSpanDeg: 3.6,
   },
   {
     id: 'sea_caspian',
@@ -167,6 +179,7 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     letterSpacing: 0.85,
     sizeScale: 0.66,
     minZoom: 1.85,
+    maxLonSpanDeg: 4.8,
   },
   {
     id: 'sea_baltic',
@@ -390,12 +403,13 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
   {
     id: 'sea_marmara',
     name: 'MARMARA DENİZİ',
-    coords: [28.0, 40.75],
+    coords: [28.05, 40.72],
     tier: 'COASTAL',
-    angleDeg: -12,
-    letterSpacing: 0.9,
-    sizeScale: 0.76,
-    minZoom: 3.35,
+    angleDeg: -10,
+    letterSpacing: 0.35,
+    sizeScale: 0.56,
+    minZoom: 4.8,
+    maxLonSpanDeg: 2.05,
   },
   {
     id: 'sea_azov',
@@ -403,9 +417,10 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [36.9, 46.2],
     tier: 'COASTAL',
     angleDeg: 0,
-    letterSpacing: 0.9,
-    sizeScale: 0.78,
-    minZoom: 3.35,
+    letterSpacing: 0.45,
+    sizeScale: 0.64,
+    minZoom: 4.2,
+    maxLonSpanDeg: 2.35,
   },
 ];
 
@@ -827,20 +842,40 @@ export function selectNonOverlappingSeaLabels(
     const baseFontPx = isOcean
       ? Math.max(6.0, Math.min(11.6, 10.2 * invK * Math.sqrt(safeK)))
       : isCoastalSea
-      ? Math.max(2.6, Math.min(5.2, 6.4 * invK * Math.pow(safeK, 0.28) * 0.8))
-      : Math.max(3.2, Math.min(6.8, 6.8 * invK * Math.pow(safeK, 0.28)));
-    const fontPx = baseFontPx * scale;
-    const spacingPx = (lbl.letterSpacing || 1.2) * invK * (isOcean ? 1.05 : 0.62);
+      ? Math.max(0.55, Math.min(2.8, 5.4 * invK * Math.pow(safeK, 0.22)))
+      : Math.max(1.8, Math.min(6.4, 6.6 * invK * Math.pow(safeK, 0.26)));
+    let fontPx = baseFontPx * scale;
+    let spacingPx = (lbl.letterSpacing || 1.2) * invK * (isOcean ? 1.05 : isCoastalSea ? 0.38 : 0.58);
+
+    // Strictly fit narrow/enclosed sea names inside their projected water basin so text never spills onto coastlines
+    const charCount = Math.max(1, lbl.name.length);
+    let textW = charCount * fontPx * 0.72 + Math.max(0, charCount - 1) * spacingPx;
+    if (lbl.maxLonSpanDeg && lbl.maxLonSpanDeg > 0) {
+      const halfDeg = lbl.maxLonSpanDeg * 0.5;
+      const pL = projection([lbl.coords[0] - halfDeg, lbl.coords[1]]);
+      const pR = projection([lbl.coords[0] + halfDeg, lbl.coords[1]]);
+      if (pL && pR) {
+        const basinSpanWorld = Math.hypot(pR[0] - pL[0], pR[1] - pL[1]);
+        if (basinSpanWorld > 0.25 && textW > basinSpanWorld) {
+          const shrink = basinSpanWorld / textW;
+          fontPx *= shrink;
+          spacingPx *= shrink;
+          textW = basinSpanWorld;
+        }
+      }
+      // Hide tiny enclosed sea labels until zoomed close enough to read cleanly without muddying the water
+      if (fontPx * safeK < 3.8) {
+        continue;
+      }
+    }
 
     const alpha = isOcean
       ? Math.max(0.09, Math.min(0.21, 0.25 - safeK * 0.036))
       : isCoastalSea
-      ? Math.max(0.12, Math.min(0.25, (safeK - 3.0) * 0.14))
+      ? Math.max(0.14, Math.min(0.28, (safeK - (minZ - 0.6)) * 0.12))
       : Math.max(0.1, Math.min(0.22, (safeK - 1.55) * 0.16));
 
     // Conservative rotated AABB around spaced serif text
-    const charCount = Math.max(1, lbl.name.length);
-    const textW = charCount * fontPx * 0.72 + Math.max(0, charCount - 1) * spacingPx;
     const textH = fontPx * 1.25;
     const rad = ((lbl.angleDeg || 0) * Math.PI) / 180;
     const cos = Math.abs(Math.cos(rad));
@@ -893,6 +928,7 @@ export function renderCartographicOceanLayer(params: {
   tick: number;
   gameMode?: GameModeId;
   seasonalSnowEnabled?: boolean;
+  oceanSunGlintEnabled?: boolean;
   skipBackdropFill?: boolean;
 }): void {
   const {
@@ -907,6 +943,7 @@ export function renderCartographicOceanLayer(params: {
     tick,
     gameMode,
     seasonalSnowEnabled = true,
+    oceanSunGlintEnabled = true,
     skipBackdropFill = false,
   } = params;
 
@@ -994,6 +1031,25 @@ export function renderCartographicOceanLayer(params: {
     });
   }
 
+  // Optional warm atmospheric Ocean Sun Glint shimmer (strictly beneath land polygons)
+  if (oceanSunGlintEnabled && !skipBackdropFill) {
+    renderOceanSunGlint({
+      ctx,
+      visibleWorldRect: {
+        x: worldLeft,
+        y: oceanTex ? Math.max(oceanTex.minY, worldTop) : worldTop,
+        w: Math.max(0, worldRight - worldLeft),
+        h: Math.max(
+          0,
+          (oceanTex ? Math.min(oceanTex.minY + oceanTex.spanH, worldBottom) : worldBottom) -
+            (oceanTex ? Math.max(oceanTex.minY, worldTop) : worldTop)
+        ),
+      },
+      zoomK: transform.k,
+      month,
+    });
+  }
+
   // Low-contrast cartographic sea & ocean watermarks
   const placedLabels = selectNonOverlappingSeaLabels(
     OCEAN_AND_SEA_LABELS,
@@ -1019,3 +1075,4 @@ export function renderCartographicOceanLayer(params: {
   ctx.restore();
   ctx.restore();
 }
+

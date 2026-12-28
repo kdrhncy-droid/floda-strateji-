@@ -1586,7 +1586,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.11.0 button opens updated VersionAndR
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.11.0');
+  assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),

@@ -16,6 +16,7 @@ import { computeArmyCombatQualityProfile } from '../../core/combatAndNavalCalc';
 import { REBEL_COMBAT_QUALITY_MULT } from '../../core/rebelHelpers';
 import { computeNationEquipmentCombatMultiplier } from '../../industrialEquipmentEngine';
 import { computeNationFocusModifiers } from '../../nationalFocusEngine';
+import { evaluateTacticalBattleMatchup } from '../../tacticalCombatEngine';
 import { computeUnitWeightedPower } from '../tickContext';
 
 export interface SimulateBattleRoundsInput {
@@ -207,12 +208,26 @@ export function simulateBattleRounds(
       ? 1
       : 1 + computeNationFocusModifiers(defenderNation, gameMode).combatPowerBonus;
 
+    // Tactical equipment & matchup evaluation (Armor vs Piercing, Air vs AA, Combined Arms, Combat Width)
+    const tactical = evaluateTacticalBattleMatchup({
+      attackerNation,
+      defenderNation,
+      attackerUnits: attUnits,
+      defenderUnits: defUnits,
+      attackerTroops: attTroops,
+      defenderTroops: defTroops,
+      territory: target,
+      combatWidth: cWidth,
+      isRebelBattle,
+    });
+
     const attEffectiveQuality =
       attQuality.totalQualityMultiplier *
       battleWeather.attackerEfficiencyMultiplier *
       attSupplyMult *
       attEquipMult *
       attFocusMult *
+      tactical.attackerPowerMult *
       (1 + attTuranPowerBonus / 100);
 
     const defEffectiveQuality =
@@ -223,6 +238,7 @@ export function simulateBattleRounds(
       encirclementDefMult *
       defEquipMult *
       defFocusMult *
+      tactical.defenderPowerMult *
       (isRebelBattle ? REBEL_COMBAT_QUALITY_MULT : 1) *
       (1 + defTuranPowerBonus / 100);
 
@@ -266,10 +282,10 @@ export function simulateBattleRounds(
       (1 + attQuality.casualtyReduction);
 
     const rawDefLoss =
-      (attFireBase * 0.072 * attStrikeMult) /
+      (attFireBase * 0.072 * attStrikeMult * tactical.defenderDamageTakenMult) /
       Math.max(0.65, defDamageReduction);
     const rawAttLoss =
-      (defFireBase * 0.072 * defStrikeMult) /
+      (defFireBase * 0.072 * defStrikeMult * tactical.attackerDamageTakenMult) /
       Math.max(0.65, attDamageReduction);
 
     // Proportional cap (<= 24% per round) and >= 1 floor so small & large armies both fight multi-round battles
@@ -287,7 +303,7 @@ export function simulateBattleRounds(
     const nextAtt = Math.max(0, attTroops - attLoss);
     const nextDef = Math.max(0, defTroops - defLoss);
 
-    // Morale shock (casualty trauma + sustained combat fatigue, mitigated by Discipline)
+    // Morale shock (casualty trauma + tactical air/armor shock + sustained combat fatigue, mitigated by Discipline)
     const attQualityPressure = Math.min(
       2.0,
       Math.max(0.45, Math.pow(1 / Math.max(0.1, qualityRatioAttToDef), 0.55))
@@ -297,11 +313,11 @@ export function simulateBattleRounds(
       Math.max(0.45, Math.pow(qualityRatioAttToDef, 0.55))
     );
     const attMoraleShock =
-      ((attLoss / Math.max(1, attTroops)) * 78 + 2.2) *
+      ((attLoss / Math.max(1, attTroops)) * 78 + 2.2 + tactical.extraAttackerMoraleShock) *
       (1 / Math.max(0.75, attQuality.disciplineMultiplier)) *
       attQualityPressure;
     const defMoraleShock =
-      ((defLoss / Math.max(1, defTroops)) * 78 + 2.2) *
+      ((defLoss / Math.max(1, defTroops)) * 78 + 2.2 + tactical.extraDefenderMoraleShock) *
       (1 / Math.max(0.75, defQuality.disciplineMultiplier)) *
       defQualityPressure;
 

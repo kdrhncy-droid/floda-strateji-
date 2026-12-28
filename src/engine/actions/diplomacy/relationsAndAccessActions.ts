@@ -17,6 +17,7 @@ import {
   MILITARY_ACCESS_DURATION_TICKS,
 } from '../../diplomaticRealismEngine';
 import { evaluateDiplomaticProposal } from '../../diplomaticProposalEngine';
+import { resolveWartimePactWarningText } from './wartimePactWarning';
 import {
   DIPLOMACY_POINT_COSTS,
   DomainActionPatch,
@@ -286,16 +287,6 @@ export function handleRelationsAndAccessAction(
 
   if (action === 'NON_AGGRESSION') {
     if (!currentRel.hasNonAggression) {
-      const napCapacity = checkNonAggressionCapacity({
-        actor: playerNation,
-        peer: target,
-        nations,
-        territories,
-        relations,
-      });
-      if (!napCapacity.allowed) {
-        return { toast: napCapacity.reason };
-      }
       const napEval = evaluateDiplomaticProposal({
         action: 'NON_AGGRESSION',
         actor: playerNation,
@@ -308,7 +299,21 @@ export function handleRelationsAndAccessAction(
         totalActorArmyOverride: totalPlayerGarrison,
       });
       if (!napEval.willAccept) {
-        return { toast: napEval.summaryReason };
+        const warWarn = resolveWartimePactWarningText(napEval, target.name);
+        return {
+          toast: napEval.summaryReason,
+          ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+        };
+      }
+      const napCapacity = checkNonAggressionCapacity({
+        actor: playerNation,
+        peer: target,
+        nations,
+        territories,
+        relations,
+      });
+      if (!napCapacity.allowed) {
+        return { toast: napCapacity.reason };
       }
     }
     const spent = currentRel.hasNonAggression
@@ -345,8 +350,10 @@ export function handleRelationsAndAccessAction(
 
   if (action === 'MILITARY_ACCESS') {
     if (isAtWar(wars, playerNationId, targetNationId)) {
+      const warMsg = `Şu anda ${target.name} ile savaştasınız! Askeri geçiş anlaşması imzalanamaz.`;
       return {
-        toast: `${target.name} ile savaş halindeyken askeri geçiş anlaşması imzalanamaz!`,
+        toast: warMsg,
+        diplomacyWarning: warMsg,
       };
     }
     if (!currentRel.hasMilitaryAccess) {
@@ -362,7 +369,11 @@ export function handleRelationsAndAccessAction(
         totalActorArmyOverride: totalPlayerGarrison,
       });
       if (!accessEval.willAccept) {
-        return { toast: accessEval.summaryReason };
+        const warWarn = resolveWartimePactWarningText(accessEval, target.name);
+        return {
+          toast: accessEval.summaryReason,
+          ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+        };
       }
     }
     const spent = currentRel.hasMilitaryAccess
@@ -409,8 +420,10 @@ export function handleRelationsAndAccessAction(
 
   if (action === 'OFFER_MILITARY_ACCESS') {
     if (isAtWar(wars, playerNationId, targetNationId)) {
+      const warMsg = `Şu anda ${target.name} ile savaştasınız! Geçiş teklifi sunulamaz.`;
       return {
-        toast: `${target.name} ile savaş halindeyken geçiş teklifi sunulamaz!`,
+        toast: warMsg,
+        diplomacyWarning: warMsg,
       };
     }
     if (currentRel.hasMilitaryAccess) {
@@ -430,7 +443,11 @@ export function handleRelationsAndAccessAction(
       totalActorArmyOverride: totalPlayerGarrison,
     });
     if (!offerAccessEval.willAccept) {
-      return { toast: offerAccessEval.summaryReason };
+      const warWarn = resolveWartimePactWarningText(offerAccessEval, target.name);
+      return {
+        toast: offerAccessEval.summaryReason,
+        ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+      };
     }
     const goldCost = calculateMilitaryAccessOfferCost(
       targetNationId,

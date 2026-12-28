@@ -311,6 +311,7 @@ export function renderOceanAndPolygons(params: {
   borderThicknessMultiplier?: number;
   seasonalSnowEnabled?: boolean;
   borderGlowEnabled?: boolean;
+  oceanSunGlintEnabled?: boolean;
   tick?: number;
   gameMode?: GameModeId;
   lodZoomK?: number;
@@ -341,6 +342,7 @@ export function renderOceanAndPolygons(params: {
     borderThicknessMultiplier = 1.0,
     seasonalSnowEnabled = true,
     borderGlowEnabled = true,
+    oceanSunGlintEnabled = true,
     tick = 0,
     gameMode,
     lodZoomK,
@@ -352,7 +354,7 @@ export function renderOceanAndPolygons(params: {
   // 1. Clean Flat Conquerors Deep-Sea Backdrop & Shallow Coastal Shelf
   renderCartographicOceanLayer({
     ctx, width, height, transform, cache, visibleFeatures, classifiedBorders,
-    projection, mapMode, tick, gameMode, seasonalSnowEnabled, skipBackdropFill,
+    projection, mapMode, tick, gameMode, seasonalSnowEnabled, oceanSunGlintEnabled, skipBackdropFill,
   });
 
   // Enter World Space for Land Polygons, Borders & Overlays (strictly clipped inside Earth globe!)

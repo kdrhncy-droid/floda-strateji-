@@ -48,6 +48,7 @@ export interface WorldAtlasCacheDeps {
   borderThickness: BorderThicknessOption;
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   weatherMonth: number;
   mapLabelDensity: MapLabelDensityOption;
   mapLabelScale: MapLabelScaleOption;
@@ -271,6 +272,7 @@ export function canReuseWorldAtlasCache(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.weatherMonth === next.weatherMonth &&
     prev.mapLabelDensity === next.mapLabelDensity &&
     prev.mapLabelScale === next.mapLabelScale &&
@@ -295,6 +297,7 @@ export interface BaseCanvasCacheDeps {
   borderThickness: BorderThicknessOption;
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   weatherMonth: number;
   internalBorderMinZoom?: number;
 }
@@ -318,6 +321,7 @@ export function isBackgroundTickAtlasChangeOnly(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.timelapseMode === next.timelapseMode &&
     prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
@@ -345,6 +349,7 @@ export function canReuseBaseCanvasCache(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.weatherMonth === next.weatherMonth &&
     prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
@@ -374,6 +379,7 @@ export function isBackgroundTickBaseChangeOnly(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.weatherMonth === next.weatherMonth &&
     prev.internalBorderMinZoom === next.internalBorderMinZoom
   );

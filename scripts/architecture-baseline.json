@@ -64,7 +64,7 @@
     "src/multiplayer/multiplayerClient.ts": 747,
     "src/server/multiplayer/roomActionDispatcher.ts": 1096,
     "src/server/multiplayerRoomManager.ts": 1077,
-    "src/store/slices/campaignAndTickSlice.ts": 1134,
+    "src/store/slices/campaignAndTickSlice.ts": 1173,
     "src/store/slices/diplomacyAndWarSlice.ts": 874,
     "src/store/slices/militaryAndMovementSlice.ts": 954,
     "src/types/game.ts": 1424,

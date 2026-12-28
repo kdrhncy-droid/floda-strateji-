@@ -7,6 +7,7 @@ import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 import { sound } from '../../../utils/soundEngine';
 import { AoH3PeaceTreatyBoard } from './AoH3PeaceTreatyBoard';
+import { ModalInlineFeedbackRibbon } from './ModalInlineFeedbackRibbon';
 
 export interface LiveMapPeaceDockProps {
   war: ActiveWar;
@@ -59,6 +60,8 @@ export interface LiveMapPeaceDockProps {
   onCallAllyToWar: (warId: string, allyNationId: string) => void;
   onExpandFullView: () => void;
   onClose: () => void;
+  toastMessage?: string | null;
+  onDismissToast?: () => void;
 }
 
 export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
@@ -111,6 +114,8 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   onCallAllyToWar,
   onExpandFullView,
   onClose,
+  toastMessage,
+  onDismissToast,
 }) => {
   const canSignDemands =
     hasAnyDemand &&
@@ -195,6 +200,8 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
             </button>
           </div>
         </div>
+
+        <ModalInlineFeedbackRibbon compact testId="peace-live-inline-feedback" message={toastMessage} onDismiss={onDismissToast} />
 
         {/* Scrollable Dock Content: Tools + Casualties/Allies + Treaty Board + Selected Provinces */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
@@ -404,9 +411,11 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
           <button
             type="button"
             data-testid="peace-live-sign-btn"
-            disabled={!canSignDemands}
+            aria-disabled={!canSignDemands}
             onClick={onSubmitDemands}
-            className="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+            className={`w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] font-extrabold text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer ${
+              !canSignDemands ? 'opacity-50 hover:brightness-95' : 'hover:from-[#d9b26b] hover:to-[#ecc77f]'
+            }`}
           >
             <AoH3GlyphSvg name={canSignDemands ? 'scroll' : 'lock'} className="w-3.5 h-3.5" />
             <span className="truncate">
@@ -430,11 +439,14 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
             ) : (
               <button
                 type="button"
-                disabled={effectivePeaceScore < 25}
+                data-testid="peace-live-white-peace-btn"
+                aria-disabled={effectivePeaceScore < 25}
                 onClick={() =>
                   onResolvePeaceConference({ warId: war.id, mode: 'WHITE_PEACE' })
                 }
-                className="min-h-[30px] px-2 py-1 rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-40 border border-[#caa15a]/35 text-[#f3ead7] font-bold text-[10px] cursor-pointer truncate"
+                className={`min-h-[30px] px-2 py-1 rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/35 text-[#f3ead7] font-bold text-[10px] cursor-pointer truncate ${
+                  effectivePeaceScore < 25 ? 'opacity-50' : ''
+                }`}
               >
                 Galipsiz Barış
               </button>

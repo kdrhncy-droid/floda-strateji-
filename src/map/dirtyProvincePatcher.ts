@@ -374,6 +374,7 @@ export function executeDirtyRectCanvasPatches(params: {
   borderThickness: 'THIN' | 'NORMAL' | 'BOLD';
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   tick: number;
   gameMode?: GameModeId;
   lodZoomK?: number;
@@ -405,6 +406,7 @@ export function executeDirtyRectCanvasPatches(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled = true,
     tick,
     gameMode,
     lodZoomK,
@@ -478,6 +480,7 @@ export function executeDirtyRectCanvasPatches(params: {
         borderThicknessMultiplier: borderMult,
         seasonalSnowEnabled,
         borderGlowEnabled,
+        oceanSunGlintEnabled,
         tick,
         gameMode,
         lodZoomK,

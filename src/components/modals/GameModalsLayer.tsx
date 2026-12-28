@@ -512,6 +512,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               externalSelectedIds={peaceMapSelectedIds}
               onExternalSelectedIdsChange={onPeaceMapSelectedIdsChange}
               onToggleLiveMapMode={onTogglePeaceLiveMapMode}
+              toastMessage={toastMessage}
+              onDismissToast={onDismissToast}
             />
           )}
 

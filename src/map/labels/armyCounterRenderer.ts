@@ -108,9 +108,41 @@ export interface ArmyCounterOptions {
   statusColor?: string;
 }
 
+/** Draws a compact, unmistakable warning badge on top-right of unsupplied/encircled army counters. */
+function drawUnsuppliedWarningBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  isCritical: boolean
+): void {
+  const r = isCritical ? 4.9 : 4.2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 0.9, 0, Math.PI * 2);
+  ctx.fillStyle = '#180709';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = isCritical ? '#DC2626' : '#D97706';
+  ctx.fill();
+  ctx.lineWidth = 0.85;
+  ctx.strokeStyle = isCritical ? '#FEE2E2' : '#FEF3C7';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${isCritical ? 7.5 : 6.8}px "JetBrains Mono", monospace`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('!', cx, cy + 0.35);
+  ctx.restore();
+}
+
 /** Compact, shield-led counter (or sleek HOI4 flat NATO-style counter when HOI4 mode is active). */
 export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOptions): void {
   const { x, y, width, height } = p;
+  const isUnsupplied = p.statusFraction !== undefined && p.statusFraction < 1;
+  const isCriticalSupply = p.statusFraction !== undefined && p.statusFraction <= 0.35;
 
   if (isHoi4HybridMapActive()) {
     ctx.save();
@@ -120,8 +152,12 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
     ctx.fill();
 
     ctx.fillStyle = '#151a22';
-    ctx.strokeStyle = p.highlighted ? '#38bdf8' : '#7b8798';
-    ctx.lineWidth = p.highlighted ? 1.55 : 1.05;
+    ctx.strokeStyle = p.highlighted
+      ? '#38bdf8'
+      : isCriticalSupply
+      ? '#ef4444'
+      : '#7b8798';
+    ctx.lineWidth = p.highlighted || isCriticalSupply ? 1.55 : 1.05;
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, 2.2);
     ctx.fill();
@@ -168,6 +204,9 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
     ctx.fillText(hoi4Label, textCenterX + 0.7, textCenterY + 0.7, maxW);
     ctx.fillStyle = p.highlighted ? '#7dd3fc' : '#f8fafc';
     ctx.fillText(hoi4Label, textCenterX, textCenterY, maxW);
+    if (isUnsupplied) {
+      drawUnsuppliedWarningBadge(ctx, x + width - 1, y + 1, isCriticalSupply);
+    }
     ctx.restore();
     return;
   }
@@ -187,8 +226,12 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
   ctx.roundRect(bodyX + 0.8, bodyY + 1.2, bodyW, bodyH, 1.5);
   ctx.fill();
   ctx.fillStyle = '#241e17';
-  ctx.strokeStyle = p.highlighted ? '#f8cf72' : '#a99b77';
-  ctx.lineWidth = p.highlighted ? 1.5 : 1.1;
+  ctx.strokeStyle = p.highlighted
+    ? '#f8cf72'
+    : isCriticalSupply
+    ? '#ef4444'
+    : '#a99b77';
+  ctx.lineWidth = p.highlighted || isCriticalSupply ? 1.5 : 1.1;
   ctx.beginPath();
   ctx.roundRect(bodyX, bodyY, bodyW, bodyH, 1.5);
   ctx.fill();
@@ -198,8 +241,6 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
   ctx.roundRect(bodyX + 1, bodyY + 1, Math.max(1, bodyW - 2), Math.max(1, bodyH - 2), 1);
   ctx.fill();
   // Right-side supply indicator; grey means the game does not track this army’s supply.
-  const isCriticalSupply =
-    p.statusFraction !== undefined && p.statusFraction <= 0.35;
   ctx.fillStyle = '#242019';
   ctx.strokeStyle = isCriticalSupply ? (p.statusColor || '#ef4444') : '#a99b77';
   ctx.lineWidth = isCriticalSupply ? 1.0 : 0.8;
@@ -231,5 +272,8 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
 
   // The shield sits over the left edge of the plate, like the reference image.
   drawArmyFlagShield(ctx, x, y, shieldW, height, p.nationId, p.flagCode, p.nationColor);
+  if (isUnsupplied) {
+    drawUnsuppliedWarningBadge(ctx, x + width - 1, y + 1, isCriticalSupply);
+  }
   ctx.restore();
 }

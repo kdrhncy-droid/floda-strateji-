@@ -37,6 +37,10 @@ export function loadGameSettings(): GameSettings {
         typeof parsed.borderGlowEnabled === 'boolean'
           ? parsed.borderGlowEnabled
           : DEFAULT_GAME_SETTINGS.borderGlowEnabled,
+      oceanSunGlintEnabled:
+        typeof parsed.oceanSunGlintEnabled === 'boolean'
+          ? parsed.oceanSunGlintEnabled
+          : DEFAULT_GAME_SETTINGS.oceanSunGlintEnabled,
       autoOpenAnnualNewspaper:
         typeof parsed.autoOpenAnnualNewspaper === 'boolean'
           ? parsed.autoOpenAnnualNewspaper

@@ -7,10 +7,10 @@ import {
   sampleMountainElevation,
 } from './terrainElevationField';
 
-export const SNOW_BLANKET_MAX_ALPHA = 0.78;
-export const SNOW_CREVICE_MAX_ALPHA = 0.52;
-export const SNOW_EDGE_LOW = 0.14;
-export const SNOW_EDGE_HIGH = 0.62;
+export const SNOW_BLANKET_MAX_ALPHA = 0.72;
+export const SNOW_CREVICE_MAX_ALPHA = 0.48;
+export const SNOW_EDGE_LOW = 0.12;
+export const SNOW_EDGE_HIGH = 0.68;
 
 export interface BakeSnowReliefParams {
   texW: number;
@@ -159,32 +159,34 @@ export function bakeSnowReliefImageBytes(
       const slopeShade = -(dX * 2.9 + dY * 3.2);
 
       const p4 = idx * 4;
-      const crisp = Math.min(
+      const rawCrisp = Math.min(
         1,
         Math.max(0, (s - SNOW_EDGE_LOW) / (SNOW_EDGE_HIGH - SNOW_EDGE_LOW))
       );
+      // Hermite smoothstep feathering eliminates harsh blocky snow margins
+      const crisp = rawCrisp * rawCrisp * (3 - 2 * rawCrisp);
       const grainNorm = Math.max(0, Math.min(1, grainField[idx] * 0.5 + 0.5));
-      const grainMul = 0.84 + grainNorm * 0.22;
+      const grainMul = 0.86 + grainNorm * 0.18;
 
       if (rHere > 0.26 && slopeShade < -0.055) {
-        const rockWeight = Math.min(0.58, (-slopeShade - 0.04) * 2.2);
+        const rockWeight = Math.min(0.55, (-slopeShade - 0.04) * 2.1);
         const snowAlpha = Math.min(
           SNOW_CREVICE_MAX_ALPHA,
           crisp * SNOW_CREVICE_MAX_ALPHA * grainMul
         );
-        data[p4] = Math.round(234 * (1 - rockWeight) + 78 * rockWeight);
-        data[p4 + 1] = Math.round(240 * (1 - rockWeight) + 92 * rockWeight);
-        data[p4 + 2] = Math.round(248 * (1 - rockWeight) + 112 * rockWeight);
+        data[p4] = Math.round(234 * (1 - rockWeight) + 84 * rockWeight);
+        data[p4 + 1] = Math.round(241 * (1 - rockWeight) + 98 * rockWeight);
+        data[p4 + 2] = Math.round(250 * (1 - rockWeight) + 118 * rockWeight);
         data[p4 + 3] = Math.round(snowAlpha * 255);
       } else {
-        const crestBoost = rHere > 0.26 ? Math.min(0.10, (rHere - 0.26) * 0.20) : 0;
+        const crestBoost = rHere > 0.26 ? Math.min(0.07, (rHere - 0.26) * 0.16) : 0;
         const alpha = Math.min(
-          0.85,
+          0.76,
           crisp * SNOW_BLANKET_MAX_ALPHA * grainMul + crestBoost * crisp
         );
-        data[p4] = Math.min(255, Math.round(238 + grainNorm * 14));
-        data[p4 + 1] = Math.min(255, Math.round(242 + grainNorm * 11));
-        data[p4 + 2] = Math.min(255, Math.round(248 + grainNorm * 7));
+        data[p4] = Math.min(255, Math.round(236 + grainNorm * 13));
+        data[p4 + 1] = Math.min(255, Math.round(242 + grainNorm * 10));
+        data[p4 + 2] = Math.min(255, Math.round(250 + grainNorm * 5));
         data[p4 + 3] = Math.round(alpha * 255);
       }
     }

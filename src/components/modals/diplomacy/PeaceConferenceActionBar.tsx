@@ -62,7 +62,7 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
       <button
         type="button"
         data-testid="peace-sign-demands-btn"
-        disabled={!canSignDemands}
+        aria-disabled={!canSignDemands}
         title={
           hasTerritoryDemand && !canDemandTerritory
             ? `Toprak talep edebilmek için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir (Mevcut: %${displayScore})`
@@ -71,7 +71,11 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
             : undefined
         }
         onClick={() => {
-          sound.playTreaty();
+          if (canSignDemands) {
+            sound.playTreaty();
+          } else {
+            sound.playClick();
+          }
           onResolvePeaceConference({
             warId,
             mode: "PEACE_DEMANDS",
@@ -85,7 +89,11 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
             fullAnnexation: unconditionalFullAnnexSelected,
           });
         }}
-        className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+        className={`min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap ${
+          !canSignDemands
+            ? "opacity-50 hover:brightness-95"
+            : "hover:from-[#d9b26b] hover:to-[#ecc77f]"
+        }`}
       >
         <AoH3GlyphSvg
           name={
@@ -125,7 +133,8 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
       ) : (
         <button
           type="button"
-          disabled={effectivePeaceScore < 25}
+          data-testid="peace-white-peace-btn"
+          aria-disabled={effectivePeaceScore < 25}
           title={
             effectivePeaceScore < 25
               ? `Galipsiz barış için en az +25% Savaş Skoru gereklidir (Mevcut: %${displayScore})`
@@ -137,7 +146,9 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
               mode: "WHITE_PEACE",
             })
           }
-          className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+          className={`min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap ${
+            effectivePeaceScore < 25 ? "opacity-50" : ""
+          }`}
         >
           <AoH3GlyphSvg
             name={effectivePeaceScore < 25 ? "lock" : "dove"}

@@ -11,6 +11,7 @@ import {
   SuccessionEvent,
 } from '../types/game';
 import { MapMacroMode } from '../components/hud/MapModePillBar';
+import { dispatchOpenImperialHub } from '../components/hud/ImperialCommandHubHost';
 import { useGameStore } from '../store/useGameStore';
 import { sound } from '../utils/soundEngine';
 
@@ -93,13 +94,30 @@ export function useGameKeyboardShortcuts({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (portraitBlocked || screenState !== 'PLAYING') return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target instanceof HTMLElement ? e.target : null;
-      if (
+      const inEditable = Boolean(
         target?.isContentEditable ||
-        target?.closest('input, textarea, select, [contenteditable="true"]')
-      ) {
+          target?.closest('input, textarea, select, [contenteditable="true"]')
+      );
+
+      // Ctrl+F / Cmd+F: Quick Country & Province Search (even overrides browser find while playing)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyF') {
+        e.preventDefault();
+        sound.playClick();
+        dispatchOpenImperialHub('SEARCH');
+        return;
+      }
+
+      // Ctrl+Z / Cmd+Z: Undo last recent player land army order (outside text inputs)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyZ' && !inEditable) {
+        e.preventDefault();
+        useGameStore.getState().undoLastArmyOrder();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (inEditable) {
         return;
       }
 
@@ -256,6 +274,20 @@ export function useGameKeyboardShortcuts({
           st.setActiveTab('NONE');
           st.setArmyOrderSourceId(sel.id);
         }
+        return;
+      }
+
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        sound.playClick();
+        dispatchOpenImperialHub('SEARCH');
+        return;
+      }
+
+      if (e.code === 'KeyG') {
+        e.preventDefault();
+        sound.playClick();
+        dispatchOpenImperialHub('STATS');
         return;
       }
     };

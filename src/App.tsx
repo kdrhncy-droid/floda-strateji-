@@ -12,6 +12,7 @@ import { LandscapeGate } from './components/LandscapeGate';
 import { CampaignMenuAndModals } from './components/hud/CampaignMenuAndModals';
 import { CampaignMapViewport } from './components/hud/CampaignMapViewport';
 import { PlayingHudOverlayLayer } from './components/hud/PlayingHudOverlayLayer';
+import { PlayingUnlockNotificationsOverlay } from './components/hud/UnlockNotificationBanner';
 import { CampaignBottomDock } from './components/hud/CampaignBottomDock';
 import { useTimelapsePlayback } from './hooks/useTimelapsePlayback';
 import { useMapMacroController } from './hooks/useMapMacroController';
@@ -607,6 +608,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           onSetSpeed={actions.setSpeed}
         />
       )}
+      {isPlayingChromeVisible && <PlayingUnlockNotificationsOverlay />}
     </div>
   );
 }

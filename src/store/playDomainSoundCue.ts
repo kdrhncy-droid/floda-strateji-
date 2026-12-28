@@ -14,6 +14,7 @@ export function playEmpireSoundCue(cue?: EmpireSoundCue): void {
   else if (cue === 'coin') sound.playCoin();
   else if (cue === 'victory') sound.playVictory();
   else if (cue === 'defeat') sound.playDefeat();
+  else if (cue === 'deny') sound.playDeny();
 }
 
 /**

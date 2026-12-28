@@ -21,6 +21,7 @@ import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import { HOI4_HYBRID_PROFILE_ID } from '../data/modProfiles';
 import { useModProfiles } from '../hooks/useModProfiles';
 import { Hoi4BattleOverviewView } from './modals/hoi4/Hoi4BattleOverviewView';
+import { TacticalMatchupBreakdownCard } from './modals/TacticalMatchupBreakdownCard';
 
 interface AoH3BattleOverviewModalProps {
   battle?: ActiveBattle | null;
@@ -400,6 +401,16 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
               </div>
             </div>
           </div>
+
+          {battle && (
+            <TacticalMatchupBreakdownCard
+              attackerNation={attackerNation} defenderNation={defenderNation}
+              attackerUnits={battle.attackerUnits} defenderUnits={battle.defenderUnits ?? territory.units}
+              attackerTroops={attTroops} defenderTroops={defTroops}
+              territory={territory} combatWidth={combatWidth}
+              isRebelBattle={isRebelSuppression} gameMode={gameMode}
+            />
+          )}
 
           {/* AoH3 Visual Checkered Battlefield Grid (Ön Hat / Kanat / Arka Hat) */}
           <div

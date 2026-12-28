@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BarChart3,
   Bell,
   Crosshair,
   Minus,
@@ -9,9 +10,12 @@ import {
   Search,
   Settings,
   Trophy,
+  Undo2,
   Wand2,
 } from 'lucide-react';
-import { OPEN_MODERN_SEARCH_EVENT } from './ModernHudFeaturesLayer';
+import { dispatchOpenImperialHub } from './ImperialCommandHubHost';
+import { canUndoArmyOrder } from '../../engine/actions/undoArmyMove';
+import { useGameStore } from '../../store/useGameStore';
 import {
   BottomDrawerTab,
   GameModeId,
@@ -146,6 +150,11 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   onZoomOut,
 }) => {
   const isModern = visualStyle === 'modern';
+  const lastUndoableArmyOrder = useGameStore((s) => s.lastUndoableArmyOrder);
+  const undoLastArmyOrder = useGameStore((s) => s.undoLastArmyOrder);
+  const canUndoOrder = useGameStore((s) =>
+    canUndoArmyOrder(s.lastUndoableArmyOrder, s.movements, s.playerNationId)
+  );
   const notificationBadge = computeNotificationBadgeState({
     unreadNewsCount: newsCount,
     parchmentAlertCount,
@@ -308,19 +317,44 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 </span>
               )}
             </button>
-            {isModern && (
+            <button
+              type="button"
+              data-testid="hud-quick-search-btn"
+              onClick={() => {
+                sound.playClick();
+                dispatchOpenImperialHub('SEARCH');
+              }}
+              title="Hızlı Ülke & Eyalet Arama (Ctrl+F / F)"
+              aria-label="Hızlı Ülke ve Eyalet Arama"
+              className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="hud-stats-achievements-btn"
+              onClick={() => {
+                sound.playClick();
+                dispatchOpenImperialHub('STATS');
+              }}
+              title="İstatistik Grafikleri & Başarımlar (G)"
+              aria-label="İstatistik Grafikleri ve Başarımlar"
+              className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+            </button>
+            {canUndoOrder && (
               <button
                 type="button"
-                data-testid="modern-hud-search-btn"
+                data-testid="hud-undo-order-btn"
                 onClick={() => {
-                  sound.playClick();
-                  window.dispatchEvent(new Event(OPEN_MODERN_SEARCH_EVENT));
+                  undoLastArmyOrder();
                 }}
-                title="Hızlı Arama & Sefer Karnesi (F)"
-                aria-label="Hızlı Arama ve Sefer Karnesi"
-                className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[var(--floda-mod-accent,#d8b97a)]/60 text-[#d8dce6] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                title={`Son Ordu Emrini Geri Al: ${lastUndoableArmyOrder?.label ?? ''} (Ctrl+Z)`}
+                aria-label="Son Ordu Emrini Geri Al"
+                className="w-7 h-7 rounded-md border bg-[#2c2112] hover:bg-[#3a2b17] border-[#e0b86e]/65 text-[#f6d992] flex items-center justify-center cursor-pointer transition-colors"
               >
-                <Search className="w-3.5 h-3.5" />
+                <Undo2 className="w-3.5 h-3.5" />
               </button>
             )}
           </div>

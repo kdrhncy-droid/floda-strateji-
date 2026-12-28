@@ -364,6 +364,69 @@ export class SoundEngine {
     this.playKey('research', 220, 0.85);
   };
 
+  private playSynthSequence(
+    notes: ReadonlyArray<{ freq: number; endFreq?: number; delay: number; duration: number; type: OscillatorType; gain: number }>,
+    bus: AudioBus
+  ): void {
+    if (!this._enabled || typeof window === 'undefined') return;
+    const vol = (this.masterVolume / 100) * (this.sfxVolume / 100) * this.busVolumes[bus];
+    if (vol <= 0.005) return;
+    const ctx = this.getOrCreateAudioContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      const base = ctx.currentTime + 0.005;
+      for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = n.type;
+        osc.frequency.setValueAtTime(n.freq, base + n.delay);
+        if (n.endFreq) osc.frequency.exponentialRampToValueAtTime(n.endFreq, base + n.delay + n.duration);
+        g.gain.setValueAtTime(0.0001, base + n.delay);
+        g.gain.linearRampToValueAtTime(Math.min(0.45, vol * n.gain), base + n.delay + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, base + n.delay + n.duration);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(base + n.delay);
+        osc.stop(base + n.delay + n.duration + 0.02);
+      }
+    } catch {
+      // Ignore Web Audio errors in headless or restricted contexts
+    }
+  }
+
+  /** Distinct low-pitched muted thud when an action is invalid or unavailable. */
+  playDeny = (): void => {
+    this.playSynthSequence(
+      [
+        { freq: 195, endFreq: 145, delay: 0, duration: 0.085, type: 'triangle', gain: 0.28 },
+        { freq: 155, endFreq: 118, delay: 0.095, duration: 0.11, type: 'triangle', gain: 0.24 },
+      ],
+      'UI'
+    );
+  };
+
+  /** Subtle crisp wooden click when switching HUD or modal tabs. */
+  playTabSwitch = (): void => {
+    this.playSynthSequence(
+      [{ freq: 520, endFreq: 640, delay: 0, duration: 0.05, type: 'sine', gain: 0.16 }],
+      'UI'
+    );
+  };
+
+  /** Warm imperial brass-like triad arpeggio for campaign achievement unlocks. */
+  playAchievement = (): void => {
+    this.playSynthSequence(
+      [
+        { freq: 523.25, delay: 0, duration: 0.14, type: 'triangle', gain: 0.24 },
+        { freq: 659.25, delay: 0.1, duration: 0.16, type: 'triangle', gain: 0.26 },
+        { freq: 783.99, delay: 0.2, duration: 0.22, type: 'triangle', gain: 0.28 },
+        { freq: 1046.5, delay: 0.32, duration: 0.42, type: 'sine', gain: 0.25 },
+      ],
+      'DIPLOMACY'
+    );
+  };
+
   playTickCues(cues: TickSoundCue[], speed: SpeedLevel): void {
     if (!this._enabled || !cues || cues.length === 0) return;
     const throttleScale = speed >= 4 ? 0.65 : 1;

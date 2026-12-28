@@ -250,6 +250,22 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 }
               />
               <SettingsToggleRow
+                testId="toggle-ocean-sun-glint-btn"
+                icon={<Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />}
+                title={t('settings.oceanSunGlintTitle')}
+                description={
+                  (settings.oceanSunGlintEnabled ?? true)
+                    ? t('settings.oceanSunGlintOnDesc')
+                    : t('settings.oceanSunGlintOffDesc')
+                }
+                checked={settings.oceanSunGlintEnabled ?? true}
+                onChange={() =>
+                  onUpdateSettings({
+                    oceanSunGlintEnabled: !(settings.oceanSunGlintEnabled ?? true),
+                  })
+                }
+              />
+              <SettingsToggleRow
                 testId="toggle-annual-newspaper-btn"
                 icon={<Gamepad2 className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />}
                 title={t('settings.annualNewspaperTitle')}

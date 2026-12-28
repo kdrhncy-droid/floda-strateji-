@@ -1,5 +1,6 @@
 import { StateCreator } from 'zustand';
 import type { PeaceConquestSummary } from '../engine/gameplayFeelAndAlerts';
+import type { UndoableArmyOrderRecord } from '../engine/actions/undoArmyMove';
 import {
   AdvisorSlotId,
   AiCommanderDomainScope,
@@ -25,6 +26,7 @@ import {
   EconomyCapWarningNotice,
   EnemyPeaceDictateOffer,
   EnemyWarJustificationAlert,
+  EquipmentDoctrineId,
   GameModeId,
   GameScreenState,
   IdeologyId,
@@ -146,6 +148,7 @@ export interface GameStoreState {
   activeWarAnnouncement: WarAnnouncement | null;
   peaceConquestSummary: PeaceConquestSummary | null;
   recentRecruitFeedback: RecruitFeedbackEvent | null;
+  lastUndoableArmyOrder: UndoableArmyOrderRecord | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper: AnnualNewspaperEdition | null;
   unreadAnnualNewspapers: AnnualNewspaperEdition[];
@@ -265,6 +268,7 @@ export interface GameStoreState {
   formEmpire: (empireId: string) => void;
   formCivilization: (civId: string) => void;
   executeArmyMove: (fromId: string, toId: string) => void;
+  undoLastArmyOrder: () => boolean;
   redirectMarchingArmy: (movementId: string, targetId: string) => void;
   executeEmbarkToSea: (
     targetCoords: [number, number],
@@ -308,6 +312,7 @@ export interface GameStoreState {
   launchNuclearStrike: (territoryId: string) => void;
   updateTaxRate: (newRate: number) => void;
   updateMilitaryFactoryShare: (share: number) => void;
+  updateEquipmentDoctrine: (doctrine: EquipmentDoctrineId) => void;
   updateBudget: (key: keyof Nation['budget'], value: number) => void;
   centralBankIntervention: () => void;
   issueWarBonds: () => void;

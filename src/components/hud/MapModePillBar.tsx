@@ -105,7 +105,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
   return (
     <>
       <div
-        className={`hud-top-overlay hud-mapmode-bar absolute top-2 inset-x-2 z-[38] flex flex-col gap-1.5 pointer-events-none ${
+        className={`hud-top-overlay hud-mapmode-bar absolute top-2 lg:top-[64px] inset-x-2 lg:left-[88px] z-[38] flex flex-col gap-1.5 pointer-events-none ${
           hideWhenDrawerOpen ? 'portrait:max-[900px]:hidden' : ''
         }`}
       >

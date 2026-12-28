@@ -10,6 +10,7 @@ import {
   formatRemainingDurationShort,
 } from '../../diplomaticRealismEngine';
 import { evaluateDiplomaticProposal } from '../../diplomaticProposalEngine';
+import { resolveWartimePactWarningText } from './wartimePactWarning';
 import {
   DIPLOMACY_POINT_COSTS,
   DomainActionPatch,
@@ -44,7 +45,11 @@ export function handlePactsAndTradeAction(
 
   if (action === 'TRADE') {
     if (isAtWar(wars, playerNationId, targetNationId)) {
-      return { toast: 'Savaş halindeki bir devletle ticaret anlaşması imzalanamaz!' };
+      const warMsg = `Şu anda ${target.name} ile savaştasınız! Barış yapmadan ticaret anlaşması imzalanamaz.`;
+      return {
+        toast: 'Savaş halindeki bir devletle ticaret anlaşması imzalanamaz!',
+        diplomacyWarning: warMsg,
+      };
     }
     if (!currentRel.hasTradeAgreement) {
       const tradeEval = evaluateDiplomaticProposal({
@@ -59,7 +64,11 @@ export function handlePactsAndTradeAction(
         totalActorArmyOverride: totalPlayerGarrison,
       });
       if (!tradeEval.willAccept) {
-        return { toast: tradeEval.summaryReason };
+        const warWarn = resolveWartimePactWarningText(tradeEval, target.name);
+        return {
+          toast: tradeEval.summaryReason,
+          ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+        };
       }
       const tradeCapacity = checkTradeCapacity({
         actor: playerNation,
@@ -222,7 +231,11 @@ export function handlePactsAndTradeAction(
       totalActorArmyOverride: totalPlayerGarrison,
     });
     if (!renewEval.willAccept) {
-      return { toast: renewEval.summaryReason };
+      const warWarn = resolveWartimePactWarningText(renewEval, target.name);
+      return {
+        toast: renewEval.summaryReason,
+        ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+      };
     }
     const spent = spendDiplomacyPoints(
       playerNation,
@@ -301,7 +314,11 @@ export function handlePactsAndTradeAction(
       totalActorArmyOverride: totalPlayerGarrison,
     });
     if (!defEval.willAccept) {
-      return { toast: defEval.summaryReason };
+      const warWarn = resolveWartimePactWarningText(defEval, target.name);
+      return {
+        toast: defEval.summaryReason,
+        ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+      };
     }
 
     const defCapacity = checkAllianceCapacity({
@@ -390,17 +407,6 @@ export function handlePactsAndTradeAction(
       };
     }
 
-    const offCapacity = checkAllianceCapacity({
-      actor: playerNation,
-      peer: target,
-      nations,
-      territories,
-      relations,
-    });
-    if (!offCapacity.allowed) {
-      return { toast: offCapacity.reason };
-    }
-
     const offEval = evaluateDiplomaticProposal({
       action: 'OFFENSIVE_PACT',
       actor: playerNation,
@@ -413,7 +419,22 @@ export function handlePactsAndTradeAction(
       totalActorArmyOverride: totalPlayerGarrison,
     });
     if (!offEval.willAccept) {
-      return { toast: offEval.summaryReason };
+      const warWarn = resolveWartimePactWarningText(offEval, target.name);
+      return {
+        toast: offEval.summaryReason,
+        ...(warWarn ? { diplomacyWarning: warWarn } : {}),
+      };
+    }
+
+    const offCapacity = checkAllianceCapacity({
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+    });
+    if (!offCapacity.allowed) {
+      return { toast: offCapacity.reason };
     }
 
     const spent = spendDiplomacyPoints(

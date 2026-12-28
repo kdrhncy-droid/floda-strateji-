@@ -28,6 +28,7 @@ import { buildPeaceConquestSummary } from '../../engine/gameplayFeelAndAlerts';
 import { sound } from '../../utils/soundEngine';
 import { playEmpireSoundCue as playDomainSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
+import { useDiplomacyWarningStore } from '../useDiplomacyWarningStore';
 import {
   buildDiplomaticOfferResponsePatch,
   buildMilitaryAidOfferResponsePatch,
@@ -392,6 +393,9 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
+    if (patch.diplomacyWarning) {
+      useDiplomacyWarningStore.getState().triggerWarning(patch.diplomacyWarning);
+    }
 
     let nextEnvoys = s.diplomaticEnvoys;
     if (patch.startEnvoy) {
@@ -617,7 +621,6 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
 
   peaceDeal: (warId, dealType) => {
     if (tryDispatchOnlineAction({ type: 'PEACE_DEAL', warId, dealType })) {
-      set({ activeWarModalId: null });
       return;
     }
     const s = get();
@@ -726,7 +729,6 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
 
   resolvePeaceConference: (request) => {
     if (tryDispatchOnlineAction({ type: 'PEACE_CONFERENCE', request })) {
-      set({ activeWarModalId: null });
       return;
     }
     const s = get();

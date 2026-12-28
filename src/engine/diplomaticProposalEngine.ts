@@ -1128,17 +1128,21 @@ export function evaluateDiplomaticProposal(params: {
     });
   }
 
-  // 10. Alliance-Specific Modifiers (Active Other Wars, Rival Alliance Web, Relative Military Power)
-  if (action === 'DEFENSIVE_PACT' || action === 'OFFENSIVE_PACT') {
-    if (!sharesCommonWarEnemy && isNationInAnyWar(actor.id, wars)) {
+  if (!atWarWithPeer && !sharesCommonWarEnemy && isNationInAnyWar(actor.id, wars)) {
+    const isAllianceOffer = action === 'DEFENSIVE_PACT' || action === 'OFFENSIVE_PACT' || action === 'RENEW_ALLIANCE';
+    const isPactOffer = action === 'TRADE' || action === 'NON_AGGRESSION' || action === 'MILITARY_ACCESS' || action === 'OFFER_MILITARY_ACCESS';
+    if (isAllianceOffer || isPactOffer) {
       factors.push({
         id: 'actor_at_war',
-        label: 'Başka Bir Savaşın İçindesiniz',
-        detail: `${cleanPeer} mevcut savaşınıza çekilmekten çekiniyor`,
-        delta: -10,
+        label: isAllianceOffer ? 'Başka Bir Savaşın İçindesiniz' : 'Şu Anda Savaştasınız',
+        detail: isAllianceOffer ? `${cleanPeer} mevcut savaşınıza çekilmekten çekiniyor` : `${cleanPeer} aktif savaşınız nedeniyle pakt imzalamaya temkinli yaklaşıyor`,
+        delta: isAllianceOffer ? -10 : -6,
         category: 'WAR',
       });
     }
+  }
+
+  if (action === 'DEFENSIVE_PACT' || action === 'OFFENSIVE_PACT') {
 
     const netWeb = computeAllianceNetworkPenalty({
       actorId: actor.id,

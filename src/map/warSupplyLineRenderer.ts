@@ -302,9 +302,40 @@ function resolveSupplyTraces(params: {
 }
 
 /**
+ * Computes the visual midpoint along a rendered supply curve so a severed-link
+ * cut-off marker (`✕`) sits cleanly on the dashed path.
+ */
+export function computeSeveredSupplyMidpoint(
+  pts: Array<[number, number]>,
+  isLongOrMaritime: boolean
+): { x: number; y: number; span: number } | null {
+  if (pts.length < 2) return null;
+  if (pts.length === 2) {
+    const seg = computeCurvedSupplySegment(pts[0], pts[1], isLongOrMaritime);
+    const span = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+    // Exact quadratic Bezier point at t = 0.5: 0.25*P0 + 0.5*C + 0.25*P1
+    return {
+      x: 0.25 * seg.x0 + 0.5 * seg.cx + 0.25 * seg.x1,
+      y: 0.25 * seg.y0 + 0.5 * seg.cy + 0.25 * seg.y1,
+      span,
+    };
+  }
+  const midIdx = Math.floor((pts.length - 1) / 2);
+  const a = pts[midIdx];
+  const b = pts[Math.min(pts.length - 1, midIdx + 1)];
+  const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (Math.abs(b[0] - a[0]) > 260) return null;
+  return {
+    x: (a[0] + b[0]) * 0.5,
+    y: (a[1] + b[1]) * 0.5,
+    span,
+  };
+}
+
+/**
  * Renders sleek AoH3-style curved dashed wartime supply lines:
  * - Thin curved pale silver-white dashed line when supplied (arching gracefully over sea/land)
- * - Thin curved crimson-red dashed line when supply is severed / cut off
+ * - Bold crimson-red dashed line with high-contrast backing and midpoint `✕` cut-off node when severed
  */
 export function renderWarSupplyLinesLayer(params: {
   ctx: CanvasRenderingContext2D;
@@ -364,8 +395,10 @@ export function renderWarSupplyLinesLayer(params: {
   if (traces.length === 0) return;
 
   const invK = 1 / Math.max(0.25, transform.k);
-  const dashOn = 4.4 * invK;
-  const dashOff = 4.2 * invK;
+  const suppliedDashOn = 4.4 * invK;
+  const suppliedDashOff = 4.2 * invK;
+  const severedDashOn = 6.2 * invK;
+  const severedDashOff = 3.8 * invK;
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -385,24 +418,27 @@ export function renderWarSupplyLinesLayer(params: {
     const isSevered = !trace.isSupplied;
     const isGrace = !isSevered && trace.status === 'GRACE_PERIOD';
     const mainColor = isSevered
-      ? 'rgba(239, 68, 68, 0.88)'
+      ? 'rgba(248, 64, 64, 0.96)'
       : isGrace
-      ? 'rgba(245, 158, 11, 0.84)'
+      ? 'rgba(245, 158, 11, 0.90)'
       : 'rgba(228, 236, 245, 0.78)';
     const backingColor = isSevered
-      ? 'rgba(22, 4, 6, 0.48)'
-      : 'rgba(4, 10, 18, 0.42)';
+      ? 'rgba(34, 4, 8, 0.84)'
+      : 'rgba(4, 10, 18, 0.44)';
+
+    const isTwoPointMaritime =
+      pts.length === 2
+        ? !territories[pts[0].id]?.neighbors.includes(pts[1].id) ||
+          Boolean(territories[pts[0].id]?.isCoastal && territories[pts[1].id]?.isCoastal)
+        : false;
 
     const strokeCurvePath = () => {
       ctx.beginPath();
       if (pts.length === 2) {
-        const aTerr = territories[pts[0].id];
-        const bTerr = territories[pts[1].id];
-        const isAdj = Boolean(aTerr?.neighbors.includes(pts[1].id));
         const seg = computeCurvedSupplySegment(
           pts[0].pt,
           pts[1].pt,
-          !isAdj || Boolean(aTerr?.isCoastal && bTerr?.isCoastal)
+          isTwoPointMaritime
         );
         ctx.moveTo(seg.x0, seg.y0);
         ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x1, seg.y1);
@@ -428,14 +464,45 @@ export function renderWarSupplyLinesLayer(params: {
       ctx.stroke();
     };
 
-    ctx.setLineDash([dashOn, dashOff]);
+    ctx.setLineDash(
+      isSevered ? [severedDashOn, severedDashOff] : [suppliedDashOn, suppliedDashOff]
+    );
     ctx.strokeStyle = backingColor;
-    ctx.lineWidth = (isSevered ? 2.15 : 1.95) * invK;
+    ctx.lineWidth = (isSevered ? 3.5 : 1.95) * invK;
     strokeCurvePath();
 
     ctx.strokeStyle = mainColor;
-    ctx.lineWidth = (isSevered ? 1.2 : 1.05) * invK;
+    ctx.lineWidth = (isSevered ? 1.9 : 1.05) * invK;
     strokeCurvePath();
+
+    // Draw a crisp crimson cut-off `✕` node at the midpoint of severed supply lines
+    if (isSevered) {
+      const mid = computeSeveredSupplyMidpoint(
+        pts.map((p) => p.pt),
+        isTwoPointMaritime
+      );
+      if (mid && mid.span * transform.k >= 22) {
+        ctx.setLineDash([]);
+        const r = 5.4 * invK;
+        ctx.beginPath();
+        ctx.arc(mid.x, mid.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#991B1B';
+        ctx.fill();
+        ctx.lineWidth = 1.3 * invK;
+        ctx.strokeStyle = '#FEE2E2';
+        ctx.stroke();
+
+        const cross = 2.4 * invK;
+        ctx.beginPath();
+        ctx.moveTo(mid.x - cross, mid.y - cross);
+        ctx.lineTo(mid.x + cross, mid.y + cross);
+        ctx.moveTo(mid.x + cross, mid.y - cross);
+        ctx.lineTo(mid.x - cross, mid.y + cross);
+        ctx.lineWidth = 1.45 * invK;
+        ctx.strokeStyle = '#FEF2F2';
+        ctx.stroke();
+      }
+    }
   }
 
   ctx.restore();

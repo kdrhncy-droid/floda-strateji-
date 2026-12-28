@@ -69,6 +69,7 @@ export function syncWorldAtlasCanvasLayer(params: {
   borderThickness: BorderThicknessOption;
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   weatherMonth: number;
   mapLabelDensity: MapLabelDensityOption;
   mapLabelScale: MapLabelScaleOption;
@@ -112,6 +113,7 @@ export function syncWorldAtlasCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled = true,
     weatherMonth,
     mapLabelDensity,
     mapLabelScale,
@@ -166,6 +168,7 @@ export function syncWorldAtlasCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled,
     weatherMonth,
     mapLabelDensity,
     mapLabelScale,
@@ -209,6 +212,7 @@ export function syncWorldAtlasCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled,
     tick,
     gameMode,
     lodZoomK: 1.15,
@@ -330,6 +334,7 @@ export function syncHighZoomBaseCanvasLayer(params: {
   borderThickness: BorderThicknessOption;
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
+  oceanSunGlintEnabled?: boolean;
   weatherMonth: number;
   internalBorderMinZoom: number;
   speed: number;
@@ -379,6 +384,7 @@ export function syncHighZoomBaseCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled = true,
     weatherMonth,
     internalBorderMinZoom,
     speed,
@@ -413,6 +419,7 @@ export function syncHighZoomBaseCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled,
     weatherMonth,
     internalBorderMinZoom,
   };
@@ -484,6 +491,7 @@ export function syncHighZoomBaseCanvasLayer(params: {
     borderThickness,
     seasonalSnowEnabled,
     borderGlowEnabled,
+    oceanSunGlintEnabled,
     tick,
     gameMode,
     internalBorderMinZoom,

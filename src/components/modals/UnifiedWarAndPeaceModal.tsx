@@ -40,6 +40,7 @@ import type { GameSettings } from "../../engine/gameSettings";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
 import { AoH3PeaceTreatyBoard } from "./diplomacy/AoH3PeaceTreatyBoard";
 import { LiveMapPeaceDock } from "./diplomacy/LiveMapPeaceDock";
+import { ModalInlineFeedbackRibbon } from "./diplomacy/ModalInlineFeedbackRibbon";
 import { PeaceConferenceActionBar } from "./diplomacy/PeaceConferenceActionBar";
 
 export interface UnifiedWarAndPeaceModalProps {
@@ -65,13 +66,15 @@ export interface UnifiedWarAndPeaceModalProps {
   externalSelectedIds?: string[];
   onExternalSelectedIdsChange?: (ids: string[]) => void;
   onToggleLiveMapMode?: (live: boolean) => void;
+  toastMessage?: string | null;
+  onDismissToast?: () => void;
 }
 
 export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = ({
   war, playerWars, playerNationId, nations, territories, features = [], relations, movements,
   battles = [], seaArmies = [], tick, gameMode, onSelectWar, onCallAllyToWar, onResolvePeaceConference, onClose,
   liveMapMode = false, externalSelectedIds, onExternalSelectedIdsChange, onToggleLiveMapMode,
-  settings,
+  settings, toastMessage, onDismissToast,
 }) => {
   const dialogRef = useAccessibleDialog(Boolean(war), onClose);
 
@@ -752,6 +755,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       onToggleReparations={() => setDemandReparations((v) => !v)} onToggleArmyCap={() => setDemandArmyCap((v) => !v)}
       onSubmitDemands={submitDemands} onResolvePeaceConference={onResolvePeaceConference}
       onCallAllyToWar={onCallAllyToWar} onExpandFullView={() => onToggleLiveMapMode?.(false)} onClose={onClose}
+      toastMessage={toastMessage} onDismissToast={onDismissToast}
     />;
   }
 
@@ -836,6 +840,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </button>
           </div>
         </div>
+
+        <ModalInlineFeedbackRibbon testId="war-modal-inline-feedback" message={toastMessage} onDismiss={onDismissToast} />
 
         {/* Live Power Balance & Territory-Only War Score Strip */}
         <div className="px-4 py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1 bg-[#1b1510] border-b border-[#caa15a]/25 space-y-1.5 shrink-0">

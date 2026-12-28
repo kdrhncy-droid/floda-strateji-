@@ -5,20 +5,12 @@ export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
 export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'REALISTIC' | 'HARD' | 'LEGENDARY';
 
+export type EquipmentDoctrineId = 'BALANCED' | 'ARMOR_SPEARHEAD' | 'INFANTRY_FIREPOWER' | 'AIR_ARTILLERY_DOMINANCE' | 'ANTI_ARMOR_DEFENSE';
 export type TechAdvantageId =
-  | 'TAX_PRODUCTION'
-  | 'ARMY_DISCIPLINE'
-  | 'SIEGE_SPEED'
-  | 'CONSTRUCTION_EFFICIENCY'
-  | 'MANPOWER_GROWTH'
-  | 'ASSIMILATION_SPEED'
-  | 'DIPLOMATIC_REPUTATION'
-  | 'RESEARCH_CAP'
-  | 'MAX_CAPITAL_LEVEL'
-  | 'MAX_MILITARY_ACADEMY_LEVEL'
-  | 'MAX_LOGISTICS_LEVEL'
-  | 'MAX_JUSTICE_PALACE_LEVEL'
-  | 'MAX_CONSTRUCTION_OFFICE_LEVEL'
+  | 'TAX_PRODUCTION' | 'ARMY_DISCIPLINE' | 'SIEGE_SPEED' | 'CONSTRUCTION_EFFICIENCY'
+  | 'MANPOWER_GROWTH' | 'ASSIMILATION_SPEED' | 'DIPLOMATIC_REPUTATION' | 'RESEARCH_CAP'
+  | 'MAX_CAPITAL_LEVEL' | 'MAX_MILITARY_ACADEMY_LEVEL' | 'MAX_LOGISTICS_LEVEL'
+  | 'MAX_JUSTICE_PALACE_LEVEL' | 'MAX_CONSTRUCTION_OFFICE_LEVEL'
   | 'DIPLOMATIC_CAPACITY' | 'ENERGY_GRID_MASTERY' | 'ARMY_LOGISTICS_UPKEEP' | 'CONSTRUCTION_CAPACITY' | 'RESEARCH_ACCELERATION';
 
 export interface TechAdvantageDefinition {
@@ -951,6 +943,8 @@ export interface Nation extends NationStrategyFields {
   advisors?: Partial<Record<AdvisorSlotId, CourtAdvisor>>;
   /** AoH3 Council: National Battle Tactics doctrine */
   battleTacticId?: BattleDoctrineId;
+  /** National Equipment & Military Industry specialization doctrine */
+  equipmentDoctrine?: EquipmentDoctrineId;
   /** Last game tick a nation leased mercenaries to a given buyer nation (anti-spam cooldown) */
   lastMercenarySaleTickByBuyer?: Record<string, number>;
   /** Last game tick an AI nation hired wartime mercenaries */

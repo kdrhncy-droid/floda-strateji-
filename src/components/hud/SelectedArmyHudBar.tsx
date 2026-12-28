@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { isNavalLandingMovement } from '../../engine/actions/redirectMarchingArmy';
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
@@ -163,6 +163,10 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
     (!inspected.movement.isNaval || isNavalLandingMovement(inspected.movement)) &&
     !inspected.movement.isRetreating;
 
+  const isSupplyCut =
+    armyView.supplyStatus === 'CRITICAL' ||
+    (armyView.supplyStatus === 'LOW' && armyView.supplyShort.startsWith('Kesik'));
+
   return (
     <div
       data-testid="selected-army-hud-bar"
@@ -261,6 +265,35 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {/* Unsupplied / Severed Supply Warning Banner */}
+      {isSupplyCut && (
+        <div
+          data-testid="selected-army-unsupplied-banner"
+          role="alert"
+          className={`flex items-start gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] leading-snug ${
+            armyView.supplyStatus === 'CRITICAL'
+              ? 'bg-[#3b0d14]/95 border-rose-500/80 text-rose-100'
+              : 'bg-[#351a0a]/95 border-amber-500/75 text-amber-100'
+          }`}
+        >
+          <AlertTriangle
+            className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+              armyView.supplyStatus === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="font-extrabold tracking-tight">
+              Ordu ikmal alamıyor!
+            </div>
+            <div className="text-[10px] opacity-90">
+              {armyView.supplyStatus === 'CRITICAL'
+                ? 'Çember altında — moral ve savaş gücü düşüyor, koridor açın!'
+                : `İkmal hattı kesik (${armyView.supplyShort}) — bağlantı kurulmazsa yıpranma başlayacak.`}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Compact 4-Metric Combat Profile: Moral · Disiplin · Savaş Gücü · İkmal */}
       <div

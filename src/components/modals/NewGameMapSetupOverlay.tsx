@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Dices, Flag, Play, Search, Sliders, X } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
 import { CustomNationCreatorPanel } from './CustomNationCreatorPanel';
@@ -123,6 +123,16 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
   useEffect(() => {
     setPortraitBroken(false);
   }, [activeNation?.id, selectedMode]);
+
+  // Center the live background map on the default/active nation's capital once when
+  // entering New Game setup or switching scenarios (manual map clicks never trigger snap).
+  const lastAutoFocusedModeRef = useRef<GameModeId | null>(null);
+  useEffect(() => {
+    if (!onFocusCoords || !activeTerritory?.centroid) return;
+    if (lastAutoFocusedModeRef.current === selectedMode) return;
+    lastAutoFocusedModeRef.current = selectedMode;
+    onFocusCoords(activeTerritory.centroid);
+  }, [selectedMode, activeTerritory, onFocusCoords]);
 
   const portraitAsset = useMemo(() => {
     if (!activeNation || !hydratedRuler) return null;

@@ -69,6 +69,7 @@ export function canReuseBaseCanvasWithOverscanPan(
     prev.borderThickness !== next.borderThickness ||
     prev.seasonalSnowEnabled !== next.seasonalSnowEnabled ||
     prev.borderGlowEnabled !== next.borderGlowEnabled ||
+    (prev.oceanSunGlintEnabled ?? true) !== (next.oceanSunGlintEnabled ?? true) ||
     prev.weatherMonth !== next.weatherMonth ||
     prev.internalBorderMinZoom !== next.internalBorderMinZoom
   ) {
@@ -97,6 +98,7 @@ export function isBaseCanvasEligibleForDirtyPatch(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.weatherMonth === next.weatherMonth &&
     prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
@@ -116,6 +118,7 @@ export function isWorldAtlasEligibleForDirtyPatch(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
+    (prev.oceanSunGlintEnabled ?? true) === (next.oceanSunGlintEnabled ?? true) &&
     prev.weatherMonth === next.weatherMonth &&
     prev.mapLabelDensity === next.mapLabelDensity &&
     prev.mapLabelScale === next.mapLabelScale &&

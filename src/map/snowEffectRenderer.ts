@@ -50,8 +50,8 @@ interface CachedSnowReliefLayer {
   isHighRes: boolean;
 }
 
-const PREVIEW_TEX_W = 512;
-const PREVIEW_TEX_H = 256;
+const PREVIEW_TEX_W = 1024;
+const PREVIEW_TEX_H = 512;
 const FULL_TEX_W = 2048;
 const FULL_TEX_H = 1024;
 const MAX_SNOW_RELIEF_CACHE_ENTRIES = 16;
@@ -415,13 +415,31 @@ export function renderTopographicWinterBlanket(params: {
   const layer = getOrBuildSnowReliefLayer(dimsKey, month, projection, paths);
   if (!layer) return;
 
-  const zoomAlpha = zoomK <= 6.0 ? 1.0 : Math.max(0.42, 1 - (zoomK - 6.0) / 5.0);
+  const zoomAlpha = computeWinterBlanketLayerAlpha(zoomK);
+  if (zoomAlpha <= 0.01) return;
   ctx.save();
   if (!skipClip && !layer.landMasked && landUnionPath) ctx.clip(landUnionPath);
   ctx.globalAlpha = zoomAlpha;
   ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(layer.canvas, layer.minX, layer.minY, layer.spanW, layer.spanH);
   ctx.restore();
+}
+
+/**
+ * Pure zoom-adaptive winter blanket opacity so snow reads cleanly across macro & regional
+ * views without washing out realm hues or province borders, fading smoothly on tactical close-up.
+ */
+export function computeWinterBlanketLayerAlpha(zoomK: number): number {
+  const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : 1;
+  if (safeK > 9.0) return 0;
+  if (safeK <= 2.4) return 0.64;
+  if (safeK <= 5.5) {
+    const t = (safeK - 2.4) / 3.1;
+    return Number((0.64 - t * 0.24).toFixed(3));
+  }
+  const t = Math.min(1, (safeK - 5.5) / 3.5);
+  return Number(Math.max(0.18, 0.4 - t * 0.22).toFixed(3));
 }
 
 /**

@@ -20,6 +20,8 @@ import {
   DiplomaticProposalActionKind,
   DiplomaticProposalEvaluation,
 } from '../../../engine/diplomaticProposalEngine';
+import { resolveWartimePactWarningText } from '../../../engine/actions/diplomacy/wartimePactWarning';
+import { useDiplomacyWarningStore } from '../../../store/useDiplomacyWarningStore';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import {
   AoH3PaintedEmblem,
@@ -128,8 +130,13 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
         window.clearTimeout(holdTimerRef.current);
         holdTimerRef.current = null;
       }
+      return;
     }
-  }, [isOpen, evaluation?.action, peerNation.id]);
+    const warWarn = resolveWartimePactWarningText(evaluation, peerNation.name);
+    if (warWarn) {
+      useDiplomacyWarningStore.getState().triggerWarning(warWarn);
+    }
+  }, [isOpen, evaluation, peerNation.id, peerNation.name]);
 
   if (!isOpen || !evaluation) return null;
 
@@ -189,6 +196,10 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
     if (isLiveHumanProposal) {
       if (hasHardBlocker) {
         sound.playClick();
+        const warWarn = resolveWartimePactWarningText(evaluation, peerNation.name);
+        if (warWarn) {
+          useDiplomacyWarningStore.getState().triggerWarning(warWarn);
+        }
         return;
       }
       onConfirm();
@@ -201,6 +212,10 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
     if (!evaluation.willAccept) {
       sound.playClick();
       setIsBreakdownPinned(true);
+      const warWarn = resolveWartimePactWarningText(evaluation, peerNation.name);
+      if (warWarn) {
+        useDiplomacyWarningStore.getState().triggerWarning(warWarn);
+      }
       return;
     }
     onConfirm();

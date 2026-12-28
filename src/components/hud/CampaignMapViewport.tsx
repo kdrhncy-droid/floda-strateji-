@@ -195,6 +195,7 @@ export function CampaignMapViewport({
             smoothArmyAnimations={false}
             seasonalSnowEnabled={settings.seasonalSnowEnabled}
             borderGlowEnabled={settings.borderGlowEnabled}
+            oceanSunGlintEnabled={settings.oceanSunGlintEnabled ?? true}
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
             mapZoomVisibility={settings.mapZoomVisibility}
@@ -249,6 +250,7 @@ export function CampaignMapViewport({
               !isLobbyModalOpen
             }
             borderGlowEnabled={settings.borderGlowEnabled}
+            oceanSunGlintEnabled={settings.oceanSunGlintEnabled ?? true}
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
             mapZoomVisibility={settings.mapZoomVisibility}

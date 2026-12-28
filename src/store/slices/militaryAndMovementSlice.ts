@@ -1,4 +1,5 @@
 import { redirectMarchingArmy } from '../../engine/actions/redirectMarchingArmy';
+import { buildUndoableArmyOrderRecord, undoArmyOrderDomain } from '../../engine/actions/undoArmyMove';
 import {
   GameScreenState,
   SpeedLevel,
@@ -54,7 +55,7 @@ type MilitaryAndMovementSliceKeys =
   | 'aiCommanderStance'
   | 'aiCommanderScope'
   | 'activeTacticalBattle'
-  | 'recentRecruitFeedback'
+  | 'recentRecruitFeedback' | 'lastUndoableArmyOrder'
   | 'setPendingWarMove'
   | 'confirmPendingWarMove'
   | 'toggleAiCommander'
@@ -67,7 +68,7 @@ type MilitaryAndMovementSliceKeys =
   | 'recruitOrAssignGeneral'
   | 'batchBorderMobilization'
   | 'batchRecruitUnits'
-  | 'executeArmyMove'
+  | 'executeArmyMove' | 'undoLastArmyOrder'
   | 'redirectMarchingArmy'
   | 'executeBatchArmyMove'
   | 'executeEmbarkToSea'
@@ -97,6 +98,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
   aiCommanderScope: 'BOTH',
   activeTacticalBattle: null,
   recentRecruitFeedback: null,
+  lastUndoableArmyOrder: null,
 
   setPendingWarMove: (pendingWarMove) => set({ pendingWarMove }),
 
@@ -474,14 +476,27 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         toId,
         armyStackId: stackId,
       }));
+      const undoRec = patch.movements ? buildUndoableArmyOrderRecord({ previousMovements: s.movements, nextMovements: patch.movements, playerNationId: s.playerNationId, toTerritoryId: toId, tick: s.tick, targetName: s.territories[toId]?.name }) : null;
       return {
         ...patch,
-        ...(patch.warAnnouncement
-          ? { activeWarAnnouncement: patch.warAnnouncement }
-          : {}),
+        ...(patch.warAnnouncement ? { activeWarAnnouncement: patch.warAnnouncement } : {}),
         ...(patch.movements ? { moveRatio: 1, selectedArmyStackId: null } : {}),
+        ...(undoRec ? { lastUndoableArmyOrder: undoRec } : {}),
       };
     });
+  },
+
+  undoLastArmyOrder: () => {
+    const s = get();
+    const res = undoArmyOrderDomain({ record: s.lastUndoableArmyOrder, movements: s.movements, territories: s.territories, playerNationId: s.playerNationId });
+    if (!res.ok) {
+      sound.playDeny();
+      set({ lastUndoableArmyOrder: null, toastMessage: res.reason === 'EXPIRED_OR_TOO_FAR' ? 'Ordu artık geri çağrılamayacak kadar ilerledi.' : 'Geri alınabilecek son ordu emri bulunamadı.' });
+      return false;
+    }
+    sound.playClick();
+    set({ movements: res.movements, territories: res.territories, lastUndoableArmyOrder: null, toastMessage: `Son ordu emri iptal edildi (+${res.restoredTroops.toLocaleString('tr-TR')} asker başlangıç eyaletine döndü).` });
+    return true;
   },
 
   executeBatchArmyMove: (sourceIds, toId, ratioOverride) => {
@@ -505,12 +520,12 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         toId,
         moveRatio: ratioOverride ?? s.moveRatio,
       }));
+      const undoRec = patch.movements ? buildUndoableArmyOrderRecord({ previousMovements: s.movements, nextMovements: patch.movements, playerNationId: s.playerNationId, toTerritoryId: toId, tick: s.tick, targetName: s.territories[toId]?.name }) : null;
       return {
         ...patch,
-        ...(patch.warAnnouncement
-          ? { activeWarAnnouncement: patch.warAnnouncement }
-          : {}),
+        ...(patch.warAnnouncement ? { activeWarAnnouncement: patch.warAnnouncement } : {}),
         ...(patch.movements ? { moveRatio: 1 } : {}),
+        ...(undoRec ? { lastUndoableArmyOrder: undoRec } : {}),
       };
     });
   },

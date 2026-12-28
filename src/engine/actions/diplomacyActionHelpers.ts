@@ -30,6 +30,7 @@ export interface DomainActionPatch {
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   soundCue?: DomainSoundCue;
   toast?: string;
+  diplomacyWarning?: string;
 }
 
 export const DIPLOMACY_POINT_COSTS: Partial<Record<DiplomaticActionType, number>> = {

@@ -74,7 +74,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'formEmpire'
   | 'formCivilization'
   | 'updateTaxRate'
-  | 'updateMilitaryFactoryShare'
+  | 'updateMilitaryFactoryShare' | 'updateEquipmentDoctrine'
   | 'updateBudget'
   | 'centralBankIntervention'
   | 'issueWarBonds'
@@ -345,6 +345,13 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       const p = s.nations[s.playerNationId];
       if (!p) return s;
       return { nations: { ...s.nations, [s.playerNationId]: { ...p, militaryFactoryShare: clamped } } };
+    });
+  },
+  updateEquipmentDoctrine: (doctrine) => {
+    set((s) => {
+      const p = s.nations[s.playerNationId];
+      if (!p) return s;
+      return { nations: { ...s.nations, [s.playerNationId]: { ...p, equipmentDoctrine: doctrine } } };
     });
   },
 

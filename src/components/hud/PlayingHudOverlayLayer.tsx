@@ -18,8 +18,8 @@ import { CampaignDrawersHost } from './CampaignDrawersHost';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
 import { ModernHudFeaturesLayer } from './ModernHudFeaturesLayer';
 import { Hoi4HybridHudLayer } from './hoi4/Hoi4HybridHudLayer';
-import { PlayingUnlockNotificationsOverlay } from './UnlockNotificationBanner';
 import { BlockadeDamageNotice } from './BlockadeDamageNotice';
+import { ImperialCommandHubHost } from './ImperialCommandHubHost';
 import type { PlayingHudOverlayLayerProps } from './playingHudOverlayTypes';
 
 export type { PlayingHudOverlayLayerProps } from './playingHudOverlayTypes';
@@ -137,13 +137,10 @@ export function PlayingHudOverlayLayer({
   return (
     <>
       {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && (
-        <>
-          <PlayingUnlockNotificationsOverlay />
-          <BlockadeDamageNotice
-            notice={activeBlockadeDamageNotice}
-            onDismiss={dismissBlockadeDamageNotice}
-          />
-        </>
+        <BlockadeDamageNotice
+          notice={activeBlockadeDamageNotice}
+          onDismiss={dismissBlockadeDamageNotice}
+        />
       )}
       {parchmentOpen && (
       <ImperialParchmentHub
@@ -280,6 +277,26 @@ export function PlayingHudOverlayLayer({
         onInspectNation={onInspectNation}
         onOpenWarModal={actions.setActiveWarModalId}
         onSetActiveTab={onSetActiveTab}
+      />
+
+      <ImperialCommandHubHost
+        visible={Boolean(!isSpectatorMode && screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive)}
+        gameMode={gameMode}
+        tick={tick}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        playerEconomy={playerEconomy}
+        playerWorldRank={playerWorldRank}
+        nations={nations}
+        territories={territories}
+        relations={relations}
+        wars={wars}
+        navalFleets={navalFleets}
+        onFocusProvince={(tid, coords) => {
+          actions.selectTerritoryOnMap(tid);
+          if (coords) onFocusCoords(coords);
+        }}
+        onInspectNation={onInspectNation}
       />
 
       {mapHighlightTerritoryIds.length > 0 &&
