@@ -735,20 +735,33 @@ export function evaluateWartimeAiOperations(params: {
     );
 
     const aggressiveCleanupMode = isEnemyMopUp || hasWeakAdjacentEnemy;
+    // Enforce realistic minimum combat stack size so major AI states consolidate into
+    // real divisions instead of spamming 600-1,800 mosquito armies into empty provinces.
+    const aiMinCombatStack = isEnemyMopUp
+      ? 1000
+      : actorTotalGarrison >= 60_000
+      ? 5000
+      : actorTotalGarrison >= 20_000
+      ? 3200
+      : actorTotalGarrison >= 6_000
+      ? 2200
+      : Math.max(1000, Math.round(actorTotalGarrison * 0.45));
 
     let launchedSortie = false;
-    const minCandidateGarrison = aggressiveCleanupMode
-      ? 1200
+    const minCandidateGarrison = isEnemyMopUp
+      ? Math.max(1000, aiMinCombatStack)
+      : hasWeakAdjacentEnemy
+      ? Math.max(aiMinCombatStack, isPlayerWarAlly ? 2400 : 3200)
       : isPlayerWarAlly
-      ? 3200
-      : 6500;
+      ? Math.max(aiMinCombatStack, 3200)
+      : Math.max(aiMinCombatStack, 6500);
     const sortieCandidates = refreshedOwned
       .filter((p) => {
         if (!p || p.siege) return false;
         // Newly captured frontline spearhead cities (`isOccupied`) keep pushing forward with smaller surviving forces!
         const effectiveMin =
           p.isOccupied && p.ownerId === actorId
-            ? Math.min(minCandidateGarrison, 2200)
+            ? Math.min(minCandidateGarrison, Math.max(aiMinCombatStack, 2200))
             : minCandidateGarrison;
         return p.garrison >= effectiveMin;
       })
@@ -798,13 +811,15 @@ export function evaluateWartimeAiOperations(params: {
       );
       // Commit the full standing army in the province without splitting/leaving a token garrison behind.
       const dispatchable = Math.max(0, Math.floor(srcProv.garrison));
-      const minDispatchFloor = aggressiveCleanupMode
-        ? 600
+      const minDispatchFloor = isEnemyMopUp
+        ? Math.max(800, aiMinCombatStack)
+        : hasWeakAdjacentEnemy
+        ? Math.max(aiMinCombatStack, 2200)
         : isCapturedSpearhead
-        ? 1400
+        ? Math.max(aiMinCombatStack, 1800)
         : isPlayerWarAlly
-        ? 1600
-        : 3500;
+        ? Math.max(aiMinCombatStack, 2000)
+        : Math.max(aiMinCombatStack, 3500);
       if (dispatchable < minDispatchFloor) continue;
 
       const viableTarget = enemyNeighbors.find((enemyTerr) => {

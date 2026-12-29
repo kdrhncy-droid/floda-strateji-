@@ -1,9 +1,9 @@
 # Kalan Görevler (Backlog)
 
-> Kaynak: `docs/denetim-raporu-2026-12-17.md` (BÖLÜM 8 eylem planı) +17 Aralık 2026 oturumu.
-> Son güncelleme: **17 Aralık 2026** — main `5110d6c` (PR #62) itibarıyla.
+> Kaynak: `docs/denetim-raporu-2026-12-17.md` + `docs/conquerors-kiyaslama-ve-yol-haritasi.md` (12 video / 48 kare incelemesi).
+> Son güncelleme: **28 Aralık 2026** — `v1.14.0` (Faz 1, Faz 2 ve Faz 3A/1.5 tamamlandı).
 
-## Kapatılanlar (17 Aralık 2026)
+## Kapatılanlar (17–28 Aralık 2026)
 
 | Görev | Kanıt |
 |---|---|
@@ -16,49 +16,74 @@
 | Müttefik orduları savaşta cephede kalıyor (tahliye istisnası) | PR #62 |
 | Barış dock'ında "Bizim Müttefikler" bölümü | PR #62 |
 | YZ Komutanı0–4 askerlik mini artıkları da birleştiriyor | PR #62 |
-|6 yıllık baz ölçüm (PR #59 sonrası ekonomi) | `docs/balance-1934-6yil-postnerf.json` |
-| P1-1 Yapısal düzeltme sonrası 6 yıllık koşu + §4.6 hedef bandı revizyonu (A yolu: medyan Y0 1.500–2.500 / Y6 2.500–4.000, 400+ il mega-imparatorluk il başına gelir bandı, aktif oyuncu notu) — ölçüm: Y0 medyan **2.160**, Y6 medyan **3.060**, Fransa/Britanya 6 yıl pozitif, pasif Türkiye 80 ille sağ kaldı | `docs/balance-1934-6yil-structural.json`, `docs/ekonomi-ve-odak-plani.md` (§1.10, §4.6) |
-| P1-2 Erken oyun negatif bütçeleri & denge kalanları: (1) Portekiz 1934 hedefli kalibrasyonu (`targetGdp` 460→780 + tarihsel sömürge eskort filosu `{0,1,2}`): canlı Y0 bütçesi **+120/ay** ve başlangıç filoları dâhil 76/76 devlet pozitif; (2) `WW2_1934` barış skoru maliyet ve eşik çarpanı **×1.25** + tam ilhak güvenlik kilidi (`galip il >= 2 × hedef il`, 1 illi mikro devlet hariç); (3) 4 kademeli zafer puanı (`0–100`, kıta/GSYİH/dünya payı — Bölgesel → Kıtasal → Küresel Süper Güç 75p / Büyük Cihan %45) motoru + `WorldRankingsModal` & `CampaignOutcomeModal` paneli | `src/data/json/scenario1934.json`, `src/engine/navalFleetEngine.ts`, `src/engine/actions/provincePeaceScoreCost.ts`, `src/engine/ai/aiPeaceSettlements.ts`, `src/engine/core/victoryProgress.ts`, `src/components/modals/CampaignVictoryProgressPanel.tsx`, `src/engine/p1BalanceAndPeaceGuardrails.test.ts` |
-| P1-3 "Kendi Ülkeni Kur" P2 paketi (P2-6…P2-12): (1) `extraTechCount` gerçek değere bağlandı (+1 vs +2); (2) ordu önizlemesi tüm illerin gerçek toplam garnizonunu gösteriyor; (3) 0 ilde alt bar "Oyna" kilitlendi (`disabled`, sessiz fallback yok); (4) 0 ilde etiket tutarlılığı (`Haritadan eyalet seçin`); (5) kopuk toprak uyarısı + opsiyonel `Sadece Komşu İl Seç` modu; (6) ilhak edilen devletlere −40 başlangıç ilişkisi (çoklu il/başkentte ek ceza); (7) `customNationDraft` `localStorage` kalıcılığı | `src/engine/world/customNationBuilder.ts`, `src/store/slices/customNationSlice.ts`, `src/components/modals/CustomNationCreatorPanel.tsx`, `src/components/modals/NewGameMapSetupOverlay.tsx`, `src/engine/world/customNationBuilder.test.ts` |
-| P1-4 `economySourcesSummary` katsayı senkronizasyonu: `economyBalanceConstants` tek doğruluk kaynağına bağlandı (`0.51` yatırım GSYİH üssü `0.78`, `0.08` iç ticaret, `0.9` bina gelir nerfi, darphane/saray/ticaret ağırlıkları ve yumuşatılmış miras çarpanı); eyalet ekonomi yatırımı kendi satırına ayrıldı, ileri binalar ve asimilasyon/huzursuzluk ölçeği eklendi, `EconomySourcesPopover` güncel özet metinlerini gösteriyor, `computeNationTotalEconomyFast` bit-düzeyinde eşleşiyor | `src/engine/core/economyBalanceConstants.ts`, `src/engine/core/economySourcesSummary.ts`, `src/engine/core/provinceDevelopmentCalc.ts`, `src/engine/simulationEngine.ts`, `src/components/common/EconomySourcesPopover.tsx`, `src/engine/core/economySourcesSummary.test.ts` |
+| 6 yıllık baz ölçüm (PR #59 sonrası ekonomi) | `docs/balance-1934-6yil-postnerf.json` |
+| P1-1 Yapısal düzeltme sonrası 6 yıllık koşu + §4.6 hedef bandı revizyonu | `docs/balance-1934-6yil-structural.json`, `docs/ekonomi-ve-odak-plani.md` |
+| P1-2 Erken oyun negatif bütçeleri, 1934 barış güvenlik kilidi & 4 kademeli zafer puanı | `src/engine/p1BalanceAndPeaceGuardrails.test.ts` |
+| P1-3 "Kendi Ülkeni Kur" P2 paketi (P2-6…P2-12) | `src/engine/world/customNationBuilder.test.ts` |
+| P1-4 `economySourcesSummary` katsayı senkronizasyonu | `src/engine/core/economySourcesSummary.test.ts` |
+| **Faz 1 (`v1.12.0`):** Harita eyalet iç sınırları, kıyı konturu/parlaması, yumuşak kış karı, deniz etiketi sığdırma, ülke seçim kamera odaklaması, haritada kırmızı ikmal kopma hatları | `docs/conquerors-kiyaslama-ve-yol-haritasi.md` |
+| **Faz 2 (`v1.13.0`):** Ülke/Eyalet Arama, İstatistik Grafikleri, 28 Kampanya Başarımı, Son Ordu Emrini Geri Alma (Undo), Sentezli Red/Sekme/Başarım SFX, README güncellemesi | `src/engine/faz2QoLAndChronicles.test.ts` |
+| **Faz 3A + 1.5 (`v1.14.0`):** Mobil dikey kilit %100 sızma düzeltmesi, yatay telefon modal sıkılaştırma, Teçhizat & Taktik Savaş Devrimi (`0.48x–1.16x`, Zırh/Delme, Hava/AA, Karma Ordu, Dar Cephe Cezası), 5 boyalı görselli Doktrin kartı + 3 saniyede anlaşılır savaş raporu | `src/engine/tacticalCombatEngine.ts`, `src/engine/tacticalCombatEngine.test.ts` |
+| **P0-B Hata Kalkanı & Teşhis:** `crashDiagnostics.ts` (kısa hata kodu, son 10 hata tamponu, global `error`/`unhandledrejection`, iOS/Android kota tespiti), `GameErrorBoundary` (`componentDidCatch`, tek tıkla kopyalanabilir rapor, tüm açık modal/seçim sıfırlama, tehlikeli `startNewGame()` kaldırıldı, yatay telefon uyumlu büyük butonlar), `saveManager` kota uyarı takibi | `src/utils/crashDiagnostics.test.ts` (3/3 geçti) |
+| **P0-A Yabancı Bildirim Sesleri & Mobil Spam Temizliği:** Yabancı kaynaklı `playDiplomaticAlert()`, `TREATY`, `WAR_DRUM` ve otomatik gazete sesi kaldırıldı (`campaignAndTickSlice`, `dailyDiplomacyAndAiTurnsPhase`, `wartimeTacticalAiPhase`, `dailyWarsSupplyAndEventsPhase`, `multiplayerClient`, `soundEngine` 2sn cooldown); rutin kuşatma/liman/ricat/miras/elçi/yenileme toast spamı filtrelendi; sol üst bayrak sınırı `8→5`; `WorldEventToastStack` `300ms` `setInterval` → tek kesin `setTimeout` | `src/utils/notificationFilter.test.ts` |
+| **P0-C Geç Oyun FPS Paketi (4.017 Eyalet):** `siegeProgressionPhase` O(Kuşatma×4.017) topçu dökümhanesi taraması lazy tek-geçiş önbelleğe taşındı + kuşatma düşüşünde 3 tarama 1'e indirildi; `simulationWorkerDeltaSync` `movements` için `RefOrSame` eklendi; **testin yakaladığı hata düzeltildi:** `tickContext.ts` `finalizeTickOutput` sessiz tiklerde boş `movements` için her seferinde yeni `[]` döndürüyordu (`input.movements` referansı korundu); `useSimulationLoop` `STALE` yeniden deneme `16ms→64ms`; `weeklyAiAndAttritionPhase` gereksiz günlük `.sort()` kaldırıldı; `dailyWarsSupplyAndEventsPhase` iki tam tarama birleştirildi *(not: `provinceResourceIconsCanvas` `shadowBlur` tek seferlik offscreen sprite üretiminde olduğu için kare hızına etki etmediğinden korundu)* | `simulationWorkerDeltaSync.test.ts` + `siegeOccupation.test.ts` (6/6 geçti) |
+| **P1-UX Arayüz Sadeleştirme (Çekirdek Paket):** Mini harita altındaki 14 etiketsiz ikon **4 hızlı mod (Siyasi/Ekonomi/Savaş/Diplomasi) + etiketli "Diğer" açılır menü** (`MinimapModeStrip.tsx`) yapıldı ve `AoH3Minimap.tsx` küçültüldü; sağ üst uyarı kapsülü **tek "Sıradaki 1 Hamle" butonu + `+N`/Elçi genişletme** (`nextBestMove.ts`, `CompactRightAlertTray.tsx`) düzenine çekildi; Ayarlar → Ekran'a **"Sade Arayüz (Mobil Öncelikli)"** (`simpleHudEnabled`) anahtarı eklendi (`ModernTopHudBar.tsx` ikincil kısayolları gizler) | `src/utils/nextBestMove.test.ts` (2/2 geçti) |
+| **P1-MAP Eyalet Sayısı Dengeleme (`4.017 → 3.498`, −519 eyalet / −%12,9):** `balkansExpansionSeeds` 218 mikro eyalet temizlendi (`300_PLG` ve `300_SYR` korundu, Balkanlar `386→169`); `westernEuropeExpansionSeeds` 262 mikro eyalet temizlendi (Büyük 4 `515→254`: FRA 68, DEU 64, ITA 62, ESP 60); `iranExpansionSeeds` 41 tali il temizlendi (İran `106→65`). Türkiye (**81**), Rusya (**194**), ABD (**152**), Çin (**144**), Hindistan (**101**), Brezilya (**77**) korundu; 6 senaryonun tamamı `3.498` eyalet ve **0 eksik kurulabilir devlet ID'si**. *(Test sırasında güncellenen eski sabit beklentiler: `majorPowersExpansionAndScore.test.ts` `>=4000 → [3490,3505]`, `mapAndScenario1440.test.ts` dünya toplamı `[3490,3505]` ve 1444 Balkan/Avrupa dengeli sayıları)* | `mapAndScenario1440` (23/23), `dense3700AndClickAccuracy` (5/5), `majorPowersExpansionAndScore` (3/3), `scenario1683`, `scenarios1512And1876AndAssets`, `worldCoastlineAndIslandsRefiner`, `compile_applet` + `lint_applet` (0 hata) |
+| **Toplu Mobil Regresyon Turu (iPhone `844×390` + Dikey `390×844` & Android `915×412`):** 3 gerçek hata yakalandı ve kapatıldı: **(1)** `.aoh3-minimap` `overflow: hidden` yüzünden **"Diğer" 10'lu harita katmanı menüsü kırpılıyor ve tıklanamıyordu** (düzeltildi: `src/index.css` `overflow: visible`, `MinimapModeStrip.tsx` `z-[60]` + alt köşe yuvarlama); **(2)** iPhone `844×390` yeni oyun kurulum sol panelindeki **`Harita \| Liste`** butonları alttan kesiliyordu (düzeltildi: `NewGameSettingsRail.tsx` sabit alt şerit); **(3)** `uiE2EFlows` Flow 23 testi `LandscapeGate` portalını `container` içinde aradığı için kırılıyordu (`document.body` yapıldı; portallı kilit ve `CompactRightAlertTray` doğrulandı). *Küçük açık gözlem: senaryo geçişi anında (2026 seçilirken henüz 1440 haritası çiziliyken) sağ kartta geçici olarak modern portre görünebiliyor; `Yeni Oyun` kartındaki alt yazı `844×390` ana menüde gizleniyor.* | `36/36` çekirdek + `userPolishFixes` (`7/7`) + `tacticalCombatEngine` (`5/5`) + Flow 11/23/24 (`3/3`) + canlı iPhone/Android Playwright (`0` konsol hatası, `0` taşma) + `compile_applet` & `lint_applet` (`0` hata) |
 
 ---
 
-## P1 — Bu ay (sıralı)
+## Öncelik 0 (Önce Yapılacak): Bildirim/Ses Temizliği, FPS, Hata Kalkanı & Arayüz Sadeleştirme
 
-### 5. "Savaş ortasında ordular eriyor" şikâyeti (beklemede)
-- Mini artık temizliği düzeldi (PR #62); büyük ordu erimesi için **kullanıcıdan ekran görüntüsü** bekleniyor (YZ Komutanı açıkken eyalet/ordu sayıları).
+> Detaylı gerçek kod denetimi ve dosya/satır referansları: **`docs/mobil-bildirim-fps-ux-denetimi-2026-12-28.md`**
+
+- [x] **P0-A — Yabancı Devlet Bildirim Seslerini Kaldır:** Tamamlandı (`campaignAndTickSlice.ts`, `dailyDiplomacyAndAiTurnsPhase.ts`, `wartimeTacticalAiPhase.ts`, `dailyWarsSupplyAndEventsPhase.ts`, `multiplayerClient.ts`, `soundEngine.ts`). Yalnızca oyuncunun kendi eylemleri ve gerçek savaş ilanı duyulur.
+- [x] **P0-A — Mobil Bildirim Spamını Kes (AoH3 Standardı):** Tamamlandı (`notificationFilter.ts`, `AoH3TopLeftFlagNotifications.tsx` max `5` bayrak, `WorldEventToastStack.tsx` tek `setTimeout`). *Not: `DiplomaticAlertRibbon.tsx` canlı arayüzde zaten bağlı değil, yalnızca eski Flow14 testinde kalmış durumda.*
+- [x] **P0-B — Hata Kalkanı & Kurtarma Düzeltmesi:** Tamamlandı (`src/utils/crashDiagnostics.ts`, `GameErrorBoundary.tsx`, `src/main.tsx`, `src/services/saveManager.ts`). *Not: `timelapseArchive` kota uyarısı ve Ayarlar → Sorun Bildir içinde son hata kodunu otomatik gösterme ileride eklenebilir.*
+- [x] **P0-C — Oyun Uzadıkça FPS Düşüşünü Çöz (4.017 Eyalet):** Çekirdek darboğazlar çözüldü (`siegeProgressionPhase.ts`, `simulationWorkerDeltaSync.ts`, `useSimulationLoop.ts`, `weeklyAiAndAttritionPhase.ts`, `dailyWarsSupplyAndEventsPhase.ts`). *Kalan isteğe bağlı ek kazanım: 10+ HUD bileşeni için paylaşılan `playerTerritoryIndex` ve `P1-MAP` eyalet sayısı dengelemesi.*
+- [x] **P1-UX — Arayüz Sadeleştirme (Çekirdek Tamamlandı):**
+  - **S1:** Tek bildirim merkezi (sessiz bayraklar + tek Parşömen butonu) — *Tamamlandı (`P0-A`)*.
+  - **S2:** 14 harita modu **4 hızlı + etiketli "Diğer"** menü olarak gruplandı (`MinimapModeStrip.tsx`). *Not: alt/sol raydaki `Yatırım` sekmesi mevcut `userPolishFixes.test.tsx` testiyle bağlı olduğundan 6 temiz kapı korundu; çekmece içi "Temel/Uzman" katlama ileride tek tek eklenebilir.*
+  - **S3:** Sağ üst kapsül tek sakin **"Sıradaki 1 Hamle"** doğrudan aksiyon butonuna dönüştürüldü (`CompactRightAlertTray.tsx`, `nextBestMove.ts`).
+  - **S4:** Ayarlar → Ekran içine **"Sade Arayüz (Mobil Öncelikli)"** (`simpleHudEnabled`) anahtarı eklendi (`ModernTopHudBar.tsx`).
+- [x] **P1-MAP — Eyalet Sayısı Dengeleme (Tamamlandı: `4.017 → 3.498`):** 11 Balkan ülkesi `386 → 169`, Batı Avrupa Büyük 4 `515 → 254`, İran `106 → 65`; Türkiye (`81`) ve büyük güçler (`RUS 194, USA 152, CHN 144, IND 101, BRA 77`) korundu; **0** kırık `formableCivilizations` veya senaryo ID'si. *İsteğe bağlı sonraki genişletme: ileride istenirse Hindistan/Endonezya/Brezilya/ABD/Rusya'ya ek stratejik eyalet eklenebilir (`docs/eyalet-sayisi-dengeleme-2026-12-28.md`).*
 
 ---
 
-## P2 —1–2 ay
+## Sıradaki Ana Yol Haritası (Mobil Öncelikli — Detaylar `docs/conquerors-kiyaslama-ve-yol-haritasi.md` Bölüm 6)
 
-6. **i18n taraması:** en çok açılan20 bileşen (drawer + modal) İngilizceye; sonra kalan (35/204).
-7. **Ses:** deny/hata SFX (en kritik eksik), farklı tıklama/sekmе sesleri, müzik kütüphanesi genişletme, konumsal savaş sesi.
-8. **Başarımlar + istatistik paneli** (gelir/ülke zaman serisi grafiği) — AoH3'e karşı en görünür eksik.
-9. Son emir için geri alma (undo); bildirim/filtre ayarları.
-10. FPS probe'u CI'a bağla (`artifacts/shots/fps-report.json`);117MB `public` için görsel sıkıştırma/parçalama.
-11. Boş `catch`'leri sınıflandır (en az log); README sürümünü güncelle.
+1. **Adım 2:** Ürün bazlı Ticaret (pasta grafiği) + 10 Yıllık İmtiyaz Teklifi + deniz ablukası ticaret kesintisi.
+2. **Adım 3 *(Video Keşfi)*:** Haritada fiziksel **Kale/Sur Zinciri** (komşu kaleler arası sur çizgisi) + haritada orduya dokununca hemen açılan **6'lı resimli mini birlik kartı**.
+3. **Adım 4:** Mikro-diplomasi (Asker Sınırlaması, Müttefiklik Bozma, İttifaktan Kovma, Askerî Destek, Askerî Üsler) + Casusluk "İsyan Kışkırtma" kilidini dengeleyip açma.
+4. **Adım 5 *(Video Keşfi)*:** Tek tıkla Cephe Hattı (Frontline), portreli Amiraller, Süveyş/Kiel/Panama kanal olayları, Mülteci akışı, Kültür Aileleri + Para Birimi + sağ altta **3 satırlık kompakt Canlı Olay Şeridi**.
+5. **Adım 6 *(Video Keşfi)*:** Yatay telefonlarda haritayı %90+ açan **Kompakt Tek-Üst-Bar** yerleşimi + 60 FPS **gölgeli 2.5D dönem asker figürleri** + opsiyonel 2.5D başkent siluetleri.
+6. **Adım 7 *(Video Keşfi)*:** "Temiz Mat Politik + Keskin Dağ Kabartması" harita stili, senaryo kartlarında **mini dünya haritası önizlemesi & arama**, 4–6 yeni senaryo (1914/1836/1939/1950/1991), Wikidata lider boru hattı ve Topluluk Senaryo Editörü.
+
+---
+
+## P1 — Açık Gözlem
+
+- **"Savaş ortasında ordular eriyor" şikâyeti (beklemede):** Mini artık temizliği düzeldi; büyük ordu erimesi için canlı oyundan ekran görüntüsü/kayıt bekleniyor.
+
+---
+
+## P2 & P3 — Teknik Hijyen & `v2.0` Kalanları
+
+- **i18n taraması:** Kalan ~170 bileşeni İngilizceye tamamla (şu an ~35/204).
+- **Ses genişletme:** Müzik kütüphanesi büyütme, konumsal savaş sesi, bildirim/filtre ayarları.
+- **Mobil yükleme hızı:** `public/` içindeki ~117 MB görselleri WebP/AVIF + lazy-load ile sıkıştırma + FPS probe CI bağlantısı.
+- **Hotseat multiplayer** + **Ülkelere özel kampanya görev zincirleri**.
+- **Kod hijyeni:** Kilitli UI modlarını ya tamamla ya temizle; boş `catch` bloklarını sınıflandır; git geçmişini anlamlı commit'lere böl.
 
 ### Test borcu (önceden mevcut — baseline `cd2efbc`, düzeltilmedikçe sayılır)
 - constructionBatchAndZoom footer `/Altın/`
-- Tüm20 Miras5-kademe fiyat eğrisi (150-200/450-600/1200-1500/2000/2500) —24≠20
+- Tüm 20 Miras 5-kademe fiyat eğrisi (150-200/450-600/1200-1500/2000/2500) — 24≠20
 - Ulusal odak×2 (savaşta bloklama + AI kesintisiz odak)
 - Land army base upkeep %15
 - Research multiplier labels `sci_2b`
 - v1.6.4 Peacetime AI (Danışman/Yatırım)
 - Alliance capacity; authoritative server
-- uiE2E Flow6/9/13/15 — **Flow9 hızlı kazanç:** `assert.equal(APP_VERSION, '1.11.0')` stale çapayı format kontrolüne çevir (sürüm bump'ında kırılıyor).
-
----
-
-## P3 —2.0 roadmap ile birlikte
-
-12. Hotseat multiplayer.
-13. Ülkelere özel görev/hedef zinciri (kampanya hissi).
-14. Casusluk "isyan kışkırtma" dengeleyip açma.
-15. UI modlarını ya bitir ya kaldır ("geçici devre dışı" tutarsızlığı).
-16. Git geçmişini anlamlı commit'lere böl (ilerisi için).
+- uiE2E Flow6/9/13/15 — **Flow9 hızlı kazanç:** `assert.equal(APP_VERSION, '1.11.0')` stale çapayı format kontrolüne çevir.
 
 ---
 

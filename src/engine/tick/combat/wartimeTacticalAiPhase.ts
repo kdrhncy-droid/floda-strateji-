@@ -95,9 +95,7 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
         ctx.nextRelations = wartimeAi.updatedRelations;
       }
       if (wartimeAi.incomingOffer) {
-        if (ctx.enqueueIncomingOffer(wartimeAi.incomingOffer)) {
-          ctx.sounds.push('TREATY');
-        }
+        ctx.enqueueIncomingOffer(wartimeAi.incomingOffer);
       }
       if (wartimeAi.newMovements.length > 0) {
         ctx.nextMovements = [...ctx.nextMovements, ...wartimeAi.newMovements];

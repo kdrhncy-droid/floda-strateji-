@@ -688,7 +688,7 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     relations: ctx.nextRelations,
     wars: ctx.nextWars,
     battles: ctx.nextBattles,
-    movements: ctx.nextMovements,
+    movements: ctx.nextMovements.length === 0 && ctx.input.movements.length === 0 ? ctx.input.movements : ctx.nextMovements,
     seaArmies: ctx.nextSeaArmies,
     navalFleets: ctx.nextNavalFleets,
     navalBattles: ctx.nextNavalBattles,

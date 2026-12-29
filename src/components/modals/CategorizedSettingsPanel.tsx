@@ -281,6 +281,21 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                   })
                 }
               />
+              <SettingsToggleRow
+                testId="toggle-simple-hud-btn"
+                title="Sade Arayüz (Mobil Öncelikli)"
+                description={
+                  (settings.simpleHudEnabled ?? false)
+                    ? 'Üst çubuktaki ikincil kısayollar (sıralama, başkent, grafik) gizlenir; harita daha ferah görünür.'
+                    : 'Tüm hızlı kısayol butonları üst çubukta görünür.'
+                }
+                checked={settings.simpleHudEnabled ?? false}
+                onChange={() =>
+                  onUpdateSettings({
+                    simpleHudEnabled: !(settings.simpleHudEnabled ?? false),
+                  })
+                }
+              />
               <SettingsSegmentedRow
                 title={t('settings.uiScaleTitle')}
                 description={t('settings.uiScaleDesc')}

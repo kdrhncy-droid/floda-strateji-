@@ -185,20 +185,8 @@ function commitTickOutputToStore(
   set: (partial: Partial<GameStoreState>) => void
 ): void {
   sound.playTickCues(out.sounds, s.speed);
-  const hasImportantNotification = Boolean(
-    out.shouldPause ||
-      out.incomingDiplomaticOffer ||
-      out.triggeredCrisis ||
-      out.triggeredSuccession ||
-      out.triggeredEnemyPeaceDictate ||
-      out.enemyWarJustificationAlert ||
-      out.warAnnouncements?.length
-  );
-  if (hasImportantNotification && out.sounds.length === 0) {
-    // Uses the bundled diplomatic-alert-realistic.mp3; no Web Audio oscillator
-    // or programmatically synthesized notification tone is used.
-    sound.playDiplomaticAlert();
-  }
+  // Foreign nation notifications (diplomatic offers, war justifications, crises,
+  // successions, dictates, announcements) are intentionally silent on mobile/AoH3 parity.
 
   const hasPendingDictate = Boolean(
     out.triggeredEnemyPeaceDictate || s.pendingEnemyPeaceDictate
@@ -302,7 +290,7 @@ function commitTickOutputToStore(
     ...(!s.isSpectatorMode && out.triggeredTacticalBattle ? { activeTacticalBattle: out.triggeredTacticalBattle } : {}),
     ...(!s.isSpectatorMode && out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
     ...(!s.isSpectatorMode && out.triggeredSuccession ? { activeSuccession: out.triggeredSuccession } : {}),
-    ...buildAnnualNewspaperTickPatch(s, out, () => sound.playNewspaper()),
+    ...buildAnnualNewspaperTickPatch(s, out, () => {}),
     ...(out.triggeredEnemyPeaceDictate
       ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }
       : {}),

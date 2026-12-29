@@ -3908,7 +3908,7 @@ test('E2E UI Flow 23: LandscapeGate blocks portrait viewports with rotate overla
     })
   );
   assert.equal(
-    gateView.container.querySelector('[data-testid="landscape-gate-overlay"]'),
+    document.body.querySelector('[data-testid="landscape-gate-overlay"]'),
     null,
     'Landscape viewport must not render portrait rotate overlay'
   );
@@ -3929,7 +3929,7 @@ test('E2E UI Flow 23: LandscapeGate blocks portrait viewports with rotate overla
     })
   );
   assert.ok(
-    portraitView.container.querySelector('[data-testid="landscape-gate-overlay"]'),
+    document.body.querySelector('[data-testid="landscape-gate-overlay"]'),
     'Portrait viewport must render full-screen landscape rotate overlay'
   );
   assert.equal(

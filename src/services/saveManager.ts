@@ -12,6 +12,7 @@ import {
   validateAndMigrateSaveRecord,
 } from '../engine/saveRecordCodec';
 import { hydrateSavedPayload } from '../engine/savePayloadHydrator';
+import { isStorageQuotaError } from '../utils/crashDiagnostics';
 
 export {
   buildSaveMetadata,
@@ -33,6 +34,26 @@ const STORAGE_PREFIX = 'IMPERIUM_2026_SAVE_V4_';
 const BACKUP_SUFFIX = '_ROLLBACK_BACKUP';
 const META_INDEX_KEY = 'IMPERIUM_2026_SAVE_META_INDEX_V5';
 const LEGACY_STORAGE_KEY = 'IMPERIUM_2026_SAVE_V3';
+
+let lastSaveStorageError: string | null = null;
+
+export function getLastSaveStorageError(): string | null {
+  return lastSaveStorageError;
+}
+
+export function clearLastSaveStorageError(): void {
+  lastSaveStorageError = null;
+}
+
+function recordSaveStorageFailure(error: unknown, scope: string): void {
+  if (isStorageQuotaError(error)) {
+    lastSaveStorageError =
+      'Cihaz depolama alanı dolu. Eski kayıtları veya zaman atlamalarını temizleyip tekrar deneyin.';
+    return;
+  }
+  const msg = error instanceof Error ? error.message : 'Kayıt yazılamadı';
+  lastSaveStorageError = `Kayıt uyarısı (${scope}): ${msg}`;
+}
 
 // Fast in-memory cache backed by IndexedDB (idb-keyval) so UI reads are synchronous & storage is virtually unlimited on mobile PWA
 const slotRecordCache: Partial<Record<SaveSlotId, SaveSlotRecord>> = {};
@@ -57,12 +78,15 @@ function atomicLocalStorageWrite(storageKey: string, record: SaveSlotRecord): bo
     const stagedRead = localStorage.getItem(tempKey);
     if (stagedRead !== serialized) {
       localStorage.removeItem(tempKey);
+      lastSaveStorageError = 'Kayıt doğrulaması tamamlanamadı.';
       return false;
     }
     localStorage.setItem(storageKey, serialized);
     localStorage.removeItem(tempKey);
+    lastSaveStorageError = null;
     return true;
-  } catch {
+  } catch (err) {
+    recordSaveStorageFailure(err, 'yerel depolama');
     try {
       localStorage.removeItem(tempKey);
     } catch {
@@ -80,15 +104,23 @@ function safePersistRecord(storageKey: string, record: SaveSlotRecord): boolean 
         .then(() => get<SaveSlotRecord>(tempKey))
         .then((staged) => {
           if (staged?.metadata?.checksum === record.metadata.checksum) {
-            return set(storageKey, record).then(() => del(tempKey).catch(() => {}));
+            return set(storageKey, record)
+              .then(() => {
+                lastSaveStorageError = null;
+                return del(tempKey).catch(() => {});
+              });
           }
           return del(tempKey).catch(() => {});
         })
-        .catch(() => {
+        .catch((err) => {
+          if (isStorageQuotaError(err)) {
+            recordSaveStorageFailure(err, 'IndexedDB');
+          }
           atomicLocalStorageWrite(storageKey, record);
         });
       return true;
-    } catch {
+    } catch (err) {
+      recordSaveStorageFailure(err, 'IndexedDB');
       // fall through to atomic localStorage write
     }
   }
@@ -109,8 +141,8 @@ function writeMetaIndex(index: Partial<Record<SaveSlotId, SaveSlotMetadata>>): v
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(META_INDEX_KEY, JSON.stringify(index));
-  } catch {
-    // ignore
+  } catch (err) {
+    recordSaveStorageFailure(err, 'kayıt dizini');
   }
 }
 

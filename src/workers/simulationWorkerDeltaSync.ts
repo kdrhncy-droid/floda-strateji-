@@ -52,7 +52,7 @@ export interface WorkerTickOutputEnvelope {
   relations: RecordDelta<DiplomaticRelation>;
   wars: RefOrSame<GameTickOutput['wars']>;
   battles: RefOrSame<GameTickOutput['battles']>;
-  movements: GameTickOutput['movements'];
+  movements: RefOrSame<GameTickOutput['movements']>;
   seaArmies: RefOrSame<GameTickOutput['seaArmies']>;
   navalFleets: RefOrSame<GameTickOutput['navalFleets']>;
   navalBattles: RefOrSame<GameTickOutput['navalBattles']>;
@@ -365,7 +365,7 @@ export function encodeWorkerTickOutput(
     relations: encodeRecordDelta(input.relations, output.relations),
     wars: encodeRef(true, input.wars, output.wars),
     battles: encodeRef(true, input.battles, output.battles),
-    movements: output.movements,
+    movements: encodeRef(true, input.movements, output.movements),
     seaArmies: encodeRef(true, input.seaArmies ?? [], output.seaArmies),
     navalFleets: encodeRef(true, input.navalFleets ?? [], output.navalFleets),
     navalBattles: encodeRef(true, input.navalBattles ?? [], output.navalBattles),
@@ -408,7 +408,7 @@ export function decodeWorkerTickOutput(
     relations: applyRecordDelta(baseInput.relations, envelope.relations),
     wars: decodeRef(baseInput.wars, envelope.wars),
     battles: decodeRef(baseInput.battles, envelope.battles),
-    movements: envelope.movements,
+    movements: decodeRef(baseInput.movements, envelope.movements),
     seaArmies: decodeRef(baseInput.seaArmies ?? [], envelope.seaArmies),
     navalFleets: decodeRef(baseInput.navalFleets ?? [], envelope.navalFleets),
     navalBattles: decodeRef(baseInput.navalBattles ?? [], envelope.navalBattles),

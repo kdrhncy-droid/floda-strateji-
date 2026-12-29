@@ -108,7 +108,25 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
     ctx.nextBattles.map((b) => b.territoryId)
   );
 
-  Object.values(ctx.nextTerritories).forEach((terr) => {
+  const initialTerrs = Object.values(ctx.nextTerritories);
+  let foundryCountByOwner: Record<string, number> | null = null;
+  const getAttackerFoundries = (attackerId: string): number => {
+    if (!foundryCountByOwner) {
+      const counts: Record<string, number> = {};
+      for (const ct of Object.values(ctx.nextTerritories)) {
+        if (ct && !ct.isOccupied) {
+          const lvl = ct.buildings?.artilleryFoundry || 0;
+          if (lvl > 0) {
+            counts[ct.ownerId] = (counts[ct.ownerId] || 0) + lvl;
+          }
+        }
+      }
+      foundryCountByOwner = counts;
+    }
+    return foundryCountByOwner[attackerId] || 0;
+  };
+
+  initialTerrs.forEach((terr) => {
     if (!terr || !terr.siege) return;
     if (activeBattleTerritoryIds.has(terr.id)) return; // Paused while relief battle rages
     const siege = terr.siege;
@@ -210,13 +228,7 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
       return;
     }
 
-    const attackerFoundries = Object.values(ctx.nextTerritories).reduce(
-      (sum, ct) =>
-        ct && ct.ownerId === siege.attackerId && !ct.isOccupied
-          ? sum + (ct.buildings?.artilleryFoundry || 0)
-          : sum,
-      0
-    );
+    const attackerFoundries = getAttackerFoundries(siege.attackerId);
     const foundrySiegeMult =
       1 +
       Math.min(0.45, attackerFoundries * 0.08) +
@@ -328,7 +340,10 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
       );
     }
 
-    const remainingPrevProvs = Object.values(ctx.nextTerritories).filter(
+    // Invalidate foundry cache after ownership changes inside this tick
+    foundryCountByOwner = null;
+    const allTerrsAfterSiege = Object.values(ctx.nextTerritories);
+    const remainingPrevProvs = allTerrsAfterSiege.filter(
       (t) => t && t.ownerId === previousOwnerId
     );
     const prevNation = ctx.nextNations[previousOwnerId];
@@ -363,7 +378,7 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
             (w.defenders.includes(siege.attackerId) &&
               w.attackers.includes(previousOwnerId))
         );
-        const hasOccupiedHomelandLeft = Object.values(ctx.nextTerritories).some(
+        const hasOccupiedHomelandLeft = allTerrsAfterSiege.some(
           (t) =>
             t &&
             t.isOccupied &&
@@ -486,7 +501,6 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
       );
     }
 
-    const allTerrsAfterSiege = Object.values(ctx.nextTerritories);
     ctx.nextWars = ctx.nextWars.map((w) => {
       const involvesBoth =
         !isRebelSiege &&

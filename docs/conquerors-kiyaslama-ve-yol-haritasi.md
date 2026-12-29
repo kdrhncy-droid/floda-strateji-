@@ -274,4 +274,54 @@ Hedef: FLODA'yı **7.4 / 10** seviyesinden, Conquerors v3.1'in görsel/mekanik �
    - Eski karanlık/çamurlu haritadan (`24`) çıkıp yüksek kontrastlı mat renkler, 1.5px net siyah ülke sınırları, ince eyalet çizgileri, canlı okyanus mavisi ve (rölyef modunda) çok keskin Alpler/Anadolu/Kafkasya dağ gölgelendirmesine geçmiş.
 6. **Sağ Altta 3 Satırlık Canlı Olay Şeridi (`18`, `19`, `21`):**
    - Minimap'in hemen üstünde *"Savaş Kazanıldı: Al Hasakah | 6 Oca"*, *"Mülteciler: X kişi kaçtı | 30 May"*, *"İran: Savaşta | 6 Oca"* şeklinde 3 satırlık kompakt olay akışı duruyor; ekranı kapatmadan dünyada ne olduğunu bildiriyor.
+7. **Senaryo Seçim Ekranında Mini Dünya Haritası + Arama Çubuğu (`27-3d-gemi-14bin-lider-hq2.jpg`):**
+   - Her senaryo kartında o dönemin canlı mini dünya haritası önizlemesi, sol üstte senaryo `Ara` çubuğu ve tepede kısa tarihsel özet metni bulunuyor.
+8. **Haritada Eyalet Kaynak Fotoğrafları & Seçili Ülke Altın Vurgusu (`18`, `23`):**
+   - Yakın zoom'da eyaletlerin üstünde minik kaynak görselleri; ülke seçim ekranında seçilen devletin sınırında parlak altın vurgu çizgisi ve altta hızlı ülke bayrak şeridi var.
+
+---
+
+# BÖLÜM 6 — CANLI YAPILACAKLAR LİSTESİ (MASTER CHECKLIST · MOBİL ÖNCELİKLİ)
+
+> **Temel İlke:** Oyun öncelikle **Android & iPhone yatay telefon ekranları** için tasarlanır; tüm yeni ekranlar dokunmatik dostu, 3 saniyede anlaşılır, bol görselli ve yüksek FPS odaklı geliştirilir.
+
+## Tamamlananlar
+- [x] **Faz 1 — Harita & Görsel Sıçrama (`v1.12.0`):** Keskin eyalet iç sınırları, kıyı konturu ve iç parlama, yumuşak/katmanlı kış karı, deniz etiketi otomatik sığdırma, ülke seçim kamerasının seçili başkente odaklanması, haritada kırmızı kesikli ikmal kopma hatları ve uyarıları.
+- [x] **Faz 2 — Yaşam Kalitesi & Cila (`v1.13.0`):** Ülke & Eyalet Hızlı Arama, İstatistik Zaman Serisi Grafikleri, 28 Kampanya Başarımı, Son Ordu Emrini Geri Alma (Undo), Sentezli Red/Sekme/Başarım Sesleri, güncel README.
+- [x] **Faz 3A + 1.5 — Mobil Rötuşlar & Teçhizat/Taktik Savaş Devrimi (`v1.14.0`):**
+  - [x] Dikey telefon kilidindeki (`LandscapeGate`) 16 px alt HUD sızmasını tamamen kapatan tam ekran düzeltmesi.
+  - [x] Yatay telefonlarda Hızlı Arama / İstatistik modalının üst boşluk ve yükseklik optimizasyonu.
+  - [x] Sayı üstünlüğü yerine teçhizat + strateji odaklı savaş motoru (`0.48x–1.16x` teçhizat eğrisi, Zırh vs Delme, Hava/Topçu vs Hava Savunma, Karma Ordu Sinerjisi, Dar Cephe Yığılma Cezası).
+  - [x] 5 Teçhizat & Savaş Doktrini + 5 özel yağlıboya görsel + 2 görsel depo kartı + düz Türkçe "Ne zaman seç?" rehberi + sadeleştirilmiş canlı savaş taktik raporu.
+
+## Sıradaki Yapılacaklar (Öncelik Sırasıyla)
+- [ ] **Adım 2 — Ürün Bazlı Ticaret, Deniz Ablukası & 10 Yıllık İmtiyazlar:**
+  - [ ] Pasta grafikli 4 sekmeli Ticaret ekranı (`Ürünler | Ülkeler | Teklifler | İmtiyazlar`).
+  - [ ] Peşin altın karşılığı 5–10 yıllık ürün geliri devretme / kiralama (**İmtiyaz Teklifi** — net kâr/zarar ve "Cömert / Adil / Düşük" etiketiyle).
+  - [ ] Deniz ablukasının ticaret gelirini ve deniz aşırı ikmali fiilen kesmesi.
+- [ ] **Adım 3 — Haritada Fiziksel Sur/Kale Hattı + Anlık Resimli Ordu Kartı *(Videolardan Yeni Eklendi)*:**
+  - [ ] Komşu kaleli eyaletler arasında haritada fiziksel **yıldız-kale ve taş sur zinciri** (Maginot Hattı / Çin Seddi görünümü) + kuşatma sur gediği olayları.
+  - [ ] Haritada bir orduya dokununca büyük çekmece açmadan hemen yanında çıkan **yatay 6'lı resimli mini birlik kartı** (piyade/tank/topçu/SİHA/hava savunma sayıları tek bakışta).
+- [ ] **Adım 4 — Mikro-Diplomasi & Barış Hamleleri Paketi:**
+  - [ ] Barış masası ve diplomasiye **Asker Sınırlaması (Silahsızlandırma)**, **Müttefiklik Bozma**, **İttifaktan Kovma**, **Askerî Destek / Savaş Sübvansiyonu** ve **Askerî Üs Kurma Anlaşması**.
+  - [ ] Askıda bekleyen casusluk **"İsyan Kışkırtma"** özelliğini dengeleyip aktif etmek.
+- [ ] **Adım 5 — Cephe Hattı, Amiraller, Mülteci & Kültür Aileleri + Canlı Olay Şeridi *(Videolardan Yeni Eklendi)*:**
+  - [ ] Tek tıkla düşman sınırına **Cephe Hattı (Frontline)** atama.
+  - [ ] Donanma filolarına özel portreli **Amiral işe alma/atama** + Süveyş/Kiel/Panama kanalı tarihsel açılış olayları.
+  - [ ] Savaşlarda **Mülteci akışı**, **Kültür Aileleri** harita modu/paneli ve **Para Birimi** katmanı.
+  - [ ] Minimap üstünde ekranı kapatmayan **3 satırlık kompakt Canlı Olay Şeridi** (*Savaş kazanıldı / Mülteci geldi / İttifak kuruldu*).
+- [ ] **Adım 6 — Mobil Tek-Üst-Bar Sadeleştirmesi & 60 FPS Gölgeli 2.5D Asker Figürleri *(Videolardan Yeni Eklendi)*:**
+  - [ ] Yatay telefonlarda haritayı %90+ açan sadeleştirilmiş **Kompakt Üst-Bar (Sol Kenar Çubuksuz)** yerleşim modu.
+  - [ ] Telefon bataryasını yormadan çalışan, dönemine özel (1440 Yeniçeri, 1934 Piyade/Tank, 2026 Komando) **gölgeli 2.5D asker figürleri** + ayakta minik sayı rozeti + opsiyonel 2.5D başkent şehir siluetleri.
+- [ ] **Adım 7 — Yeni Harita Stili, Senaryo Mini-Haritaları & İçerik Ölçekleme:**
+  - [ ] Ayarlar'a **"Temiz Mat Politik + Keskin Dağ Kabartması"** harita grafik stili + performans için her görsel katmana aç/kapa anahtarı.
+  - [ ] Yeni Oyun senaryo kartlarında **canlı mini dünya haritası önizlemesi**, senaryo arama çubuğu ve seçili ülkeye parlak altın sınır vurgusu.
+  - [ ] Wikidata/Wikimedia boru hattıyla genişletilmiş tarihsel lider havuzu + 4–6 yeni yüksek talep senaryo (*1914, 1836, 1939, 1950 Soğuk Savaş, 1991*) + Topluluk Senaryo Editörü (JSON dışa/içe aktarım).
+- [ ] **Adım 8 — Mobil Performans, Ses, i18n %100 & Teknik Hijyen (`v2.0`):**
+  - [ ] `public/` klasöründeki ~117 MB görsel varlıkları **WebP/AVIF + lazy-load** ile küçültme (mobilde 2–3 kat hızlı açılış).
+  - [ ] Kalan ~170 bileşeni İngilizceye tamamlayıp **i18n %100** yapmak.
+  - [ ] Müzik kütüphanesini genişletme, konumsal savaş sesi, bildirim filtre ayarları.
+  - [ ] **Hotseat (tek cihazda arkadaşla)** multiplayer + ülkelere özel kampanya görev zincirleri.
+  - [ ] Kilitli/askıdaki eski UI modlarını temizlemek veya tamamlamak, boş `catch {}` bloklarını sınıflandırmak ve kalan eski baseline test borçlarını sıfırlamak.
+
 

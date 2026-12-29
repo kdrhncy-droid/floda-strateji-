@@ -37,6 +37,16 @@ const CONTROL_GUIDES = [
       'Masaüstünde Boşluk tuşu oyunu duraklatır/devam ettirir; 1x–5x hız düğmeleri gerçekçi takip edilebilir tempoda akar.',
   },
   {
+    key: 'Teçhizat ve Savaş Doktrini',
+    detail:
+      'Ordu panelinden 5 doktrinden birini seçin: Zırhlı Hücum zayıf piyadeyi ezer, Anti-Zırh düşman tanklarını durdurur; silah stoğu olmadan kalabalık ordu tek başına kazanmaz.',
+  },
+  {
+    key: 'Hızlı Arama ve Son Emri Geri Al',
+    detail:
+      'Üst çubuktaki arama ikonuyla istediğiniz ülke veya eyalete anında odaklanın; yanlış gönderilen son ordu yürüyüşünü tek dokunuşla geri alın.',
+  },
+  {
     key: 'Geri Dönüş Yedekli Kayıt',
     detail:
       'Aynı yuvaya yeniden kaydettiğinizde önceki kayıt otomatik yedeklenir; Oyun Yükle menüsünden tek tıkla geri dönebilirsiniz.',

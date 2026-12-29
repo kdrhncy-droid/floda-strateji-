@@ -121,7 +121,6 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
             `${targetNat.name} ile ilişkileri düşürme görevi tamamlandı (Güncel İlişki: ${scoreTxt}).`
           );
         }
-        ctx.sounds.push('TREATY');
         continue;
       }
 
@@ -218,11 +217,9 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       if (aiAidRes.pendingPlayerOffers.length > 0) {
         ctx.pendingMilitaryAidOffers.push(...aiAidRes.pendingPlayerOffers);
         ctx.shouldPause = true;
-        ctx.sounds.push('TREATY');
       }
       for (const msg of aiAidRes.playerToasts) {
         ctx.toasts.push(msg);
-        ctx.sounds.push('TREATY');
       }
     }
   }
@@ -340,7 +337,6 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
         if (!dup) {
           merged.push(just);
           addedAny = true;
-          ctx.sounds.push('WAR_DRUM');
           if (ctx.humanNationIdSet.has(just.targetNationId)) {
             const attNat = ctx.nextNations[just.attackerId];
             if (attNat && just.targetNationId === playerNationId) {
@@ -399,9 +395,7 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       ctx.toasts.push(msg);
     }
     for (const offer of batchRes.incomingOffers) {
-      if (ctx.enqueueIncomingOffer(offer)) {
-        ctx.sounds.push('TREATY');
-      }
+      ctx.enqueueIncomingOffer(offer);
     }
     if (batchRes.postPeaceAssimilationPrompt) {
       ctx.postPeaceAssimilationPrompt = batchRes.postPeaceAssimilationPrompt;

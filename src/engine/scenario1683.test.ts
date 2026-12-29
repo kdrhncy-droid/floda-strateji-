@@ -111,15 +111,15 @@ test('EMPIRES_1683 registry metadata, start date, and cleanNationName', () => {
   );
 });
 
-test('EMPIRES_1683 world builds with 4,017 territories, 1683 borders, independent starts, and authentic rulers', () => {
+test('EMPIRES_1683 world builds with 3,498 territories, 1683 borders, independent starts, and authentic rulers', () => {
   const world = initializeWorld2026('EMPIRES_1683');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
 
   assert.equal(
     territories.length,
-    4017,
-    `Expected 4017 territories in EMPIRES_1683, got ${territories.length}`
+    3498,
+    `Expected 3498 territories in EMPIRES_1683, got ${territories.length}`
   );
   assert.equal(nations.length, 57, `Expected 57 sovereign nations in EMPIRES_1683, got ${nations.length}`);
 

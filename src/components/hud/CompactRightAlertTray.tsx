@@ -9,8 +9,9 @@ import type {
   Nation,
   Territory,
 } from '../../types/game';
-import { computeSmartCoreLoopAlerts } from '../../engine/gameplayFeelAndAlerts';
+import { computeSmartCoreLoopAlerts, type SmartCoreLoopAlert } from '../../engine/gameplayFeelAndAlerts';
 import type { NationPowerRankingEntry } from '../../engine/worldRankings';
+import { buildRightTraySummary, pickPrimaryCoreLoopAlert } from '../../utils/nextBestMove';
 import { sound } from '../../utils/soundEngine';
 import { EnvoyHudOverlay } from './EnvoyHudOverlay';
 import { SmartCoreLoopStrip } from './SmartCoreLoopStrip';
@@ -102,8 +103,31 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
     return null;
   }
 
-  const hasUrgent = alerts.some((a) => a.severity === 'rose');
-  const hasGold = alerts.some((a) => a.severity === 'gold');
+  const primaryAlert = pickPrimaryCoreLoopAlert(alerts);
+  const summary = buildRightTraySummary(primaryAlert, alerts.length, activeEnvoys.length);
+  const hasUrgent = primaryAlert?.severity === 'rose' || alerts.some((a) => a.severity === 'rose');
+  const hasGold = primaryAlert?.severity === 'gold' || alerts.some((a) => a.severity === 'gold');
+
+  const triggerAlert = (alert: SmartCoreLoopAlert) => {
+    sound.playClick();
+    if (alert.kind === 'PEACE_READY' && alert.warId) {
+      onOpenWarModal(alert.warId);
+      return;
+    }
+    if (alert.kind === 'IDLE_RESEARCH') {
+      onOpenTechTree();
+      return;
+    }
+    if (alert.kind === 'IDLE_CONSTRUCTION') {
+      onSetActiveTab('CONSTRUCTION');
+      return;
+    }
+    if ((alert.kind === 'COALITION_THREAT' || alert.kind === 'RIVAL_BLOC') && alert.nationId) {
+      onInspectNation(alert.nationId);
+      return;
+    }
+    onSetActiveTab('DIPLOMACY');
+  };
 
   const pillToneClass = hasUrgent
     ? 'border-rose-400/70 bg-[#251114]/94 text-rose-100'
@@ -111,39 +135,61 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
     ? 'border-[#e0b86e]/65 bg-[#18130e]/94 text-[#faf1de]'
     : 'border-emerald-400/55 bg-[#111915]/94 text-emerald-100';
 
-  const summaryParts: string[] = [];
-  if (alerts.length > 0) summaryParts.push(`${alerts.length} Öneri`);
-  if (activeEnvoys.length > 0) summaryParts.push(`${activeEnvoys.length} Elçi`);
-
   return (
     <div
       data-testid="compact-right-alert-tray"
       className="fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(276px,calc(100vw-5.5rem-env(safe-area-inset-right,0px)))]"
     >
-      <button
-        type="button"
-        data-testid="compact-right-alert-pill"
-        aria-expanded={expanded}
-        onClick={() => {
-          sound.playClick();
-          setExpanded((prev) => !prev);
-        }}
-        className={`pointer-events-auto min-h-[34px] px-2.5 py-1 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
-      >
-        {hasUrgent ? (
-          <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-        ) : alerts.length > 0 ? (
-          <Bell className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-        ) : (
-          <Handshake className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+      <div className="pointer-events-auto flex items-center gap-1">
+        {primaryAlert && !expanded && (
+          <button
+            type="button"
+            data-testid="compact-right-primary-action-btn"
+            onClick={() => triggerAlert(primaryAlert)}
+            title={primaryAlert.detail}
+            className={`min-h-[34px] px-2.5 py-1 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
+          >
+            {hasUrgent ? (
+              <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+            ) : (
+              <Bell className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            )}
+            <span className="truncate max-w-[140px]">{summary.primaryLabel}</span>
+          </button>
         )}
-        <span className="whitespace-nowrap">{summaryParts.join(' · ')}</span>
-        {expanded ? (
-          <ChevronUp className="w-3.5 h-3.5 opacity-80 shrink-0" />
-        ) : (
-          <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
-        )}
-      </button>
+
+        <button
+          type="button"
+          data-testid="compact-right-alert-pill"
+          aria-expanded={expanded}
+          onClick={() => {
+            sound.playClick();
+            setExpanded((prev) => !prev);
+          }}
+          title={
+            primaryAlert
+              ? 'Tüm önerileri ve aktif elçileri göster'
+              : 'Aktif elçileri göster'
+          }
+          className={`min-h-[34px] px-2.5 py-1 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1 text-[11px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
+        >
+          {!primaryAlert && (
+            <Handshake className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+          )}
+          <span className="whitespace-nowrap">
+            {primaryAlert
+              ? expanded
+                ? 'Gizle'
+                : summary.secondaryCountLabel ?? 'Detay'
+              : summary.primaryLabel}
+          </span>
+          {expanded ? (
+            <ChevronUp className="w-3.5 h-3.5 opacity-80 shrink-0" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
+          )}
+        </button>
+      </div>
 
       {expanded && (
         <div

@@ -309,42 +309,43 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 pt-0.5">
-          <button
-            type="button"
-            data-testid="new-game-view-map"
-            aria-pressed={!searchOpen}
-            onClick={() => {
-              sound.playClick();
-              onToggleSearch(false);
-            }}
-            className={`min-h-[28px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-md border text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-              !searchOpen
-                ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6]'
-                : 'bg-[#19140f] text-[#cfc3ae] border-[#3a2f22] hover:border-[#7a5e2f]'
-            }`}
-          >
-            <MapIcon className="w-3 h-3 shrink-0" />
-            <span>Harita</span>
-          </button>
-          <button
-            type="button"
-            data-testid="new-game-view-list"
-            aria-pressed={searchOpen}
-            onClick={() => {
-              sound.playClick();
-              onToggleSearch(!searchOpen);
-            }}
-            className={`min-h-[28px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-md border text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-              searchOpen
-                ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6]'
-                : 'bg-[#19140f] text-[#cfc3ae] border-[#3a2f22] hover:border-[#7a5e2f]'
-            }`}
-          >
-            <List className="w-3 h-3 shrink-0" />
-            <span>Liste</span>
-          </button>
-        </div>
+      </div>
+
+      <div className="shrink-0 p-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 border-t border-[#3a2f22] bg-[#15110d]/96 grid grid-cols-2 gap-1">
+        <button
+          type="button"
+          data-testid="new-game-view-map"
+          aria-pressed={!searchOpen}
+          onClick={() => {
+            sound.playClick();
+            onToggleSearch(false);
+          }}
+          className={`min-h-[28px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-md border text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            !searchOpen
+              ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6]'
+              : 'bg-[#19140f] text-[#cfc3ae] border-[#3a2f22] hover:border-[#7a5e2f]'
+          }`}
+        >
+          <MapIcon className="w-3 h-3 shrink-0" />
+          <span>Harita</span>
+        </button>
+        <button
+          type="button"
+          data-testid="new-game-view-list"
+          aria-pressed={searchOpen}
+          onClick={() => {
+            sound.playClick();
+            onToggleSearch(!searchOpen);
+          }}
+          className={`min-h-[28px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-md border text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            searchOpen
+              ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6]'
+              : 'bg-[#19140f] text-[#cfc3ae] border-[#3a2f22] hover:border-[#7a5e2f]'
+          }`}
+        >
+          <List className="w-3 h-3 shrink-0" />
+          <span>Liste</span>
+        </button>
       </div>
     </div>
   );

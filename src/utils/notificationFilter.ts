@@ -213,6 +213,8 @@ const PRIORITY_KEYWORDS = [
 const SUCCESSION_PATTERN = /(vefat etti|yeni hükümdar|tahta çıktı|saltanat)/i;
 const CONSTRUCTION_COMPLETE_PATTERN = /inşası tamamlandı/i;
 const ROUTINE_BATTLE_CHATTER_PATTERN = /(meydan muharebesi|bozguna uğrattı|kuşatma sürüyor|çatışma sona erdi)/i;
+const MOBILE_ROUTINE_TOAST_SPAM_PATTERN =
+  /(kuşatması başladı!?\s*\(0\/100\)|şehri kuşatma altına alındı!|limanına varıldı;|mevkiine açılıyor\.|ricat rotası güncellendi;|medeniyet mirası hazır:|geçici askerî geçiş izni sona erdi;|otomatik olarak \+5 yıl yenilendi\.|elçilik görevi sona erdi|ilişki geliştirme görevi tamamlandı|ilişkileri düşürme görevi tamamlandı)/i;
 
 export function selectImportantTickToast(params: {
   toasts: string[];
@@ -228,6 +230,14 @@ export function selectImportantTickToast(params: {
   for (const rawMsg of toasts) {
     const msg = rawMsg?.trim();
     if (!msg || msg === currentToast) continue;
+
+    // Suppress routine low-signal movement/diplomacy/reminder chatter on mobile (AoH3 parity)
+    if (
+      MOBILE_ROUTINE_TOAST_SPAM_PATTERN.test(msg) &&
+      !CRITICAL_KEYWORDS.some((kw) => msg.toLocaleLowerCase('tr-TR').includes(kw))
+    ) {
+      continue;
+    }
 
     // Suppress distant foreign ruler successions unrelated to player, allies, enemies, or neighbors
     if (SUCCESSION_PATTERN.test(msg) && !mentionsRelevantNation(msg, context)) {

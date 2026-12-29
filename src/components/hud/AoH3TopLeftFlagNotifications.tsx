@@ -289,7 +289,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
         }`}
       >
         <div className="flex items-center gap-2 pt-2.5 pb-1 w-fit max-w-full overflow-x-auto no-scrollbar pointer-events-auto">
-        {flagAlerts.slice(0, 8).map((item) => {
+        {flagAlerts.slice(0, 5).map((item) => {
           const nation = item.flagNationId ? nations[item.flagNationId] : null;
           if (!nation) return null;
           const isHostile =

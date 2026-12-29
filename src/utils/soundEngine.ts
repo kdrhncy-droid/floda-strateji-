@@ -349,7 +349,7 @@ export class SoundEngine {
   };
 
   playDiplomaticAlert = (): void => {
-    this.playKey('diplomaticAlert', 250, 0.85);
+    this.playKey('diplomaticAlert', 2000, 0.7);
   };
 
   playNavalHorn = (): void => {

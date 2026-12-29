@@ -1,29 +1,24 @@
-export const APP_VERSION = '1.11.9';
-export const APP_BUILD_DATE = '17 Aralık 2026';
+import {
+  CURRENT_UPCOMING_ROADMAP,
+  RECENT_RELEASES_V112_TO_V114,
+  type RoadmapMilestone,
+  type VersionReleaseEntry,
+} from './recentReleases2026';
+
+export type { RoadmapMilestone, VersionReleaseEntry };
+
+export const APP_VERSION = '1.14.0';
+export const APP_BUILD_DATE = '28 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
-export interface VersionReleaseEntry {
-  version: string;
-  title: string;
-  dateLabel: string;
-  isCurrent?: boolean;
-  highlights: string[];
-}
-
-export interface RoadmapMilestone {
-  targetVersion: string;
-  title: string;
-  statusLabel: 'Sıradaki Güncelleme' | 'Planlanan';
-  items: string[];
-}
-
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
+  ...RECENT_RELEASES_V112_TO_V114,
   {
     version: '1.11.9',
     title: 'Duraklatılmış Oyunda Barış/Diplomasi Geri Bildirimi ve Savaşta Pakt Reddi Uyarısı',
     dateLabel: '17 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Zaman Durdurulmuşken Barış & Pakt Netliği: Savaş ve Barış Konferansı ile Harita Barış Panelinde ("Barış İmzala", "Galipsiz Barış" vb.) kilitli düğmelere basıldığında sessiz kalma sorunu giderildi; eksik savaş skoru, puan aşımı veya müttefik çağrısı gerekçeleri anında pencere içi bildirim şeridinde gösterilir ve çevrim içi barış penceresi yanıt beklenmeden kapanmaz.',
       'Savaş Nedeniyle Pakt Reddi Üst Uyarısı: Aktif savaş nedeniyle ittifak, savunma/saldırmazlık paktı, ticaret anlaşması veya askeri geçiş teklifleri reddedildiğinde ekranın üst ortasında, tüm diplomasi ve teklif pencerelerinin üstünde yarı saydam siyah zemin üzerinde kırmızı "Şu anda savaştasınız!" uyarısı belirir.',
@@ -918,30 +913,4 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
   },
 ];
 
-export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
-  {
-    targetVersion: '2.0.0',
-    title: 'Denge ve Okunabilirlik İncelemeleri',
-    statusLabel: 'Sıradaki Güncelleme',
-    items: [
-      'Yatırım Tahminlerinin Ek Kapsamı: 1.9.3’te tahmin açıkça yaklaşık olarak etiketlendi ve yüksek teknoloji/bütçe ayrışması hedefli testle gösterildi; abluka, asimilasyon, vergi ve olay birleşimleri için ek testler değerlendirilecek.',
-      'Toplu İnşaat Sınır Durumları: Teknoloji kilidi ve eşit GSYİH sıralaması artık önizleme/başlatma arasında tutarlı; yetersiz bütçe, sınırlı şantiye kapasitesi ve farklı süreler için ek sınır durumları değerlendirilecek.',
-      'Oyuncu Ayarları: Oyuncuların kendi tercihlerine göre değiştirmek isteyeceği arayüz, harita, bildirim, ses ve oynanış seçenekleri mevcut ayarlar incelenerek değerlendirilecek; kapsam ve çevrim içi uyumluluk ayrıca belirlenecek.',
-      'Ekonomi & İnşaat Dengesi: Geç oyunda bina ve teknoloji çarpanlarının birlikte aşırı büyümesi incelenecek; olası değişiklikler ayrıca değerlendirilecek.',
-      'Teknoloji Açıklamaları: Araştırma hızı, ordu nesli maliyeti ve bina etkilerindeki önizlemelerin gerçek hesaplarla tutarlılığı gözden geçirilecek.',
-      'Harita & Ordu Okunabilirliği: Çok sayıda farklı eyalet garnizonu bulunan cephelerde etiket yoğunluğunu azaltma seçenekleri değerlendirilecek.',
-      'Seyrek İsyan Dengesi: Yeni olasılık ve yayılma sınırları, kayıtlardaki sonuçlara göre değerlendirilecek; casuslukla isyan kışkırtma şimdilik kapalı.',
-    ],
-  },
-  {
-    targetVersion: '1.9.0+',
-    title: 'Daha Sonra Değerlendirilecek Fikirler',
-    statusLabel: 'Planlanan',
-    items: [
-      'Başkent Taşıma ve Eyalet Net Geliri: Önceden listelenen fikirler; kapsamı ve önceliği henüz kesinleşmedi. (Taksitli kredi v1.7.18’de eklendi.)',
-      'Kurmay ve Uzman Generaller: Komutan bonusları ve savaş doktrinleri için önceki fikirler; uygulama tarihi kesin değil.',
-      'Ülkelere Özel Tarihsel Görev Ağaçları: Osmanlı, Türkiye Cumhuriyeti ve büyük güçler için döneme özgü stratejik hedefler.',
-      'Deniz Ticaret Filoları & Boğaz Abluka Doktrinleri: Açık deniz ticaret hatlarının korunması ve korsanlık/konvoy mekanikleri.',
-    ],
-  },
-];
+export const UPCOMING_ROADMAP: RoadmapMilestone[] = CURRENT_UPCOMING_ROADMAP;

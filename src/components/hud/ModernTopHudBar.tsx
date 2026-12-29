@@ -150,6 +150,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   onZoomOut,
 }) => {
   const isModern = visualStyle === 'modern';
+  const simpleHudEnabled = useGameStore((s) => Boolean(s.settings.simpleHudEnabled));
   const lastUndoableArmyOrder = useGameStore((s) => s.lastUndoableArmyOrder);
   const undoLastArmyOrder = useGameStore((s) => s.undoLastArmyOrder);
   const canUndoOrder = useGameStore((s) =>
@@ -243,19 +244,21 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 <span className={`modern-hud-nation-name hidden sm:inline text-xs font-extrabold truncate max-w-[138px] ${metricValueCls}`}>
                   {nationTitle}
                 </span>
-                <button
-                  type="button"
-                  data-testid="hud-world-rank-btn"
-                  onClick={onOpenRankings}
-                  title="Dünya Güç Sıralaması"
-                  className={`shrink-0 inline-flex items-center gap-0.5 rounded px-1 sm:px-1.5 py-0.5 border font-mono-num text-[9.5px] sm:text-[10px] font-extrabold cursor-pointer transition-colors ${
-                    isModern
-                      ? 'bg-[#202228] hover:bg-[#2a2d35] border-[#d8b97a]/35 text-[#e8cb88]'
-                      : 'bg-[#231b11] hover:bg-[#302416] border-[#caa15a]/45 text-[#e8c67a]'
-                  }`}
-                >
-                  <Trophy className="w-2.5 h-2.5" />#{rankDisplay}
-                </button>
+                {!simpleHudEnabled && (
+                  <button
+                    type="button"
+                    data-testid="hud-world-rank-btn"
+                    onClick={onOpenRankings}
+                    title="Dünya Güç Sıralaması"
+                    className={`shrink-0 inline-flex items-center gap-0.5 rounded px-1 sm:px-1.5 py-0.5 border font-mono-num text-[9.5px] sm:text-[10px] font-extrabold cursor-pointer transition-colors ${
+                      isModern
+                        ? 'bg-[#202228] hover:bg-[#2a2d35] border-[#d8b97a]/35 text-[#e8cb88]'
+                        : 'bg-[#231b11] hover:bg-[#302416] border-[#caa15a]/45 text-[#e8c67a]'
+                    }`}
+                  >
+                    <Trophy className="w-2.5 h-2.5" />#{rankDisplay}
+                  </button>
+                )}
               </div>
               <div className={`modern-hud-nation-sub hidden sm:flex items-center gap-2 text-[10px] mt-0.5 ${metricSubMutedCls}`}>
                 <span className="font-mono-num">{playerEconomy.territoryCount} eyalet</span>
@@ -269,7 +272,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
 
           {/* Quick-Command Shortcuts inside Island 1: Capital focus + Unified Notifications Hub */}
           <div className={`modern-hud-quick-btns flex items-center gap-1 pl-1 sm:pl-1.5 border-l shrink-0 ${subBorderCls}`}>
-            {onFocusCapital && (
+            {!simpleHudEnabled && onFocusCapital && (
               <button
                 type="button"
                 data-testid="modern-hud-capital-btn"
@@ -330,19 +333,21 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             >
               <Search className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              data-testid="hud-stats-achievements-btn"
-              onClick={() => {
-                sound.playClick();
-                dispatchOpenImperialHub('STATS');
-              }}
-              title="İstatistik Grafikleri & Başarımlar (G)"
-              aria-label="İstatistik Grafikleri ve Başarımlar"
-              className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-            </button>
+            {!simpleHudEnabled && (
+              <button
+                type="button"
+                data-testid="hud-stats-achievements-btn"
+                onClick={() => {
+                  sound.playClick();
+                  dispatchOpenImperialHub('STATS');
+                }}
+                title="İstatistik Grafikleri & Başarımlar (G)"
+                aria-label="İstatistik Grafikleri ve Başarımlar"
+                className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+              </button>
+            )}
             {canUndoOrder && (
               <button
                 type="button"

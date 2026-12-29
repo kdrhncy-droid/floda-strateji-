@@ -162,6 +162,24 @@ test('selectImportantTickToast blocks distant foreign successions, prioritizes c
     }),
     null
   );
+
+  // Routine low-signal mobile toast spam is suppressed even with no active toast
+  assert.equal(
+    selectImportantTickToast({
+      toasts: [
+        'Atina kuşatması başladı! (0/100)',
+        'İzmir limanına varıldı; 12.0B asker Ege mevkiine açılıyor.',
+        'Ricat rotası güncellendi; birlik Bursa güvenli şehrine yönlendiriliyor.',
+        '🏛️ Medeniyet Mirası Hazır: "Merkezî İdare" (Kademe 2 · 450 Miras) açılabilir!',
+        'Venedik ile geçici askerî geçiş izni sona erdi; dış birlikler kendi sınırlarına döndü.',
+        'Fransa ile 5 yıllık ittifak süremiz doldu ve yüksek güvenle otomatik olarak +5 Yıl yenilendi.',
+        'Macaristan ile ilişki geliştirme görevi tamamlandı (Güncel İlişki: +40).',
+      ],
+      currentToast: null,
+      context: ctx,
+    }),
+    null
+  );
 });
 
 test('computeNotificationBadgeState handles 0, 1, >9 (9+), negative inputs, panel clear, and save-load recalculation without false +9', async () => {

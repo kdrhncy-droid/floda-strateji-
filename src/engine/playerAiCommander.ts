@@ -29,6 +29,10 @@ import {
 import { runPlayerCommanderAmphibious } from './ai/playerCommanderAmphibious';
 import { runPlayerCommanderRebelSuppression } from './ai/playerCommanderRebels';
 import { runPlayerCommanderReserveAdvance } from './ai/playerCommanderReserves';
+import {
+  computePlayerFrontTheaters,
+  type PlayerTheaterPlan,
+} from './ai/playerCommanderTheaters';
 
 export const MIN_AI_MARCH_TROOPS = 300;
 
@@ -235,13 +239,35 @@ export function evaluatePlayerAiCommander(
     strategicEnemyProvinces.length <= 4 &&
     totalPlayerGarrison >= Math.max(2000, totalStrategicEnemyGarrison * 1.5);
 
+  const straitSet = new Set(STRATEGIC_STRAITS.flatMap((s) => s.shoreIds));
+  const battleMap = new Map<string, ActiveBattle>();
+  for (const b of battles) {
+    battleMap.set(b.territoryId, b);
+  }
+
+  const workingTerritories: Record<string, Territory> = { ...territories };
+  const theaterPlan: PlayerTheaterPlan | null =
+    enemyIds.size > 0
+      ? computePlayerFrontTheaters({
+          playerNationId,
+          playerTerrIds,
+          workingTerritories,
+          enemyIds,
+          primaryEnemyIds,
+          hasPrimaryEnemiesRemaining: primaryEnemyRemainingProvinces.length > 0,
+          battleMap,
+          movements,
+        })
+      : null;
+
+  const extraTheaterCount = Math.max(0, (theaterPlan?.theaters.length || 1) - 1);
   const stanceProfile =
     stance === 'AGGRESSIVE'
       ? {
           capitalReserve: isMopUpPhase ? 0 : 1200,
           borderReserve: isMopUpPhase ? 0 : 800,
-          maxTotalMoves: 8,
-          maxReliefDispatches: 2,
+          maxTotalMoves: 8 + Math.min(4, extraTheaterCount * 3),
+          maxReliefDispatches: 2 + Math.min(2, extraTheaterCount),
           attackRatioThreshold: isMopUpPhase ? 0.85 : 0.98,
           overkillCap: isMopUpPhase ? 2.6 : 1.85,
           minSendable: MIN_AI_MARCH_TROOPS,
@@ -251,8 +277,8 @@ export function evaluatePlayerAiCommander(
       ? {
           capitalReserve: 4500,
           borderReserve: 2800,
-          maxTotalMoves: 5,
-          maxReliefDispatches: 4,
+          maxTotalMoves: 5 + Math.min(4, extraTheaterCount * 2),
+          maxReliefDispatches: 4 + Math.min(2, extraTheaterCount),
           attackRatioThreshold: 1.45,
           overkillCap: 1.35,
           minSendable: 900,
@@ -261,19 +287,13 @@ export function evaluatePlayerAiCommander(
       : {
           capitalReserve: isMopUpPhase ? 0 : 2800,
           borderReserve: isMopUpPhase ? 0 : 1600,
-          maxTotalMoves: 7,
-          maxReliefDispatches: 2,
+          maxTotalMoves: 7 + Math.min(4, extraTheaterCount * 3),
+          maxReliefDispatches: 2 + Math.min(2, extraTheaterCount),
           attackRatioThreshold: isMopUpPhase ? 0.9 : 1.12,
           overkillCap: isMopUpPhase ? 2.4 : 1.6,
           minSendable: MIN_AI_MARCH_TROOPS,
           rearThreshold: MIN_AI_MARCH_TROOPS,
         };
-
-  const straitSet = new Set(STRATEGIC_STRAITS.flatMap((s) => s.shoreIds));
-  const battleMap = new Map<string, ActiveBattle>();
-  for (const b of battles) {
-    battleMap.set(b.territoryId, b);
-  }
 
   // Respect any province where player (or prior pass) already has an active outgoing army
   const busyOriginIds = new Set<string>();
@@ -286,7 +306,6 @@ export function evaluatePlayerAiCommander(
       (incomingPlayerTroopsByTarget[destId] || 0) + mv.troops;
   }
 
-  const workingTerritories: Record<string, Territory> = { ...territories };
   const workingSeaArmies: SeaArmy[] = [...seaArmies];
   let seaArmiesModified = false;
   const newMovements: ArmyMovement[] = [];
@@ -371,8 +390,9 @@ export function evaluatePlayerAiCommander(
     isAttack: boolean;
     isNaval?: boolean;
     fromCoords?: [number, number];
+    allowSplit?: boolean;
   }) => {
-    const { fromId, toId, troops, hops, isAttack, isNaval, fromCoords } = params;
+    const { fromId, toId, troops, hops, isAttack, isNaval, fromCoords, allowSplit } = params;
     const src = workingTerritories[fromId];
     if (!src || troops < MIN_AI_MARCH_TROOPS || hops.length === 0) return;
 
@@ -380,11 +400,20 @@ export function evaluatePlayerAiCommander(
       Math.floor(troops),
       Math.max(0, Math.floor(src.garrison))
     );
-    // Consolidate a tiny remainder only where no defensive reserve is required.
+    // Consolidate a tiny remainder only where no defensive reserve is required and no intentional split was requested.
     const remainder = Math.floor(src.garrison) - sendTroops;
-    if (remainder > 0 && getReserveForProvince(src) === 0 &&
-      (remainder < 1000 || ((src.ownArmies?.length || 0) <= 1 &&
-        countAiLandArmies(playerNationId, Object.values(workingTerritories), [...movements, ...newMovements]) >= AI_ARMY_SOFT_TARGET))) {
+    if (
+      remainder > 0 &&
+      getReserveForProvince(src) === 0 &&
+      (remainder < 1000 ||
+        (!allowSplit &&
+          (src.ownArmies?.length || 0) <= 1 &&
+          countAiLandArmies(
+            playerNationId,
+            Object.values(workingTerritories),
+            [...movements, ...newMovements]
+          ) >= AI_ARMY_SOFT_TARGET))
+    ) {
       sendTroops = Math.floor(src.garrison);
     }
     if (sendTroops < MIN_AI_MARCH_TROOPS) return;
@@ -397,14 +426,18 @@ export function evaluatePlayerAiCommander(
       sentUnits
     );
 
+    const remainingGarrison = Math.max(0, src.garrison - sendTroops);
     workingTerritories[fromId] = {
       ...src,
-      garrison: Math.max(0, src.garrison - sendTroops),
+      garrison: remainingGarrison,
       units: remUnits,
     };
-    busyOriginIds.add(fromId);
+    if (!allowSplit || remainingGarrison < MIN_AI_MARCH_TROOPS) {
+      busyOriginIds.add(fromId);
+    }
     incomingPlayerTroopsByTarget[toId] =
       (incomingPlayerTroopsByTarget[toId] || 0) + sendTroops;
+    theaterPlan?.recordTheaterDispatch(fromId, toId, sendTroops);
 
     const firstHop = hops[0];
     const firstHopTerr = workingTerritories[firstHop];
@@ -523,17 +556,46 @@ export function evaluatePlayerAiCommander(
     }
     const destTerr = workingTerritories[task.targetId];
     if (!destTerr) continue;
+    const destTheaterId = theaterPlan?.getTheaterId(task.targetId);
 
     const donors = playerTerrIds
       .filter((id) => id !== task.targetId)
       .map((id) => workingTerritories[id])
       .filter((t): t is Territory => Boolean(t && canProvideReinforcement(t)))
-      .map((t) => ({
-        terr: t,
-        surplus: Math.floor(t.garrison - getReserveForProvince(t)),
-        dist: sphericalDegDist(t.centroid, destTerr.centroid),
-      }))
-      .sort((a, b) => a.dist - b.dist || b.surplus - a.surplus);
+      .map((t) => {
+        const dist = sphericalDegDist(t.centroid, destTerr.centroid);
+        const touchesEnemy = t.neighbors.some((nId) => {
+          const nb = workingTerritories[nId];
+          return Boolean(
+            nb &&
+              nb.ownerId !== playerNationId &&
+              enemyIds.has(nb.ownerId) &&
+              (primaryEnemyIds.has(nb.ownerId) || nb.garrison > 0)
+          );
+        });
+        const lockedOut = Boolean(
+          theaterPlan?.isTheaterLockedOut(t.id, task.targetId, dist, touchesEnemy)
+        );
+        const sameTheater =
+          destTheaterId === undefined ||
+          theaterPlan?.getTheaterId(t.id) === destTheaterId;
+        return {
+          terr: t,
+          surplus: Math.floor(t.garrison - getReserveForProvince(t)),
+          dist,
+          touchesEnemy,
+          sameTheater,
+          lockedOut,
+        };
+      })
+      .filter((d) => !d.lockedOut)
+      .sort((a, b) => {
+        if (a.sameTheater !== b.sameTheater) return a.sameTheater ? -1 : 1;
+        // Prefer interior donors over frontline armies for non-adjacent relief (> 2.5 deg)
+        const aFrontPenalty = a.touchesEnemy && a.dist > 2.5 ? 4.0 : 0;
+        const bFrontPenalty = b.touchesEnemy && b.dist > 2.5 ? 4.0 : 0;
+        return a.dist + aFrontPenalty - (b.dist + bFrontPenalty) || b.surplus - a.surplus;
+      });
 
     for (const d of donors.slice(0, 4)) {
       const route = findArmyRouteAStar({
@@ -543,17 +605,20 @@ export function evaluatePlayerAiCommander(
         territories: workingTerritories,
         nations,
         relations,
-        wars, navalFleets,
+        wars,
+        navalFleets,
         allowTargetWarDeclaration: false,
       });
       if (!route.reachable || route.hops.length === 0) continue;
 
-      // Send full surplus unless surplus is vastly larger than needed AND remaining stack is meaningful
+      // Detach a proportional relief column from large stacks instead of yanking a 40K-400K army off its sector for a small siege
+      const isHugeStack = d.surplus >= 16_000 && task.neededTroops < d.surplus * 0.45;
       const isInteriorDonor = getReserveForProvince(d.terr) === 0;
-      const sendAmount =
-        isInteriorDonor || d.surplus <= Math.max(task.neededTroops * 1.6, 2500)
-          ? d.surplus
-          : Math.min(d.surplus, Math.max(task.neededTroops, Math.round(d.surplus * 0.8)));
+      const sendAmount = isHugeStack
+        ? Math.min(d.surplus, Math.max(4_000, Math.round(task.neededTroops * 1.65)))
+        : isInteriorDonor || d.surplus <= Math.max(task.neededTroops * 1.6, 2500)
+        ? d.surplus
+        : Math.min(d.surplus, Math.max(task.neededTroops, Math.round(d.surplus * 0.8)));
 
       dispatchMovement({
         fromId: d.terr.id,
@@ -561,6 +626,7 @@ export function evaluatePlayerAiCommander(
         troops: sendAmount,
         hops: route.hops,
         isAttack: Boolean(destTerr.siege || battleMap.has(task.targetId)),
+        allowSplit: isHugeStack,
       });
       reliefDispatches++;
       summaryLabels.push(`${destTerr.name} savunma/yardım`);
@@ -697,11 +763,48 @@ export function evaluatePlayerAiCommander(
   }
 
   offensiveCandidates.sort((a, b) => b.score - a.score);
-  for (const cand of offensiveCandidates) {
+
+  // Interleave offensive candidates across active theaters so West & East fronts attack simultaneously
+  let orderedOffensives = offensiveCandidates;
+  if (theaterPlan && theaterPlan.theaters.length >= 2 && offensiveCandidates.length > 1) {
+    const buckets = new Map<number, typeof offensiveCandidates>();
+    for (const c of offensiveCandidates) {
+      const thId = theaterPlan.getTheaterId(c.fromId) ?? -1;
+      let list = buckets.get(thId);
+      if (!list) {
+        list = [];
+        buckets.set(thId, list);
+      }
+      list.push(c);
+    }
+    const interleaved: typeof offensiveCandidates = [];
+    const queues = Array.from(buckets.values());
+    let hasMore = true;
+    while (hasMore) {
+      hasMore = false;
+      for (const q of queues) {
+        const next = q.shift();
+        if (next) {
+          interleaved.push(next);
+          hasMore = true;
+        }
+      }
+    }
+    orderedOffensives = interleaved;
+  }
+
+  // Track how many winnable enemy targets each large frontline stack borders for smart multi-target pushes
+  const winnableTargetsBySrc = new Map<string, number>();
+  for (const c of orderedOffensives) {
+    winnableTargetsBySrc.set(c.fromId, (winnableTargetsBySrc.get(c.fromId) || 0) + 1);
+  }
+
+  for (const cand of orderedOffensives) {
     if (newMovements.length >= stanceProfile.maxTotalMoves) break;
     if (busyOriginIds.has(cand.fromId)) continue;
+    const srcLive = workingTerritories[cand.fromId];
     const dst = workingTerritories[cand.toId];
-    if (!dst) continue;
+    if (!srcLive || !dst) continue;
     const effDef = Math.max(400, dst.garrison) * computeTerrainDefenseMultiplier(dst);
     if (
       (incomingPlayerTroopsByTarget[cand.toId] || 0) >=
@@ -710,12 +813,27 @@ export function evaluatePlayerAiCommander(
       continue;
     }
 
+    const liveReserve = getReserveForProvince(srcLive, cand.toId);
+    const liveSendable = Math.floor(srcLive.garrison - liveReserve);
+    if (liveSendable < stanceProfile.minSendable) continue;
+
+    const remainingTargets = winnableTargetsBySrc.get(cand.fromId) || 1;
+    const canMultiPush = remainingTargets >= 2 && liveSendable >= 20_000;
+    const dispatchTroops = canMultiPush
+      ? Math.min(
+          liveSendable,
+          Math.max(8_000, Math.round(effDef * 2.3), Math.round(liveSendable / remainingTargets))
+        )
+      : liveSendable;
+    winnableTargetsBySrc.set(cand.fromId, Math.max(0, remainingTargets - 1));
+
     dispatchMovement({
       fromId: cand.fromId,
       toId: cand.toId,
-      troops: cand.sendTroops,
+      troops: dispatchTroops,
       hops: [cand.toId],
       isAttack: true,
+      allowSplit: canMultiPush && liveSendable - dispatchTroops >= 8_000,
     });
     summaryLabels.push(`${dst.name} taarruzu`);
   }
@@ -829,6 +947,7 @@ export function evaluatePlayerAiCommander(
     incomingPlayerTroopsByTarget,
     newMovements,
     summaryLabels,
+    theaterPlan,
     getReserveForProvince,
     dispatchMovement,
   });

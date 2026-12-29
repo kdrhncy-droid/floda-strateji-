@@ -7,13 +7,9 @@ import { OwnershipRevisionTracker } from '../../map/mapVisualRevisions';
 import { ActiveWar, MapMode, Nation, Territory } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
 import {
-  AoH3GlyphName,
-  AoH3GlyphSvg,
-} from '../illustrations/AoH3Illustrations';
-import {
   AoH3PaintedEmblem,
-  AoH3PaintedEmblemId,
 } from '../common/AoH3PaintedEmblem';
+import { getMinimapModeMeta, MinimapModeStrip } from './MinimapModeStrip';
 import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
 import { useModProfiles } from '../../hooks/useModProfiles';
 import {
@@ -33,28 +29,7 @@ const MINI_WIDTH = 200;
 const MINI_HEIGHT = 104;
 const MINI_EQUI_SCALE = MINI_WIDTH / (2 * Math.PI);
 
-const MINIMAP_MODE_ICONS: ReadonlyArray<{
-  id: MapMode;
-  label: string;
-  glyph: AoH3GlyphName;
-  emblemId: AoH3PaintedEmblemId;
-  tone: string;
-}> = [
-  { id: 'POLITICAL', label: 'Siyasi', glyph: 'crown', emblemId: 'vassal', tone: 'text-[#e0b86e]' },
-  { id: 'ECONOMIC', label: 'Ekonomi', glyph: 'gold', emblemId: 'gold', tone: 'text-[#e0b86e]' },
-  { id: 'ECONOMIC_EFFICIENCY', label: 'Verimlilik', glyph: 'gold', emblemId: 'bank_vault', tone: 'text-emerald-300' },
-  { id: 'POPULATION_DENSITY', label: 'Nüfus Yoğunluğu', glyph: 'globe', emblemId: 'population', tone: 'text-rose-300' },
-  { id: 'RESOURCES', label: 'Kaynaklar', glyph: 'gold', emblemId: 'strait_customs', tone: 'text-amber-300' },
-  { id: 'WARS', label: 'Savaşlar', glyph: 'sword', emblemId: 'war', tone: 'text-rose-400' },
-  { id: 'DIPLOMATIC', label: 'Diplomasi', glyph: 'scale', emblemId: 'trade', tone: 'text-[#e0b86e]' },
-  { id: 'MILITARY', label: 'Askeri', glyph: 'shield', emblemId: 'army', tone: 'text-[#e0b86e]' },
-  { id: 'RELIGION', label: 'Din', glyph: 'fleur', emblemId: 'map_religion', tone: 'text-[#e0b86e]' },
-  { id: 'CULTURE', label: 'Kültür', glyph: 'flag', emblemId: 'map_culture', tone: 'text-[#e0b86e]' },
-  { id: 'ASSIMILATION', label: 'Asimilasyon', glyph: 'globe', emblemId: 'nav_province', tone: 'text-[#e0b86e]' },
-  { id: 'TERRAIN', label: 'Arazi', glyph: 'compass', emblemId: 'map_terrain', tone: 'text-[#e0b86e]' },
-  { id: 'WEATHER', label: 'Hava', glyph: 'bolt', emblemId: 'map_weather', tone: 'text-sky-300' },
-  { id: 'IDEOLOGY', label: 'İdeoloji', glyph: 'star', emblemId: 'legacy', tone: 'text-[#e0b86e]' },
-];
+import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
 
 
 function darkenHexColor(hex: string, amount = 0.18): string {
@@ -141,8 +116,7 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
   const nationsRef = useRef(nations);
   nationsRef.current = nations;
 
-  const activeModeMeta =
-    MINIMAP_MODE_ICONS.find((m) => m.id === mapMode) || MINIMAP_MODE_ICONS[0];
+  const activeModeMeta = getMinimapModeMeta(mapMode);
 
   const miniProjection = useMemo(() => {
     const scale = MINI_WIDTH / (2 * Math.PI);
@@ -561,54 +535,8 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
               }}
             />
 
-            {/* Integrated Frame Strip: Map-Mode Icon Buttons (replaces top-left Siyasi dropdown) */}
             {onSetMapMode && (
-              <div
-                data-testid="minimap-mapmode-frame"
-                role="toolbar"
-                aria-label="Harita katman ikonları"
-                className="grid grid-cols-7 gap-0.5 p-1 border-t border-[#caa15a]/35 bg-[#120e0a]/95"
-              >
-                {MINIMAP_MODE_ICONS.map((m) => {
-                  const isActive = mapMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      data-testid={`minimap-mode-${m.id}`}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => {
-                        sound.playClick();
-                        onSetMapMode(m.id);
-                      }}
-                      title={m.label}
-                      aria-label={`${m.label} haritası`}
-                      aria-pressed={isActive}
-                      className={`h-[26px] sm:h-[28px] p-0.5 rounded flex items-center justify-center border transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-[#caa15a]/35 border-[#f3ead7] ring-1 ring-[#e0b86e]/70 shadow-sm'
-                          : 'bg-[#1a140e]/90 border-[#caa15a]/25 hover:border-[#caa15a]/70 hover:bg-[#251d14]'
-                      }`}
-                    >
-                      <AoH3PaintedEmblem
-                        id={m.emblemId}
-                        size="xs"
-                        className={`w-5 h-5 rounded-[3px] ${
-                          isActive ? 'border-[#fff1cc]/75' : 'border-transparent'
-                        }`}
-                        fallback={
-                          <AoH3GlyphSvg
-                            name={m.glyph}
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              isActive ? 'text-[#14100c]' : m.tone
-                            }`}
-                          />
-                        }
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+              <MinimapModeStrip mapMode={mapMode} onSetMapMode={onSetMapMode} />
             )}
           </>
         )}

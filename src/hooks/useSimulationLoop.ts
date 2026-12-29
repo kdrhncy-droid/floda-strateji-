@@ -113,8 +113,8 @@ export function useSimulationLoop({
       const status = await useGameStore.getState().advanceGameTickAsync();
       if (cancelled) return;
       if (status === 'STALE') {
-        // Player executed an action during the off-thread tick: re-sync promptly without stalling
-        scheduleNext(16);
+        // Player executed an action during the off-thread tick: re-sync promptly without thrashing mobile CPU
+        scheduleNext(64);
         return;
       }
       // Wait for the browser to paint the current day/hour update before scheduling the next tick,

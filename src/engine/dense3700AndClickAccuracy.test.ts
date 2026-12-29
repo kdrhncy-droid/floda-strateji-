@@ -22,15 +22,15 @@ const ALL_SCENARIOS: GameModeId[] = [
 describe('3700-band provinces, 2026 leaders, portraits & click hit-testing', () => {
   const state2026 = initializeWorld2026('STANDARD_2026');
 
-  it('reaches the current dense 4,017-province geometry across all 6 scenarios with zero empty names', () => {
+  it('reaches the rebalanced 3,498-province geometry across all 6 scenarios with zero empty names', () => {
     const counts: Record<string, number> = {};
     for (const mode of ALL_SCENARIOS) {
       const state = mode === 'STANDARD_2026' ? state2026 : initializeWorld2026(mode);
       const provs = Object.values(state.territories);
       counts[mode] = provs.length;
       assert.ok(
-        provs.length >= 4010 && provs.length <= 4025,
-        `${mode} province count ${provs.length} outside [4010, 4025]`
+        provs.length >= 3490 && provs.length <= 3505,
+        `${mode} province count ${provs.length} outside [3490, 3505]`
       );
       const unnamed = provs.filter((t) => !t.name || t.name.trim().length < 2);
       assert.equal(unnamed.length, 0, `${mode} has unnamed provinces`);
@@ -51,22 +51,22 @@ describe('3700-band provinces, 2026 leaders, portraits & click hit-testing', () 
     }
 
     const expectedMin: Record<string, number> = {
-      '364': 100, // İran
-      '276': 125, // Almanya
-      '250': 130, // Fransa
-      '380': 120, // İtalya
-      '724': 120, // İspanya
-      '300': 68,  // Yunanistan
-      '642': 68,  // Romanya
-      '100': 46,  // Bulgaristan
-      '688': 40,  // Sırbistan
-      '191': 36,  // Hırvatistan
-      '070': 30,  // Bosna-Hersek
-      '008': 20,  // Arnavutluk
-      '807': 16,  // Kuzey Makedonya
-      '499': 13,  // Karadağ
-      '90174': 9, // Kosova
-      '705': 15,  // Slovenya
+      '364': 60,  // İran (rebalanced from 106 -> 65)
+      '276': 60,  // Almanya (130 -> 64)
+      '250': 64,  // Fransa (136 -> 68)
+      '380': 58,  // İtalya (124 -> 62)
+      '724': 56,  // İspanya (125 -> 60)
+      '300': 30,  // Yunanistan (76 -> 35)
+      '642': 28,  // Romanya (70 -> 32)
+      '100': 16,  // Bulgaristan (48 -> 20)
+      '688': 14,  // Sırbistan (42 -> 17)
+      '191': 12,  // Hırvatistan (38 -> 16)
+      '070': 10,  // Bosna-Hersek (32 -> 14)
+      '008': 8,   // Arnavutluk (22 -> 10)
+      '807': 6,   // Kuzey Makedonya (18 -> 8)
+      '499': 5,   // Karadağ (14 -> 6)
+      '90174': 3, // Kosova (10 -> 4)
+      '705': 5,   // Slovenya (16 -> 7)
     };
 
     for (const [countryId, minCount] of Object.entries(expectedMin)) {
@@ -276,7 +276,7 @@ describe('3700-band provinces, 2026 leaders, portraits & click hit-testing', () 
       }
     }
 
-    assert.ok(tested >= 900, `Expected >= 900 dense provinces tested, got ${tested}`);
+    assert.ok(tested >= 500, `Expected >= 500 dense provinces tested, got ${tested}`);
     const accuracy = exactHits / tested;
     assert.ok(
       accuracy >= 0.99,

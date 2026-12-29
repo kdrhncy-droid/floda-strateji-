@@ -204,8 +204,14 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
   }
 
   // Also restore any wartime occupation over a living nation's territory (e.g. player territory held by a former enemy ally) when those two nations are no longer at war!
+  // Track stationed armies in the same pass to avoid rescanning all 4,017 territories.
+  let hasAnyStationed = false;
   for (const t of Object.values(ctx.nextTerritories)) {
-    if (!t?.isOccupied) continue;
+    if (!t) continue;
+    if (!hasAnyStationed && t.stationedArmies && t.stationedArmies.length > 0) {
+      hasAnyStationed = true;
+    }
+    if (!t.isOccupied) continue;
     const rightfulOwner = t.occupiedFromId ?? t.coreOwnerId;
     if (!rightfulOwner || rightfulOwner === t.ownerId) continue;
     if (ctx.nextNations[rightfulOwner]?.isEliminated) continue;
@@ -222,9 +228,6 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
   }
 
   // Safely evacuate any stranded stationed armies whose host province no longer grants access
-  const hasAnyStationed = Object.values(ctx.nextTerritories).some(
-    (t) => Boolean(t?.stationedArmies && t.stationedArmies.length > 0)
-  );
   if (hasAnyStationed) {
     if (!ctx.territoriesCloned) {
       ctx.nextTerritories = { ...ctx.nextTerritories };
@@ -357,7 +360,6 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
       if (playerEpidemic) {
         ctx.triggeredCrisis = buildEpidemicCrisis(playerEpidemic, template);
         ctx.shouldPause = true;
-        ctx.sounds.push('WAR_DRUM');
       }
     }
 
@@ -388,7 +390,6 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
     if (succRes.playerSuccessionEvent) {
       ctx.triggeredSuccession = succRes.playerSuccessionEvent;
       ctx.shouldPause = true;
-      ctx.sounds.push('WAR_DRUM');
     }
   }
 
@@ -411,6 +412,5 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
   ) {
     ctx.triggeredCrisis = pickEligibleCrisisEvent(gameMode);
     ctx.shouldPause = true;
-    ctx.sounds.push('WAR_DRUM');
   }
 }

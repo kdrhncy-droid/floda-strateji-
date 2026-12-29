@@ -536,7 +536,6 @@ class MultiplayerClient {
       }
 
       case 'partner:offer': {
-        sound.playDiplomaticAlert();
         useMultiplayerStore.setState({ pendingPartnerOffer: msg.offer });
         return;
       }

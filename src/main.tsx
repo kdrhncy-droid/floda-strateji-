@@ -3,11 +3,31 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 import './styles/modernOverhaulMod.css';
+import { APP_VERSION } from './data/versionAndChangelog';
+import { useGameStore } from './store/useGameStore';
+import { installGlobalCrashHandlers } from './utils/crashDiagnostics';
 import { checkAndAutoApplyRemoteVersion } from './utils/pwaUpdateManager';
 import { installSafeDomMutationGuard } from './utils/safeDomMutationGuard';
 
 // Guard against Safari/Chrome page translation or extensions mutating React-managed text nodes
 installSafeDomMutationGuard();
+
+// Capture uncaught mobile runtime errors & rejected promises into session diagnostic buffer
+installGlobalCrashHandlers({
+  appVersion: APP_VERSION,
+  getContext: () => {
+    const st = useGameStore.getState();
+    return {
+      screenState: st.screenState,
+      gameMode: st.gameMode,
+      tick: st.tick,
+      activeTab: st.activeTab,
+      playerNationId: st.playerNationId,
+      selectedTerritoryId: st.selectedTerritoryId,
+      activeWarModalId: st.activeWarModalId,
+    };
+  },
+});
 
 // Check live /version.json when online so stale PWA caches self-heal automatically
 void checkAndAutoApplyRemoteVersion();

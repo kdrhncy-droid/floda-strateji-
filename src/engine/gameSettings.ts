@@ -248,6 +248,8 @@ export interface GameSettings {
   allowEnemyAllianceLand: boolean;
   /** Keep the battle/conflict overview HUD available during play. */
   showBattleHud: boolean;
+  /** Simplified mobile HUD hiding secondary top-bar shortcut buttons. */
+  simpleHudEnabled?: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
   mapColorTheme?: MapColorThemeOption;
@@ -279,6 +281,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   dynamicWarMusic: true,
   allowEnemyAllianceLand: true,
   showBattleHud: true,
+  simpleHudEnabled: false,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
   mapColorTheme: 'CLASSIC_AOH3',

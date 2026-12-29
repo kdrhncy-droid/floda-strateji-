@@ -9,9 +9,10 @@ import type {
 } from '../../types/game';
 import { getOrCreateRelation, relationKey } from '../core/diplomacyHelpers';
 import { MILITARY_ACCESS_DURATION_TICKS } from '../diplomaticRealismEngine';
-import type {
-  findArmyRouteAStar,
-  findCorridorTransitNationsAStar,
+import {
+  sphericalDegDist,
+  type findArmyRouteAStar,
+  type findCorridorTransitNationsAStar,
 } from '../pathfindingEngine';
 import {
   AI_PERSONALITY_META,
@@ -116,11 +117,21 @@ export function runAiWartimeRearMarch(
 
   let actorNation = input.actorNation;
 
+  const aiMinRearStack = isEnemyMopUp
+    ? 1400
+    : actorTotalGarrison >= 60_000
+    ? 5000
+    : actorTotalGarrison >= 20_000
+    ? 3200
+    : actorTotalGarrison >= 6_000
+    ? 2200
+    : Math.max(1200, Math.round(actorTotalGarrison * 0.45));
+
   const rearMinGarrison = isPlayerWarAlly
-    ? 1800
-    : aggressiveCleanupMode
-    ? 1800
-    : 6000;
+    ? Math.max(aiMinRearStack, 1800)
+    : isEnemyMopUp
+    ? Math.max(aiMinRearStack, 1600)
+    : Math.max(aiMinRearStack, aggressiveCleanupMode ? 3200 : 6000);
   const rearStrongProvs = refreshedOwned
     .filter(
       (p) =>
@@ -153,19 +164,43 @@ export function runAiWartimeRearMarch(
       scoreEnemyTarget(b, srcRear.centroid) -
       scoreEnemyTarget(a, srcRear.centroid)
   );
+  const minUndefendedSnipeTroops =
+    isEnemyMopUp || actorTotalGarrison < 6_000
+      ? 1800
+      : Math.max(aiMinRearStack, 3200);
   const undefendedEnemyProv = enemyTerritories.find(
     (et) =>
-      et.garrison <= 800 && !et.siege && !targetedKeys.has(`${actorId}|${et.id}`)
+      et.garrison <= 800 &&
+      !et.siege &&
+      !targetedKeys.has(`${actorId}|${et.id}`) &&
+      (isEnemyMopUp ||
+        !srcRear.centroid ||
+        !et.centroid ||
+        sphericalDegDist(srcRear.centroid, et.centroid) <= 10)
   );
   const targetDest =
     threatenedProvs[0] ||
     (isPlayerWarAlly && enemyTerritories[0] ? enemyTerritories[0] : null) ||
-    (undefendedEnemyProv && srcRear.garrison >= 1800 ? undefendedEnemyProv : null) ||
+    (undefendedEnemyProv && srcRear.garrison >= minUndefendedSnipeTroops
+      ? undefendedEnemyProv
+      : null) ||
     (isEnemyMopUp && enemyTerritories[0] ? enemyTerritories[0] : null) ||
     [...preferredFrontline].sort((a, b) => {
-      const effA = a.garrison - (a.isOccupied ? 4500 : 0);
-      const effB = b.garrison - (b.isOccupied ? 4500 : 0);
-      return effA - effB;
+      const distA =
+        srcRear.centroid && a.centroid
+          ? sphericalDegDist(srcRear.centroid, a.centroid)
+          : 0;
+      const distB =
+        srcRear.centroid && b.centroid
+          ? sphericalDegDist(srcRear.centroid, b.centroid)
+          : 0;
+      const effA = Math.max(0, a.garrison - (a.isOccupied ? 4500 : 0));
+      const effB = Math.max(0, b.garrison - (b.isOccupied ? 4500 : 0));
+      return (
+        distA +
+        Math.min(4.0, effA / 15_000) -
+        (distB + Math.min(4.0, effB / 15_000))
+      );
     })[0] ||
     enemyTerritories[0];
 

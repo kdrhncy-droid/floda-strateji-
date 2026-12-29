@@ -444,7 +444,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
 
   // AI Kalkınma Bütçesi (staggered with the nation's daily bucket)
   const warNationIds = new Set<string>(Object.keys(activeWarCountByOwner));
-  for (const nId of Object.keys(ctx.nextNations).sort()) {
+  for (const nId of Object.keys(ctx.nextNations)) {
     if (getNationWeeklyBucket(nId) !== dayBucket) continue;
     const nat = ctx.nextNations[nId];
     if (!nat || nat.isEliminated || ctx.humanNationIdSet.has(nId)) continue;

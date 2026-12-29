@@ -14,6 +14,10 @@ import {
   sphericalDegDist,
 } from '../pathfindingEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
+import {
+  planMegaStackTheaterColumns,
+  type PlayerTheaterPlan,
+} from './playerCommanderTheaters';
 
 export interface PlayerCommanderReserveInput {
   tick: number;
@@ -40,6 +44,7 @@ export interface PlayerCommanderReserveInput {
   incomingPlayerTroopsByTarget: Record<string, number>;
   newMovements: ArmyMovement[];
   summaryLabels: string[];
+  theaterPlan?: PlayerTheaterPlan | null;
   getReserveForProvince: (terr: Territory, targetToExcludeId?: string) => number;
   dispatchMovement: (params: {
     fromId: string;
@@ -49,6 +54,7 @@ export interface PlayerCommanderReserveInput {
     isAttack: boolean;
     isNaval?: boolean;
     fromCoords?: [number, number];
+    allowSplit?: boolean;
   }) => void;
 }
 
@@ -86,12 +92,13 @@ export function runPlayerCommanderReserveAdvance(
     incomingPlayerTroopsByTarget,
     newMovements,
     summaryLabels,
+    theaterPlan = null,
     getReserveForProvince,
     dispatchMovement,
   } = input;
 
   // =========================================================================
-  // PRIORITY 4: March 100% of Idle Interior Reserves & Fresh Recruits to the Active Frontline
+  // PRIORITY 4: March Idle Interior Reserves & Fresh Recruits to Their Active Theater Front
   // =========================================================================
   const primaryFrontTargets = playerTerrIds
     .map((id) => workingTerritories[id])
@@ -106,24 +113,82 @@ export function runPlayerCommanderReserveAdvance(
     })
     .sort((a, b) => a.garrison - b.garrison);
 
-  const fallbackFrontTargets =
-    primaryFrontTargets.length > 0
-      ? primaryFrontTargets
-      : playerTerrIds
-          .map((id) => workingTerritories[id])
-          .filter((t): t is Territory => {
-            if (!t) return false;
-            return t.neighbors.some((nId) => {
-              const nb = workingTerritories[nId];
-              return Boolean(
-                nb &&
-                  nb.ownerId !== playerNationId &&
-                  enemyIds.has(nb.ownerId) &&
-                  nb.garrison > 0
-              );
-            });
-          })
-          .sort((a, b) => a.garrison - b.garrison);
+  // Include both primary war fronts AND any secondary war-ally border with active troops
+  // so a multi-front coalition war never leaves one entire border undefended!
+  const activeFrontTargetMap = new Map<string, Territory>();
+  for (const t of primaryFrontTargets) {
+    activeFrontTargetMap.set(t.id, t);
+  }
+  for (const id of playerTerrIds) {
+    const t = workingTerritories[id];
+    if (!t || activeFrontTargetMap.has(t.id)) continue;
+    const facesArmedEnemy =
+      Boolean(t.siege) ||
+      t.neighbors.some((nId) => {
+        const nb = workingTerritories[nId];
+        return Boolean(
+          nb &&
+            nb.ownerId !== playerNationId &&
+            enemyIds.has(nb.ownerId) &&
+            (nb.garrison > 0 || primaryFrontTargets.length === 0)
+        );
+      });
+    if (facesArmedEnemy) {
+      activeFrontTargetMap.set(t.id, t);
+    }
+  }
+  const fallbackFrontTargets = Array.from(activeFrontTargetMap.values()).sort(
+    (a, b) => a.garrison - b.garrison
+  );
+
+  const hasMultiTheaters = Boolean(theaterPlan && theaterPlan.theaters.length >= 2);
+  const totalTheaterFriendlyPool = hasMultiTheaters
+    ? theaterPlan!.theaters.reduce((s, th) => s + th.friendlyStrength, 0)
+    : 0;
+  const desiredTheaterShares = hasMultiTheaters
+    ? theaterPlan!.computeTheaterDesiredShares(totalTheaterFriendlyPool)
+    : new Map<number, number>();
+
+  /**
+   * Picks the best reachable frontline province within `candidateFronts`, using
+   * bounded incoming-aware load scoring so geographic distance is never swamped
+   * by garrison size (eliminates East <-> West oscillation).
+   */
+  const pickBestFrontForRear = (
+    rear: Territory,
+    candidateFronts: Territory[]
+  ): { front: Territory; hops: string[] } | null => {
+    const sortedFronts = [...candidateFronts]
+      .filter((f) => f && f.id !== rear.id)
+      .sort((a, b) => {
+        const distA = sphericalDegDist(rear.centroid, a.centroid);
+        const distB = sphericalDegDist(rear.centroid, b.centroid);
+        const effA = a.garrison + (incomingPlayerTroopsByTarget[a.id] || 0);
+        const effB = b.garrison + (incomingPlayerTroopsByTarget[b.id] || 0);
+        // Bounded load penalty (max 4 deg) spreads armies across local front tiles without cross-empire ping-pong
+        const loadA = Math.min(4.0, effA / 18_000);
+        const loadB = Math.min(4.0, effB / 18_000);
+        return distA + loadA - (distB + loadB);
+      });
+
+    for (const bestFront of sortedFronts.slice(0, 3)) {
+      const route = findArmyRouteAStar({
+        fromId: rear.id,
+        toId: bestFront.id,
+        moverNationId: playerNationId,
+        territories: workingTerritories,
+        nations,
+        relations,
+        wars,
+        navalFleets,
+        allowTargetWarDeclaration: false,
+      });
+      if (route.reachable && route.hops.length > 0) {
+        return { front: bestFront, hops: route.hops };
+      }
+    }
+    return null;
+  };
 
   if (newMovements.length < maxTotalMoves) {
     const idleInteriorReserves = playerTerrIds
@@ -153,28 +218,144 @@ export function runPlayerCommanderReserveAdvance(
       })
       .sort((a, b) => b.garrison - a.garrison);
 
-    for (const rear of idleInteriorReserves.slice(
-      0,
-      stance === 'AGGRESSIVE' ? 5 : 4
-    )) {
+    const maxRearDispatches =
+      (stance === 'AGGRESSIVE' ? 5 : 4) + (hasMultiTheaters ? 3 : 0);
+
+    for (const rear of idleInteriorReserves.slice(0, maxRearDispatches)) {
       if (newMovements.length >= maxTotalMoves) break;
-      const moveTroops = Math.floor(rear.garrison - getReserveForProvince(rear));
+      const liveRearStart = workingTerritories[rear.id] || rear;
+      const moveTroops = Math.floor(
+        liveRearStart.garrison - getReserveForProvince(liveRearStart)
+      );
       if (moveTroops < minAiMarchTroops) continue;
 
-      // First try: during Mop-Up or when rear army is strong, route directly onto the nearest PRIMARY enemy province via A*
+      const rearTheaterId = theaterPlan?.getTheaterId(rear.id);
+
+      // Step 4.0: Multi-Theater Mega-Stack Split (e.g. player hands a 400K stack to AI during a West+East war)
+      if (hasMultiTheaters && moveTroops >= 20_000 && theaterPlan) {
+        const splitOrders = planMegaStackTheaterColumns({
+          theaterPlan,
+          rearTheaterId,
+          moveTroops,
+          desiredShares: desiredTheaterShares,
+        });
+        if (splitOrders.length > 0) {
+          let remainingToSplit = moveTroops;
+          let splitDispatched = false;
+          for (const ord of splitOrders) {
+            if (newMovements.length >= maxTotalMoves || remainingToSplit < 4_000) break;
+            const th = theaterPlan.getTheaterById(ord.theaterId);
+            if (!th) continue;
+            const thFronts = fallbackFrontTargets.filter((f) =>
+              th.frontPlayerIds.has(f.id)
+            );
+            const best = pickBestFrontForRear(liveRearStart, thFronts);
+            if (!best) continue;
+            const sendQty = Math.min(remainingToSplit, ord.troops);
+            const keepMore = remainingToSplit - sendQty >= 4_000;
+            dispatchMovement({
+              fromId: rear.id,
+              toId: best.front.id,
+              troops: keepMore ? sendQty : remainingToSplit,
+              hops: best.hops,
+              isAttack: false,
+              allowSplit: keepMore,
+            });
+            remainingToSplit = Math.max(
+              0,
+              Math.floor(
+                (workingTerritories[rear.id]?.garrison || 0) -
+                  getReserveForProvince(workingTerritories[rear.id] || liveRearStart)
+              )
+            );
+            summaryLabels.push(`${best.front.name} cephe bölünmesi`);
+            splitDispatched = true;
+          }
+          if (splitDispatched) {
+            if (remainingToSplit >= minAiMarchTroops && newMovements.length < maxTotalMoves) {
+              const homeFronts =
+                rearTheaterId !== undefined
+                  ? fallbackFrontTargets.filter(
+                      (f) => theaterPlan.getTheaterId(f.id) === rearTheaterId
+                    )
+                  : fallbackFrontTargets;
+              const bestHome = pickBestFrontForRear(
+                workingTerritories[rear.id] || liveRearStart,
+                homeFronts.length > 0 ? homeFronts : fallbackFrontTargets
+              );
+              if (bestHome) {
+                dispatchMovement({
+                  fromId: rear.id,
+                  toId: bestHome.front.id,
+                  troops: remainingToSplit,
+                  hops: bestHome.hops,
+                  isAttack: false,
+                });
+                summaryLabels.push(`${bestHome.front.name} ana cephe sevk`);
+              }
+            }
+            continue;
+          }
+        }
+      }
+
+      // Decide which theater this rear army serves: home theater by default, only crossing over
+      // when home theater dominates its own enemies AND another theater is genuinely starved.
+      let assignedTheaterId = rearTheaterId;
+      if (hasMultiTheaters && theaterPlan && rearTheaterId !== undefined) {
+        const homeTh = theaterPlan.getTheaterById(rearTheaterId);
+        const homeDesired = desiredTheaterShares.get(rearTheaterId) || 0;
+        const homeDominanceFloor = homeTh
+          ? Math.max(homeDesired * 1.1, homeTh.enemyStrength * 1.5, 14_000)
+          : 0;
+        if (homeTh && homeTh.friendlyStrength - moveTroops >= homeDominanceFloor) {
+          const starvedOther = theaterPlan.theaters
+            .filter(
+              (th) =>
+                th.id !== rearTheaterId &&
+                th.friendlyStrength < (desiredTheaterShares.get(th.id) || 0) * 0.7 &&
+                th.friendlyStrength < Math.max(8_000, th.enemyStrength * 0.85)
+            )
+            .sort(
+              (a, b) =>
+                ((desiredTheaterShares.get(b.id) || 0) - b.friendlyStrength) -
+                ((desiredTheaterShares.get(a.id) || 0) - a.friendlyStrength)
+            )[0];
+          if (starvedOther) {
+            assignedTheaterId = starvedOther.id;
+          }
+        }
+      }
+
+      // First try: during Mop-Up or when rear army is strong, route directly onto an uncrowded PRIMARY enemy province in its theater via A*
       let dispatchedDirect = false;
       if (
         primaryEnemyRemainingProvinces.length > 0 &&
-        (isMopUpPhase || rear.garrison >= 3500)
+        (isMopUpPhase || liveRearStart.garrison >= 3500)
       ) {
-        const sortedPrimaryTargets = [...primaryEnemyRemainingProvinces].sort(
-          (a, b) =>
-            sphericalDegDist(rear.centroid, a.centroid) -
-            sphericalDegDist(rear.centroid, b.centroid)
-        );
+        const theaterEnemies =
+          hasMultiTheaters && assignedTheaterId !== undefined && theaterPlan
+            ? primaryEnemyRemainingProvinces.filter(
+                (ep) => theaterPlan.getTheaterId(ep.id) === assignedTheaterId
+              )
+            : primaryEnemyRemainingProvinces;
+        const candidateEnemies =
+          theaterEnemies.length > 0 ? theaterEnemies : primaryEnemyRemainingProvinces;
+
+        const sortedPrimaryTargets = [...candidateEnemies]
+          .filter((et) => {
+            const alreadyIncoming = incomingPlayerTroopsByTarget[et.id] || 0;
+            // Prevent 10 rear stacks from all piling onto the exact same enemy province
+            return alreadyIncoming < Math.max(4_000, et.garrison * 1.8);
+          })
+          .sort(
+            (a, b) =>
+              sphericalDegDist(liveRearStart.centroid, a.centroid) -
+              sphericalDegDist(liveRearStart.centroid, b.centroid)
+          );
         for (const enemyTarget of sortedPrimaryTargets.slice(0, 3)) {
           if (
-            rear.garrison <
+            liveRearStart.garrison <
             Math.max(minAiMarchTroops, enemyTarget.garrison * 0.85)
           ) {
             continue;
@@ -206,39 +387,33 @@ export function runPlayerCommanderReserveAdvance(
       }
       if (dispatchedDirect) continue;
 
-      // Second try: route 100% of rear reserve to the nearest active frontline province
+      // Second try: route rear reserve to the nearest under-saturated frontline province in its assigned theater
       let routedToFront = false;
       if (fallbackFrontTargets.length > 0) {
-        const sortedFronts = [...fallbackFrontTargets].sort((a, b) => {
-          const distA = sphericalDegDist(rear.centroid, a.centroid);
-          const distB = sphericalDegDist(rear.centroid, b.centroid);
-          return distA - distB + (a.garrison - b.garrison) * 0.0002;
-        });
-        for (const bestFront of sortedFronts.slice(0, 3)) {
-          if (!bestFront || bestFront.id === rear.id) continue;
-          const route = findArmyRouteAStar({
+        const theaterFronts =
+          hasMultiTheaters && assignedTheaterId !== undefined && theaterPlan
+            ? fallbackFrontTargets.filter(
+                (f) => theaterPlan.getTheaterId(f.id) === assignedTheaterId
+              )
+            : fallbackFrontTargets;
+        const bestFront =
+          pickBestFrontForRear(
+            liveRearStart,
+            theaterFronts.length > 0 ? theaterFronts : fallbackFrontTargets
+          ) ||
+          (theaterFronts.length > 0 && theaterFronts.length < fallbackFrontTargets.length
+            ? pickBestFrontForRear(liveRearStart, fallbackFrontTargets)
+            : null);
+        if (bestFront) {
+          dispatchMovement({
             fromId: rear.id,
-            toId: bestFront.id,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            nations,
-            relations,
-            wars,
-            navalFleets,
-            allowTargetWarDeclaration: false,
+            toId: bestFront.front.id,
+            troops: moveTroops,
+            hops: bestFront.hops,
+            isAttack: false,
           });
-          if (route.reachable && route.hops.length > 0) {
-            dispatchMovement({
-              fromId: rear.id,
-              toId: bestFront.id,
-              troops: moveTroops,
-              hops: route.hops,
-              isAttack: false,
-            });
-            summaryLabels.push(`${bestFront.name} cephe ikmali`);
-            routedToFront = true;
-            break;
-          }
+          summaryLabels.push(`${bestFront.front.name} cephe ikmali`);
+          routedToFront = true;
         }
       }
       if (routedToFront) continue;

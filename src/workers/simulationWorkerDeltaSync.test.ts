@@ -53,12 +53,14 @@ test('worker delta sync preserves exact object references on quiet hourly ticks 
   const outEnv1 = encodeWorkerTickOutput(wInput1, wOut1);
   assert.equal(outEnv1.territories.mode, 'SAME');
   assert.equal(outEnv1.nations.mode, 'SAME');
+  assert.equal(outEnv1.movements.same, true);
 
   const mainOut1 = decodeWorkerTickOutput(input1, outEnv1);
   mainSnapshot = buildWorkerSnapshotFromTickOutput(input1, mainOut1);
   // Exact reference equality preserved for canvas & React caches!
   assert.equal(mainOut1.territories, input1.territories);
   assert.equal(mainOut1.nations, input1.nations);
+  assert.equal(mainOut1.movements, input1.movements);
 
   // Second tick after player builds in 1 province -> sends PATCH of 1 key, not 4,017!
   const firstId = Object.keys(mainOut1.territories)[0];

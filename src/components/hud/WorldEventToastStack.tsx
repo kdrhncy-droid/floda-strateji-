@@ -144,7 +144,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     });
   }, [newsEvents, notificationContext]);
 
-  // Auto-dismiss expired notifications
+  // Auto-dismiss expired notifications using a single exact timer (no 300ms battery-draining polling)
   useEffect(() => {
     if (liveToasts.length === 0) return;
 
@@ -156,17 +156,24 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
       );
     };
 
-    const timer = window.setInterval(dismissExpired, 300);
+    const now = Date.now();
+    const nextExpiryMs = liveToasts.reduce(
+      (minRemaining, item) =>
+        Math.min(minRemaining, Math.max(0, AUTO_DISMISS_MS - (now - item.shownAtMs))),
+      AUTO_DISMISS_MS
+    );
+
+    const timer = window.setTimeout(dismissExpired, nextExpiryMs + 25);
     const onVisibilityChange = () => {
       if (!document.hidden) dismissExpired();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [liveToasts.length]);
+  }, [liveToasts]);
 
   // When a direct toastMessage is active, suppress redundant simultaneous liveToast so only ONE compact notification renders on the right
   const visibleNewsToasts = toastMessage ? [] : liveToasts;
