@@ -29,6 +29,10 @@ export function clearOpposingWarPacts(
         hasTradeAgreement: false,
         hasMilitaryAccess: false,
         militaryAccessExpiresAtTick: undefined,
+        hasMilitaryBase: false,
+        militaryBaseHolderId: undefined,
+        militaryBaseExpiresAtTick: undefined,
+        militaryBaseTerritoryId: undefined,
         truceUntilTick: 0,
         score: Math.min(cur.score, -50),
       };

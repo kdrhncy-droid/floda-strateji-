@@ -41,7 +41,9 @@ import {
   PendingWarMoveRequest,
   PostPeaceAssimilationPrompt,
   RecruitFeedbackEvent,
+  RefugeePolicy,
   ReligionId,
+  ResourceType,
   SeaArmy,
   SpeedLevel,
   SuccessionChoiceOption,
@@ -60,6 +62,7 @@ import type {
   PendingStraitTransitOrder,
   StraitNationAccessRule,
   StraitPolicyMode,
+  TradeConcessionDirection,
   VassalAutonomyLevel,
   VassalTributeRate,
 } from '../types/economy';
@@ -390,6 +393,18 @@ export interface GameStoreState {
   retaliateStraitBlock: (straitId: string) => void;
   confirmPendingStraitTransit: () => void;
   dismissPendingStraitTransit: () => void;
+  proposeTradeConcession: (params: {
+    direction: TradeConcessionDirection;
+    resource: ResourceType;
+    targetNationId: string;
+    durationYears: 5 | 10;
+    offerMultiplier: number;
+  }) => boolean;
+  cancelTradeConcession: (concessionId: string) => void;
+  deployOneClickFrontline: (targetEnemyNationId?: string | null) => void;
+  hireNavalAdmiral: (admiralId: string) => void;
+  assignAdmiralToFleet: (fleetId: string, admiralId: string | null) => void;
+  setRefugeePolicy: (policy: RefugeePolicy) => void;
 
   sandboxEnabled: boolean;
   isSpectatorMode: boolean;

@@ -82,6 +82,9 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
                   label: 'Vasal Geliri',
                   val: m.vassalIncome,
                 },
+                ...(m.concessionIncome > 0
+                  ? [{ label: 'Ticari İmtiyaz Geliri', val: m.concessionIncome }]
+                  : []),
               ].map((row) => (
                 <div
                   key={row.label}
@@ -122,6 +125,9 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
                 { label: 'Eyalet Yönetimi', val: m.governanceUpkeep },
                 { label: 'Enflasyon Kaybı', val: m.inflationPenalty },
                 { label: 'Ödenen Vasal Haracı', val: m.vassalTributeOut },
+                ...(m.concessionOutflow > 0
+                  ? [{ label: 'Ticari İmtiyaz Ödemesi', val: m.concessionOutflow }]
+                  : []),
                 ...(m.loanInstallment > 0
                   ? [{ label: 'Kredi Taksitleri', val: m.loanInstallment }]
                   : []),

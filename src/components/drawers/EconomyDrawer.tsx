@@ -32,6 +32,11 @@ import { HOI4_HYBRID_PROFILE_ID, MODERN_UI_PROFILE_ID } from "../../data/modProf
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { ModernEconomyBoosterCard } from "./economy/ModernEconomyBoosterCard";
 import { Hoi4EconomyPanel } from "../hud/hoi4/Hoi4EconomyPanel";
+import { computeNavalBlockadeTradeReport } from "../../engine/economy/tradeConcessionEngine";
+import { NavalBlockadeTradeBanner } from "./economy/NavalBlockadeTradeBanner";
+import { TradeAndConcessionsHub } from "./economy/TradeAndConcessionsHub";
+import { GreatCanalsAndRefugeeCard } from "./economy/GreatCanalsAndRefugeeCard";
+import { computeNationCurrencyReport } from "../../engine/cultureFamilyAndCurrency";
 
 type EconomyTab = "BUDGET" | "RESOURCES" | "CITIES";
 
@@ -55,6 +60,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
     onSetStraitNationAccess,
     onRequestStraitPassage,
     onRetaliateStraitBlock,
+    navalFleets = [],
+    tick = 0,
     gameMode = "EMPIRES_1440",
   } = props;
   const { activeProfile } = useModProfiles();
@@ -69,10 +76,40 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
     () => buildNationBudgetLedger(playerEconomy, playerNation),
     [playerEconomy, playerNation]
   );
+  const currencyReport = useMemo(
+    () => computeNationCurrencyReport(playerNation, gameMode),
+    [playerNation, gameMode]
+  );
   const activeTroopsTotal = getUnifiedActiveTroops(playerEconomy);
   const allWorldStraits = useMemo(
     () => evaluateActiveStraits(territories, wars),
     [territories, wars]
+  );
+
+  const blockadeReport = useMemo(
+    () =>
+      computeNavalBlockadeTradeReport({
+        nationId: playerNation.id,
+        territories,
+        nations,
+        wars,
+        navalFleets,
+        blockadePenaltyLoss: playerEconomy.blockadePenaltyLoss || 0,
+        seizedBlockadeIncome: playerEconomy.seizedBlockadeIncome || 0,
+        blockadedCorridorCount: tradeDetails.activeCorridors.filter(
+          (c) => c.isBlockadedByEnemy
+        ).length,
+      }),
+    [
+      playerNation.id,
+      territories,
+      nations,
+      wars,
+      navalFleets,
+      playerEconomy.blockadePenaltyLoss,
+      playerEconomy.seizedBlockadeIncome,
+      tradeDetails.activeCorridors,
+    ]
   );
 
   const ownedTerritories = useMemo(
@@ -116,7 +153,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           artKey: "TREASURY" as const,
           branch: "ECONOMY" as const,
           title: is1440 ? "Hazine-i Hümâyûn" : "Ulusal Hazine & Bütçe",
-          subtitle: `${Math.floor(playerNation.treasury).toLocaleString("tr-TR")} A · Net ${
+          subtitle: `${Math.floor(playerNation.treasury).toLocaleString("tr-TR")} ${currencyReport.currency.symbol} (${currencyReport.currency.name}) · Net ${
             budgetLedger.monthly.netCashflow >= 0
               ? `+${budgetLedger.monthly.netCashflow.toLocaleString("tr-TR")}`
               : budgetLedger.monthly.netCashflow.toLocaleString("tr-TR")
@@ -132,7 +169,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
             budgetLedger.monthly.productionIncome +
             budgetLedger.monthly.domesticTradeIncome +
             budgetLedger.monthly.straitAndBlockadeIncome +
-            budgetLedger.monthly.caravanTradeIncome
+            budgetLedger.monthly.caravanTradeIncome +
+            budgetLedger.monthly.concessionIncome
           ).toLocaleString("tr-TR")} A/ay`,
           icon: "caravan" as AoH3GlyphName,
         }
@@ -261,6 +299,13 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           {activeProfile.id === MODERN_UI_PROFILE_ID && (
             <ModernEconomyBoosterCard playerNation={playerNation} playerEconomy={playerEconomy} />
           )}
+          {(blockadeReport.blockadedPortCount > 0 || blockadeReport.dailyTradeLoss > 0) && (
+            <NavalBlockadeTradeBanner
+              report={blockadeReport}
+              onSelectTerritory={onSelectTerritory}
+              compact
+            />
+          )}
           {/* Pure Fiscal Balance, Monetary Policy & Loans (no duplicate equipment or bulk tech/economy investment here) */}
           <EconomyBudgetLedgerCard
             playerNation={playerNation}
@@ -317,12 +362,34 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
                 </button>
               );
             })()}
+
+          <GreatCanalsAndRefugeeCard
+            playerNation={playerNation}
+            territories={territories}
+            nations={nations}
+            tick={tick}
+            gameMode={gameMode}
+            onSelectTerritory={onSelectTerritory}
+          />
         </div>
       )}
 
       {/* TAB 2: STRATEJİK KAYNAKLAR & TİCARET HATLARI */}
       {activeTab === "RESOURCES" && (
         <div className="space-y-3" data-testid="eco-resources-panel">
+          <NavalBlockadeTradeBanner
+            report={blockadeReport}
+            onSelectTerritory={onSelectTerritory}
+          />
+          <TradeAndConcessionsHub
+            playerNation={playerNation}
+            nations={nations}
+            territories={territories}
+            relations={relations}
+            wars={wars}
+            tick={tick}
+            blockadeRatio={blockadeReport.blockadeRatio}
+          />
           <div className="bg-[#14100c] border border-[#caa15a]/40 rounded-xl p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/20 pb-1.5">
               <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">

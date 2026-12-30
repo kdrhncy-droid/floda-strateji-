@@ -171,34 +171,37 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric {
     flex: 1 0 auto !important;
-    padding: 0.1rem 0.26rem !important;
-    gap: 0.2rem !important;
+    padding: 0.18rem 0.42rem !important;
+    gap: 0.36rem !important;
     border-top: 0 !important;
   }
 
-  .hud-header[data-modern-top-hud='true'] .modern-hud-metric svg,
-  .hud-header[data-modern-top-hud='true'] .modern-hud-metric img {
-    width: 14px !important;
-    height: 14px !important;
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric .crisp-hud-badge {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 0 !important;
+  }
+
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric .crisp-hud-badge svg {
+    width: 24px !important;
+    height: 24px !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-lbl {
-    font-size: 6.5px !important;
-    letter-spacing: 0.03em !important;
-    line-height: 1 !important;
+    display: none !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-val {
-    font-size: 10px !important;
-    line-height: 1.05 !important;
-    margin-top: 1px !important;
+    font-size: 11.5px !important;
+    line-height: 1.1 !important;
+    margin-top: 0 !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-sub {
     display: block !important;
-    font-size: 8px !important;
-    line-height: 1.05 !important;
-    margin-top: 1px !important;
+    font-size: 9px !important;
+    line-height: 1.1 !important;
+    margin-top: 2px !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-island-right {
@@ -225,6 +228,82 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
   .hud-drawer-wrapper[data-drawer-tab] {
     top: 3.05rem !important;
     left: calc(4.65rem + env(safe-area-inset-left, 0px)) !important;
+  }
+}
+
+/* Optional Compact Single-Top-Bar Mode (Ayarlar -> Kompakt Tek-Üst-Bar): maximizes live map visibility (>90% on landscape phones) */
+.hud-header.aoh3-topbar[data-modern-top-hud='true'][data-compact-single-topbar='true'] {
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.28rem !important;
+  min-height: 2.15rem !important;
+  max-height: 2.35rem !important;
+  padding-top: 0.1rem !important;
+  padding-bottom: 0.1rem !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-mobile-toprow {
+  display: contents !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-island-left {
+  order: 1 !important;
+  flex: 0 0 auto !important;
+  padding: 0.12rem 0.28rem !important;
+  gap: 0.22rem !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-nation-name,
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-nation-sub,
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric-lbl,
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric-sub {
+  display: none !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-island-center {
+  order: 2 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric {
+  flex: 1 0 auto !important;
+  padding: 0.14rem 0.34rem !important;
+  gap: 0.26rem !important;
+  border-top: 0 !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric .crisp-hud-badge,
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric .crisp-hud-badge svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-metric-val {
+  font-size: 11px !important;
+  line-height: 1.05 !important;
+  margin-top: 0 !important;
+}
+
+.hud-header[data-modern-top-hud='true'][data-compact-single-topbar='true'] .modern-hud-island-right {
+  order: 3 !important;
+  flex: 0 0 auto !important;
+  padding: 0.12rem 0.28rem !important;
+  gap: 0.22rem !important;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'][data-compact-single-topbar='true'] {
+    height: 2.2rem !important;
+    min-height: 2.2rem !important;
+    max-height: 2.2rem !important;
   }
 }
 

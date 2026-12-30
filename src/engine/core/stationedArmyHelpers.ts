@@ -136,7 +136,7 @@ export function canMaintainStationedArmy(params: {
   }
 
   const rel = getOrCreateRelation(relations, armyOwnerId, hostOwnerId);
-  if (rel.isAllied || rel.hasMilitaryAccess) return true;
+  if (rel.isAllied || rel.hasMilitaryAccess || rel.hasMilitaryBase) return true;
 
   // Co-belligerents on the same side of any active war may also keep stationed armies
   const coBelligerent = wars.some(

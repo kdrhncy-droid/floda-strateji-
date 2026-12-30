@@ -121,6 +121,8 @@ export interface NationEconomyBreakdown {
   seizedBlockadeIncome: number;
   blockadePenaltyLoss: number;
   tradeDetails: NationTradeAndStraitsSummary;
+  concessionIncome?: number;
+  concessionOutflow?: number;
   vassalIncome: number;
   vassalTributeOut: number;
   militaryUpkeep: number;
@@ -293,6 +295,8 @@ import {
   type ProvinceDevelopmentBreakdown,
 } from "./core/provinceDevelopmentCalc";
 import { calculateOverextensionUpkeep, CARAVAN_TRADE_SCALE_LARGE, CARAVAN_TRADE_SCALE_SMALL, computeEmpireEconomyScale, dampenStackedIncomeMultiplier, DOMESTIC_TRADE_COEFF, MINT_TAX_FRAC, PALACE_TAX_FRAC, PRODUCTION_INCOME_COEFF, ROAD_NETWORK_TRADE_WEIGHT, SHIPYARD_INCOME_WEIGHT, STRAIT_TOLL_SCALE_LARGE, STRAIT_TOLL_SCALE_SMALL, TAX_INCOME_COEFF, TRADE_HUB_INCOME_WEIGHT } from "./core/economyBalanceConstants";
+import { computeInflationPenalty, computeSharedWarEconomyDrag, computeSharedWarUpkeepMult, RECENT_CONQUEST_ASSIMILATION_THRESHOLD } from "./core/snowballBalance";
+import { computeNationConcessionCashflow, computeOwnedPortBlockadeRatio } from "./economy/tradeConcessionEngine";
 import {
   computeNationEconomySummary,
   type NationEconomyInvestmentLine,
@@ -530,6 +534,7 @@ export function calculateNationEconomy(
 
   // Occupying armies stationed inside wartime-occupied cities still belong to `nation` and require upkeep!
   let advancedInflationRelief = 0;
+  let recentConquestEffectiveCount = 0;
   allHeldTerritories.forEach((t) => {
     const provGarrison = t.garrison || 0;
     totalGarrison += provGarrison;
@@ -547,6 +552,9 @@ export function calculateNationEconomy(
     const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
     if (assimEff < 1.0) {
       unassimilatedProvinceCount++;
+      if ((t.assimilation ?? 100) < RECENT_CONQUEST_ASSIMILATION_THRESHOLD) {
+        recentConquestEffectiveCount += t.isDenseSubDistrict ? 0.12 : 1;
+      }
     }
     totalPopulation += t.population || 0;
     effectiveManpowerPop += (t.population || 0) * assimEff;
@@ -634,14 +642,8 @@ export function calculateNationEconomy(
     welfare: 20,
   };
 
-  // Prolonged war exhaustion and multi-front war drain domestic tax & production output
-  const warEconomyDrag =
-    warExhaustion > 0 || activeWarCount > 1
-      ? Math.max(
-          0.42,
-          1 - (warExhaustion / 100) * 0.42 - Math.max(0, activeWarCount - 1) * 0.07
-        )
-      : 1.0;
+  // Prolonged war exhaustion and multi-front war drain domestic tax & production output (Player ↔ AI parity)
+  const warEconomyDrag = computeSharedWarEconomyDrag(warExhaustion, activeWarCount);
 
   const rulerMods = getRulerModifiers(nation);
   const advMods = computeTechAdvantageModifiers(nation);
@@ -859,10 +861,12 @@ export function calculateNationEconomy(
     gameMode,
   });
 
-  // Multi-front war mobilization + war exhaustion + national supply capacity overage surcharge
-  const warUpkeepMult =
-    (1 + activeWarCount * 0.26 + (warExhaustion / 100) * 0.72) *
-    nationalSupply.upkeepSurchargeMult;
+  // Multi-front war mobilization + war exhaustion + national supply capacity overage surcharge (Player ↔ AI parity)
+  const warUpkeepMult = computeSharedWarUpkeepMult(
+    warExhaustion,
+    activeWarCount,
+    nationalSupply.upkeepSurchargeMult
+  );
   const adminCostMult = computeAdminCostMult({
     courthouseDiscountSum: courthouseAdminDiscountSum,
     capitalPalaceLevels,
@@ -874,7 +878,8 @@ export function calculateNationEconomy(
   const overextensionUpkeep = calculateOverextensionUpkeep(
     unassimilatedProvinceCount,
     rawInfra.effectiveProvinces,
-    adminCostMult
+    adminCostMult,
+    recentConquestEffectiveCount
   );
   const infraMaint = Number((rawInfra.buildingMaintenanceGold * legMods.buildingMaintenanceMult * extAdv.buildingMaintenanceMult).toFixed(1));
   const infraGov = Number((rawInfra.governanceGold * extAdv.adminGovernanceMult).toFixed(1));
@@ -892,14 +897,16 @@ export function calculateNationEconomy(
     navalUpkeep;
   const infrastructureUpkeep = infrastructure.totalGold;
 
-  const grossIncome = taxIncome + productionIncome + tradeIncome + vassalIncome;
-  const incomeAfterTribute = grossIncome - vassalTributeOut;
-  const inflationPenalty = Math.round(
-    incomeAfterTribute * Math.min(0.65, (nation.inflation || 0) / 120)
+  const { concessionIncome, concessionOutflow } = computeNationConcessionCashflow(
+    nation.id,
+    nations,
+    wars,
+    computeOwnedPortBlockadeRatio(ownedTerritories, navalBlockadedSet)
   );
-
-  const netDailyGold =
-    incomeAfterTribute - militaryUpkeep - infrastructureUpkeep - inflationPenalty;
+  const grossIncome = taxIncome + productionIncome + tradeIncome + vassalIncome + concessionIncome;
+  const incomeAfterTribute = grossIncome - vassalTributeOut;
+  const inflationPenalty = computeInflationPenalty(incomeAfterTribute, nation.inflation || 0);
+  const netDailyGold = incomeAfterTribute - militaryUpkeep - infrastructureUpkeep - inflationPenalty - concessionOutflow;
 
   const researchProfile = calculateNationResearchProfile({
     nation,
@@ -981,6 +988,8 @@ export function calculateNationEconomy(
     seizedBlockadeIncome,
     blockadePenaltyLoss,
     tradeDetails,
+    concessionIncome,
+    concessionOutflow,
     vassalIncome,
     vassalTributeOut,
     militaryUpkeep,

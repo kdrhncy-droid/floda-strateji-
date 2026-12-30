@@ -21,6 +21,7 @@ import {
   areTechPrerequisitesMet,
 } from '../researchAndAdvantagesEngine';
 import { computeNationHospitalWarExhaustionFactor } from '../energyAndConstructionEngine';
+import { clampInflation, computeDailyInflationDrift } from '../core/snowballBalance';
 import type { TickContext } from './tickContext';
 
 /**
@@ -68,12 +69,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       }
     );
 
-    // Do NOT passively drop inflation when the player takes no monetary action!
-    // Inflation only decreases when Mints, Trade Hubs, Central Bank, or monetary techs actively relieve it.
-    let infDelta = (pNation.taxRate > 38 ? 0.03 : 0) - econ.inflationRelief;
-    if (pNation.enactedReforms.includes('ref_central_bank')) {
-      infDelta -= 0.025;
-    }
+    // Inflation drift is computed via shared snowballBalance rules below once war/territory stats are gathered.
 
     let activeProj: ActiveResearchProject | null = pNation.activeResearch
       ? { ...pNation.activeResearch }
@@ -306,8 +302,6 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       pNation.manpower >= playerMpCap
         ? pNation.manpower
         : Math.min(playerMpCap, pNation.manpower + econ.dailyManpower);
-    const hoardingInf =
-      pNation.treasury > 40_000 && econ.netDailyGold > 0 ? 0.04 : 0;
 
     const playerActiveWarCount = ctx.nextWars.filter(
       (w) =>
@@ -323,6 +317,20 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
     const humanOwnedForHospital = Object.values(ctx.nextTerritories).filter(
       (t) => t && t.ownerId === humanId && !t.isOccupied && !t.rebelHeld
     );
+    const humanEffectiveProvs = Math.max(
+      1,
+      humanOwnedForHospital.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.12 : 1), 0)
+    );
+    const dailyInflationDelta = computeDailyInflationDrift({
+      treasury: pNation.treasury,
+      netDailyGold: econ.netDailyGold,
+      taxRate: pNation.taxRate || 25,
+      effectiveProvinces: humanEffectiveProvs,
+      inflationRelief: econ.inflationRelief,
+      hasCentralBankReform: pNation.enactedReforms.includes('ref_central_bank'),
+      activeWarCount: playerActiveWarCount,
+      warExhaustion: pNation.warExhaustion || 0,
+    });
     const hospitalWe = computeNationHospitalWarExhaustionFactor(humanOwnedForHospital);
     const nextPlayerWarExhaustion =
       playerActiveWarCount > 0
@@ -441,13 +449,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       researchProgressByTech,
       unlockedTechs,
       techAdvantagePoints: nextTechAdvantagePoints,
-      inflation: Math.max(
-        0.5,
-        Math.min(
-          65,
-          Number((pNation.inflation + infDelta + hoardingInf).toFixed(2))
-        )
-      ),
+      inflation: clampInflation((pNation.inflation || 0) + dailyInflationDelta),
       warExhaustion: nextPlayerWarExhaustion,
       aggressiveExpansion: Math.max(
         0,

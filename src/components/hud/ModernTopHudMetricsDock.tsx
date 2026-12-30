@@ -1,12 +1,4 @@
 import React, { useState } from 'react';
-import {
-  Award,
-  Coins,
-  FlaskConical,
-  Swords,
-  UserPlus,
-  Users,
-} from 'lucide-react';
 import type {
   BottomDrawerTab,
   GameModeId,
@@ -16,43 +8,23 @@ import type {
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
-import {
-  AoH3PaintedEmblem,
-  type AoH3PaintedEmblemId,
-} from '../common/AoH3PaintedEmblem';
+import { CrispHudBadge, type CrispHudBadgeId } from '../common/CrispHudBadge';
 import {
   TopHudHoldPopover,
   type HoldStatPopoverId,
 } from './TopHudHoldPopover';
 
 const HudMetricIcon: React.FC<{
-  isModern: boolean;
-  emblemId: AoH3PaintedEmblemId;
-  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  modernClass: string;
-}> = ({ isModern, emblemId, Icon, modernClass }) => {
-  if (isModern) {
-    return (
-      <Icon
-        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${modernClass}`}
-        strokeWidth={2.2}
-      />
-    );
-  }
-  return (
-    <AoH3PaintedEmblem
-      id={emblemId}
-      size="sm"
-      className="w-5 h-5 sm:w-6 sm:h-6 rounded-[4px] border-[#caa15a]/55 shrink-0"
-      fallback={
-        <Icon
-          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${modernClass}`}
-          strokeWidth={2.2}
-        />
-      }
-    />
-  );
-};
+  badgeId: CrispHudBadgeId;
+  active?: boolean;
+}> = ({ badgeId, active = false }) => (
+  <CrispHudBadge
+    id={badgeId}
+    size="hud"
+    active={active}
+    className="crisp-hud-badge"
+  />
+);
 
 export interface ModernTopHudMetricsDockProps {
   isModern: boolean;
@@ -93,7 +65,7 @@ export interface ModernTopHudMetricsDockProps {
 }
 
 export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = ({
-  isModern,
+  isModern: _isModern,
   playerNation,
   gameMode,
   playerEconomy,
@@ -103,7 +75,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
   activeTab,
   treasuryLabel,
   dailyGoldSigned,
-  populationLabel,
+  populationLabel: _populationLabel,
   researchPct,
   researchMonthlyLabel,
   legacyMonthlyLabel,
@@ -112,22 +84,22 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
   isSupplyStrained,
   manpowerLabel,
   manpowerGrowthLabel,
-  isManpowerFull,
+  isManpowerFull: _isManpowerFull,
   isSpectatorMode,
   islandCls,
   islandDivideCls,
   topBorderCellCls,
   metricLabelCls,
   metricValueCls,
-  metricSubMutedCls,
+  metricSubMutedCls: _metricSubMutedCls,
   metricActiveCls,
   metricHoverCls,
   onSetActiveTab,
   onInspectNation,
-  onOpenPlayerInvestments,
+  onOpenPlayerInvestments: _onOpenPlayerInvestments,
   onOpenTechTree,
   onOpenLegacyModal,
-  onOpenManpowerModal,
+  onOpenManpowerModal: _onOpenManpowerModal,
 }) => {
   const [activeHoldStat, setActiveHoldStat] = useState<HoldStatPopoverId | null>(null);
   const monthlyManpowerTotal = Math.round((playerEconomy.dailyManpower || 0) * 30);
@@ -141,16 +113,15 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
   const researchTitle = `Aylık Araştırma: +${playerEconomy.effectiveMonthlyResearch.toFixed(1)} puan/ay · Maksimum Araştırma Dengesi: ${playerEconomy.maxMonthlyResearchCap.toFixed(1)} puan/ay${
     unspentTechPoints > 0 ? ` · +${unspentTechPoints} Teknoloji Avantaj Puanı Hazır!` : ''
   }`;
-  const populationTitle = `Toplam Halk: ${Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)} Bin (${playerEconomy.territoryCount} şehir)`;
-  const manpowerTitle = `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(intlLocale)}${typeof playerManpowerCap === 'number' ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}` : ''} (+${monthlyManpowerTotal.toLocaleString(intlLocale)}/ay; yaklaşık +${Math.round(monthlyManpowerTotal / 30).toLocaleString(intlLocale)}/gün)`;
   const legacyTitle = `Miras: ${Math.floor(playerNation.legacyPoints ?? 0).toLocaleString(intlLocale)} · ${legacyMonthlyLabel}; takvim ilerledikçe günlük birikir`;
   const treasuryTitle = `Hazine: ${playerNation.treasury.toLocaleString(intlLocale)} Altın · Net ${dailyGoldSigned}/ay · yaklaşık ${Math.round(playerEconomy.netDailyGold).toLocaleString(intlLocale)}/gün`;
+  const armyTitle = `Ordu Mevcudu: ${armyLabel} · İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(intlLocale)}${typeof playerManpowerCap === 'number' ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}` : ''} (+${monthlyManpowerTotal.toLocaleString(intlLocale)}/ay)${isSupplyCritical ? ' · İkmal kritik!' : isSupplyStrained ? ' · İkmal sıkışık' : ''}`;
 
   return (
     <>
       <div
         data-testid="hud-metrics-dock"
-        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-4 items-stretch rounded-lg border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
+        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-4 items-stretch rounded-xl border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
       >
         {/* 1. HAZİNE */}
         <button
@@ -167,29 +138,24 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
           title={treasuryTitle}
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${
+          className={`modern-hud-metric group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
             activeTab === 'ECONOMY' ? metricActiveCls : metricHoverCls
           }`}
         >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="gold"
-            Icon={Coins}
-            modernClass="text-[#f0cf80]"
-          />
+          <HudMetricIcon badgeId="gold" active={activeTab === 'ECONOMY'} />
           <span className="min-w-0 flex flex-col leading-none">
             <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${metricLabelCls}`}
+              className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
               Hazine
             </span>
             <span
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${metricValueCls}`}
+              className={`modern-hud-metric-val font-mono-num tabular-nums text-xs sm:text-[13px] font-extrabold mt-0.5 truncate ${metricValueCls}`}
             >
               {treasuryLabel}
             </span>
             <span
-              className={`modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-bold mt-0.5 truncate ${
+              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-bold mt-0.5 truncate ${
                 !dailyGoldSigned.startsWith('-') ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -198,9 +164,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
           </span>
         </button>
 
-
-
-        {/* 3. BİLİM / ARAŞTIRMA */}
+        {/* 2. BİLİM / ARAŞTIRMA */}
         <button
           type="button"
           data-testid="hud-research-btn"
@@ -227,28 +191,23 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
           title={researchTitle}
-          className={`modern-hud-metric relative group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${
+          className={`modern-hud-metric relative group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
             unspentTechPoints > 0
-              ? 'bg-amber-950/55 ring-1 ring-inset ring-amber-400/75 hover:bg-amber-900/60'
+              ? 'bg-amber-950/45 ring-1 ring-inset ring-amber-400/70 hover:bg-amber-900/50'
               : metricHoverCls
           }`}
         >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="tech"
-            Icon={FlaskConical}
-            modernClass={unspentTechPoints > 0 ? 'text-amber-300' : 'text-[#7dd3fc]'}
-          />
+          <HudMetricIcon badgeId="tech" active={unspentTechPoints > 0} />
           <span className="min-w-0 flex-1 flex flex-col leading-none">
             <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${
+              className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${
                 unspentTechPoints > 0 ? 'text-amber-200' : metricLabelCls
               }`}
             >
               Bilim
             </span>
             <span
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${metricValueCls}`}
+              className={`modern-hud-metric-val font-mono-num tabular-nums text-xs sm:text-[13px] font-extrabold mt-0.5 truncate ${metricValueCls}`}
             >
               {playerNation.activeResearch
                 ? `%${researchPct}`
@@ -256,7 +215,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             </span>
             <span
               data-testid="hud-research-monthly-rate"
-              className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-[#7dd3fc] mt-0.5 truncate"
+              className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold text-[#c9bca3] mt-0.5 truncate"
             >
               {researchMonthlyLabel}
             </span>
@@ -265,14 +224,14 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             <span
               data-testid="hud-tech-points-badge"
               aria-hidden="true"
-              className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-[#14100c] font-mono-num text-[9px] font-extrabold flex items-center justify-center shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+              className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-[#14100c] font-mono-num text-[9px] font-extrabold flex items-center justify-center shadow-[0_0_8px_rgba(251,191,36,0.85)]"
             >
               +{unspentTechPoints > 9 ? '9' : unspentTechPoints}
             </span>
           )}
         </button>
 
-        {/* 4. MİRAS */}
+        {/* 3. MİRAS */}
         <button
           type="button"
           data-testid="hud-legacy-btn"
@@ -287,32 +246,27 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
           title={legacyTitle}
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
+          className={`modern-hud-metric group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
         >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="legacy"
-            Icon={Award}
-            modernClass="text-[#f0cf80]"
-          />
+          <HudMetricIcon badgeId="legacy" />
           <span className="min-w-0 flex flex-col leading-none">
             <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${metricLabelCls}`}
+              className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
               Miras
             </span>
             <span
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${metricValueCls}`}
+              className={`modern-hud-metric-val font-mono-num tabular-nums text-xs sm:text-[13px] font-extrabold mt-0.5 truncate ${metricValueCls}`}
             >
               {Math.floor(playerNation.legacyPoints ?? 0)}
             </span>
-            <span className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-[#d8b97a] mt-0.5 truncate">
+            <span className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold text-[#d7be85] mt-0.5 truncate">
               {legacyMonthlyLabel}
             </span>
           </span>
         </button>
 
-        {/* 5. ORDU */}
+        {/* 4. ORDU */}
         <button
           type="button"
           data-testid="hud-army-btn"
@@ -330,25 +284,20 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             }
             onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
           }}
-          title="Ordu Mevcudu & İkmal Kapasitesi"
-          className={`modern-hud-metric relative group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${
+          title={armyTitle}
+          className={`modern-hud-metric relative group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${
             activeTab === 'MILITARY' ? metricActiveCls : metricHoverCls
           }`}
         >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="army"
-            Icon={Swords}
-            modernClass="text-[#fca5a5]"
-          />
-          <span className="min-w-0 flex flex-col leading-none">
+          <HudMetricIcon badgeId="army" active={activeTab === 'MILITARY'} />
+          <span className="min-w-0 flex-1 flex flex-col leading-none">
             <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${metricLabelCls}`}
+              className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
               Ordu
             </span>
             <span
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 whitespace-nowrap ${
+              className={`modern-hud-metric-val font-mono-num tabular-nums text-xs sm:text-[13px] font-extrabold mt-0.5 whitespace-nowrap ${
                 isSupplyCritical
                   ? 'text-rose-400'
                   : isSupplyStrained
@@ -359,15 +308,20 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
               {armyLabel}
             </span>
             <span
-              className={`modern-hud-metric-sub text-[9px] sm:text-[9.5px] font-semibold mt-0.5 truncate ${metricSubMutedCls}`}
-            >
-              {isSupplyCritical ? 'İkmal kritik' : isSupplyStrained ? 'İkmal sıkışık' : null}
-            </span>
-            <span
               data-testid="hud-manpower-growth"
-              className="modern-hud-metric-sub text-[9px] sm:text-[9.5px] font-semibold text-[#d8b97a] mt-0.5 truncate"
+              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold mt-0.5 truncate ${
+                isSupplyCritical
+                  ? 'text-rose-300'
+                  : isSupplyStrained
+                  ? 'text-amber-300'
+                  : 'text-[#d8c4a0]'
+              }`}
             >
-              İG {manpowerLabel} · +{manpowerGrowthLabel}/ay
+              {isSupplyCritical
+                ? `İkmal! · İG ${manpowerLabel}`
+                : isSupplyStrained
+                ? `İkmal · İG ${manpowerLabel}`
+                : `İG ${manpowerLabel} · +${manpowerGrowthLabel}`}
             </span>
           </span>
           {recentRecruitFeedback && (
@@ -379,8 +333,6 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             </span>
           )}
         </button>
-
-
       </div>
 
       {activeHoldStat && (

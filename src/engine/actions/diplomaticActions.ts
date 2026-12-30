@@ -23,6 +23,7 @@ import {
   handleVassalAndWarDeclarationAction,
 } from './diplomacy/vassalAndWarDeclarationActions';
 import { handleEspionageAction } from './diplomacy/espionageActions';
+import { handleMilitaryBaseAction } from './diplomacy/militaryBaseActions';
 
 export {
   calculateMilitaryAccessOfferCost,
@@ -96,6 +97,7 @@ export function executeDiplomaticActionDomain(params: {
 
   return (
     handleRelationsAndAccessAction(ctx) ??
+    handleMilitaryBaseAction(ctx) ??
     handlePactsAndTradeAction(ctx) ??
     handleVassalAndWarDeclarationAction(ctx) ??
     handleEspionageAction(ctx) ??

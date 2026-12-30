@@ -250,6 +250,14 @@ export interface GameSettings {
   showBattleHud: boolean;
   /** Simplified mobile HUD hiding secondary top-bar shortcut buttons. */
   simpleHudEnabled?: boolean;
+  /** Compact single-row top bar maximizing map viewport (>90% map visibility on landscape phones). */
+  compactSingleTopBarEnabled?: boolean;
+  /** Render shaded 2.5D animated era soldier & tank figurines on the map. */
+  map25DSoldiersEnabled?: boolean;
+  /** Render optional sculpted 2.5D architectural silhouettes beside national capitals. */
+  map25DCapitalsEnabled?: boolean;
+  /** Show compact 3-line live campaign event ticker directly above the minimap. */
+  showLiveEventTicker?: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
   mapColorTheme?: MapColorThemeOption;
@@ -282,6 +290,10 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   allowEnemyAllianceLand: true,
   showBattleHud: true,
   simpleHudEnabled: false,
+  compactSingleTopBarEnabled: false,
+  map25DSoldiersEnabled: true,
+  map25DCapitalsEnabled: true,
+  showLiveEventTicker: true,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
   mapColorTheme: 'CLASSIC_AOH3',

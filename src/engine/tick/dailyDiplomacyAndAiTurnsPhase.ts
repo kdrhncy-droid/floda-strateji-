@@ -1,5 +1,5 @@
 import { captureAnnexedPortFleets } from '../annexedNavalSpoils';
-import type { DiplomaticEnvoy } from '../../types/game';
+import type { ActiveWar, DiplomaticEnvoy, DiplomaticRelation, Nation } from '../../types/game';
 import {
   getOrCreateRelation,
   isAtWar,
@@ -14,8 +14,66 @@ import {
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
 import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidAiDispatcher';
 import { advanceNationSpyNetworksDaily } from '../espionageIntelEngine';
+import { advanceDailyMilitaryBases } from '../militaryBaseEngine';
 import { runArmyConsolidationPhase } from './armyConsolidationPhase';
 import type { TickContext } from './tickContext';
+
+/**
+ * Pure daily progression for ongoing AI Damage Relations campaigns (AoH3-aligned):
+ * Drops relation score by -1 every 2 days while active, and auto-clears when expired,
+ * at war, allied, or when either nation is eliminated. Never locks player IMPROVE.
+ */
+export function advanceAiDamageRelationsDaily(params: {
+  nextTick: number;
+  relations: Record<string, DiplomaticRelation>;
+  nations: Record<string, Nation>;
+  wars: ActiveWar[];
+}): { changed: boolean; relations: Record<string, DiplomaticRelation> } {
+  const { nextTick, relations, nations, wars } = params;
+  let changed = false;
+  let nextRelations = relations;
+
+  for (const [rKey, rel] of Object.entries(relations)) {
+    if (!rel || typeof rel.aiDamageRelationsUntilTick !== 'number') continue;
+    const natA = nations[rel.nationA];
+    const natB = nations[rel.nationB];
+    const shouldStop =
+      nextTick >= rel.aiDamageRelationsUntilTick ||
+      !natA ||
+      !natB ||
+      natA.isEliminated ||
+      natB.isEliminated ||
+      rel.isAllied ||
+      Boolean(rel.allianceType) ||
+      Boolean(isAtWar(wars, rel.nationA, rel.nationB)) ||
+      rel.score <= -100;
+
+    if (shouldStop) {
+      if (!changed) {
+        nextRelations = { ...relations };
+        changed = true;
+      }
+      const cleaned = { ...rel };
+      delete cleaned.aiDamageRelationsUntilTick;
+      delete cleaned.aiDamageRelationsActorId;
+      nextRelations[rKey] = cleaned;
+      continue;
+    }
+
+    if (nextTick % 2 === 0) {
+      if (!changed) {
+        nextRelations = { ...relations };
+        changed = true;
+      }
+      nextRelations[rKey] = {
+        ...rel,
+        score: Math.max(-100, rel.score - 1),
+      };
+    }
+  }
+
+  return { changed, relations: nextRelations };
+}
 
 /**
  * AI turu kovalama eşikleri (v1.7.10).
@@ -130,6 +188,17 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       });
     }
     ctx.nextEnvoys = remainingEnvoys;
+  }
+
+  // Daily continuous AI Damage Relations progression (-1 every 2 days; auto-clears on expiry/war/alliance)
+  const aiDmgRes = advanceAiDamageRelationsDaily({
+    nextTick,
+    relations: ctx.nextRelations,
+    nations: ctx.nextNations,
+    wars: ctx.nextWars,
+  });
+  if (aiDmgRes.changed) {
+    ctx.nextRelations = aiDmgRes.relations;
   }
 
   // Daily Intelligence Spy Networks progression & upkeep
@@ -250,6 +319,37 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       ctx.toasts.push(
         `${expiredAccessName} ile geçici askerî geçiş izni sona erdi; dış birlikler kendi sınırlarına döndü.`
       );
+    }
+  }
+
+  // Daily 5-Year Military Base rent transfers, expiry & war cleanup
+  const baseTickRes = advanceDailyMilitaryBases({
+    nextTick,
+    playerNationId,
+    nations: ctx.nextNations,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+  });
+  if (baseTickRes.nationsChanged) {
+    ctx.nextNations = baseTickRes.nations;
+    ctx.nationsCloned = true;
+  }
+  if (baseTickRes.changed) {
+    ctx.nextRelations = baseTickRes.relations;
+    if (baseTickRes.expiredPairs.length > 0) {
+      if (!ctx.territoriesCloned) {
+        ctx.nextTerritories = { ...ctx.nextTerritories };
+        ctx.territoriesCloned = true;
+      }
+      evacuateInvalidStationedArmies({
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+    }
+    for (const msg of baseTickRes.playerToasts) {
+      ctx.toasts.push(msg);
     }
   }
 

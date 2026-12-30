@@ -368,7 +368,8 @@ export interface FleetCombatStats {
 
 export function computeFleetStats(
   fleet: Pick<NavalFleet, 'eraTier' | 'ships' | 'morale' | 'hpPct'>,
-  navalBonusMult: number = 1.0
+  navalBonusMult: number = 1.0,
+  admiralBonuses?: { attackMult?: number; defenseMult?: number; speedMult?: number }
 ): FleetCombatStats {
   const heavyCount = Math.max(0, Math.floor(fleet.ships?.heavy || 0));
   const rangedCount = Math.max(0, Math.floor(fleet.ships?.ranged || 0));
@@ -395,30 +396,17 @@ export function computeFleetStats(
 
   const moraleMult = 0.65 + (Math.max(15, Math.min(100, fleet.morale ?? 100)) / 100) * 0.35;
   const hpMult = 0.6 + (Math.max(20, Math.min(100, fleet.hpPct ?? 100)) / 100) * 0.4;
-
-  const rawAttack =
-    heavyCount * heavyDef.attack +
-    rangedCount * rangedDef.attack +
-    fastCount * fastDef.attack;
-  const rawDefense =
-    heavyCount * heavyDef.defense +
-    rangedCount * rangedDef.defense +
-    fastCount * fastDef.defense;
-  const totalHullHp =
-    heavyCount * heavyDef.hullHp +
-    rangedCount * rangedDef.hullHp +
-    fastCount * fastDef.hullHp;
-
-  const attackPower = Math.round(rawAttack * navalBonusMult * moraleMult * hpMult);
-  const defensePower = Math.round(rawDefense * navalBonusMult * moraleMult * hpMult);
+  const { attackMult: admAtk = 1, defenseMult: admDef = 1, speedMult: admSpd = 1 } = admiralBonuses || {};
+  const rawAttack = heavyCount * heavyDef.attack + rangedCount * rangedDef.attack + fastCount * fastDef.attack;
+  const rawDefense = heavyCount * heavyDef.defense + rangedCount * rangedDef.defense + fastCount * fastDef.defense;
+  const totalHullHp = heavyCount * heavyDef.hullHp + rangedCount * rangedDef.hullHp + fastCount * fastDef.hullHp;
+  const attackPower = Math.round(rawAttack * navalBonusMult * admAtk * moraleMult * hpMult);
+  const defensePower = Math.round(rawDefense * navalBonusMult * admDef * moraleMult * hpMult);
   const combatPower = Math.round(attackPower * 0.56 + defensePower * 0.44);
-
-  // Weighted average speed (fast fleets sail noticeably quicker than heavy dreadnought armadas)
   const weightedSpeed =
-    (heavyCount * heavyDef.speedMult +
-      rangedCount * rangedDef.speedMult +
-      fastCount * fastDef.speedMult) /
-    totalShips;
+    ((heavyCount * heavyDef.speedMult + rangedCount * rangedDef.speedMult + fastCount * fastDef.speedMult) /
+      totalShips) *
+    admSpd;
 
   // Dynamic blockade boundary: determined by the longest-range warship class present + modest fleet size projection
   let maxClassRadius = 0;

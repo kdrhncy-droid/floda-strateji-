@@ -151,6 +151,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
 }) => {
   const isModern = visualStyle === 'modern';
   const simpleHudEnabled = useGameStore((s) => Boolean(s.settings.simpleHudEnabled));
+  const compactSingleTopBarEnabled = useGameStore((s) => Boolean(s.settings.compactSingleTopBarEnabled));
   const lastUndoableArmyOrder = useGameStore((s) => s.lastUndoableArmyOrder);
   const undoLastArmyOrder = useGameStore((s) => s.undoLastArmyOrder);
   const canUndoOrder = useGameStore((s) =>
@@ -216,6 +217,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
     <header
       data-modern-top-hud="true"
       data-hud-visual-style={visualStyle}
+      data-compact-single-topbar={compactSingleTopBarEnabled ? 'true' : 'false'}
       className="hud-header aoh3-topbar modern-floating-topbar relative lg:fixed lg:top-2 lg:inset-x-2.5 z-[50] pointer-events-none flex flex-col lg:flex-row lg:items-start lg:justify-between gap-1 sm:gap-1.5 lg:gap-2 px-1.5 py-1 lg:p-0 shrink-0 touch-manipulation"
     >
       {/* MOBILE PORTRAIT COMPACT TOP ROW (< lg): combines Island 1 + Island 3 */}

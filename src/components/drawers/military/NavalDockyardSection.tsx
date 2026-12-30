@@ -22,6 +22,8 @@ import {
 import { isTerritoryCoastal } from '../../../engine/worldBuilder';
 import { getFleetFlagshipArtworkUrl, getNavalShipArtworkUrl } from '../navalArtwork';
 import { sound } from '../../../utils/soundEngine';
+import { computeAdmiralFleetBonuses } from '../../../engine/admiralEngine';
+import { AdmiralCommandPanel } from './AdmiralCommandPanel';
 
 interface NavalDockyardSectionProps {
   playerNation: Nation;
@@ -384,7 +386,10 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
         ) : (
           <div className="grid grid-cols-1 gap-2">
             {playerFleets.map((fleet) => {
-              const stats = computeFleetStats(fleet, 1);
+              const assignedAdmiral = fleet.admiralId
+                ? (playerNation.hiredAdmirals || []).find((a) => a.id === fleet.admiralId) || null
+                : null;
+              const stats = computeFleetStats(fleet, 1, computeAdmiralFleetBonuses(assignedAdmiral));
               const heavyDef = getNavalShipDefinition(fleet.eraTier, 'heavy');
               const rangedDef = getNavalShipDefinition(fleet.eraTier, 'ranged');
               const fastDef = getNavalShipDefinition(fleet.eraTier, 'fast');
@@ -423,6 +428,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                     </div>
                     <div className="text-[10px] font-mono-num text-[#9b8d77] mt-0.5">
                       Hız {stats.speedMult}x · Abluka {stats.blockadeRadiusDeg}° · -{stats.dailyUpkeepGold} A/g
+                      {assignedAdmiral ? ` · ★ ${assignedAdmiral.name}` : ''}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1 shrink-0">
@@ -456,6 +462,13 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
           </div>
         )}
       </div>
+
+      {/* Portraited Naval Admirals */}
+      <AdmiralCommandPanel
+        playerNation={playerNation}
+        playerFleets={playerFleets}
+        gameMode={gameMode}
+      />
     </div>
   );
 };

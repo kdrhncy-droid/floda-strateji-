@@ -4,6 +4,7 @@ import type {
   VassalAutonomyLevel,
   VassalTributeRate,
 } from '../../types/economy';
+import type { RefugeePolicy } from '../../types/game';
 import { relocateCapitalDomain } from '../../engine/capitalRelocationEngine';
 import {
   pacifyVassalDomain,
@@ -17,6 +18,17 @@ import {
 } from '../../engine/straitPolicyEngine';
 import { retaliateStraitBlockDomain } from '../../engine/straitDiplomacyActions';
 import { orderNavalFleetMoveDomain } from '../../engine/actions/navalFleetActions';
+import {
+  cancelTradeConcessionDomain,
+  executeTradeConcessionOfferDomain,
+} from '../../engine/economy/tradeConcessionEngine';
+import { deployOneClickFrontlineDomain } from '../../engine/frontlineAssignmentEngine';
+import {
+  assignAdmiralToFleetDomain,
+  hireNavalAdmiralDomain,
+} from '../../engine/admiralEngine';
+import { REFUGEE_POLICY_META } from '../../engine/refugeeFlowEngine';
+import { formatGameDate } from '../../engine/simulationEngine';
 import { playEmpireSoundCue } from '../playDomainSoundCue';
 import { sound } from '../../utils/soundEngine';
 import type { GameStoreSlice, GameStoreState } from '../storeTypes';
@@ -34,7 +46,13 @@ type StrategySystemsSliceKeys =
   | 'requestStraitPassage'
   | 'retaliateStraitBlock'
   | 'confirmPendingStraitTransit'
-  | 'dismissPendingStraitTransit';
+  | 'dismissPendingStraitTransit'
+  | 'proposeTradeConcession'
+  | 'cancelTradeConcession'
+  | 'deployOneClickFrontline'
+  | 'hireNavalAdmiral'
+  | 'assignAdmiralToFleet'
+  | 'setRefugeePolicy';
 
 export const createStrategySystemsSlice: GameStoreSlice<
   Pick<GameStoreState, StrategySystemsSliceKeys>
@@ -254,4 +272,155 @@ export const createStrategySystemsSlice: GameStoreSlice<
     }),
 
   dismissPendingStraitTransit: () => set({ pendingStraitTransit: null }),
+
+  proposeTradeConcession: (params) => {
+    let accepted = false;
+    set((s) => {
+      const res = executeTradeConcessionOfferDomain({
+        ...params,
+        playerNationId: s.playerNationId,
+        nations: s.nations,
+        territories: s.territories,
+        relations: s.relations,
+        wars: s.wars,
+        newsEvents: s.newsEvents,
+        currentTick: s.tick,
+        dateStr: formatGameDate(s.tick, s.gameMode),
+      });
+      accepted = res.accepted;
+      if (res.soundCue === 'error') sound.playDeny();
+      else playEmpireSoundCue(res.soundCue);
+      return {
+        ...(res.nations ? { nations: res.nations } : {}),
+        ...(res.relations ? { relations: res.relations } : {}),
+        ...(res.newsEvents ? { newsEvents: res.newsEvents } : {}),
+        toastMessage: res.toast,
+      };
+    });
+    return accepted;
+  },
+
+  cancelTradeConcession: (concessionId) =>
+    set((s) => {
+      const res = cancelTradeConcessionDomain({
+        concessionId,
+        playerNationId: s.playerNationId,
+        nations: s.nations,
+        relations: s.relations,
+      });
+      if (res.soundCue === 'error') sound.playDeny();
+      else playEmpireSoundCue(res.soundCue);
+      return {
+        ...(res.nations ? { nations: res.nations } : {}),
+        ...(res.relations ? { relations: res.relations } : {}),
+        toastMessage: res.toast,
+      };
+    }),
+
+  deployOneClickFrontline: (targetEnemyNationId = null) =>
+    set((s) => {
+      const res = deployOneClickFrontlineDomain({
+        playerNationId: s.playerNationId,
+        targetEnemyNationId,
+        territories: s.territories,
+        nations: s.nations,
+        relations: s.relations,
+        wars: s.wars,
+        battles: s.battles,
+        movements: s.movements,
+        navalFleets: s.navalFleets,
+        speed: s.speed,
+      });
+      if (res.dispatchedMovements > 0) {
+        playEmpireSoundCue('march');
+      } else {
+        sound.playClick();
+      }
+      const nextNews =
+        res.dispatchedMovements > 0
+          ? [
+              {
+                id: `news_frontline_${s.tick}_${Date.now()}`,
+                tick: s.tick,
+                dateStr: formatGameDate(s.tick, s.gameMode),
+                title: `Cephe Hattı Kuruldu: ${res.targetLabel}`,
+                description: `${res.dispatchedMovements} kolordu (${res.dispatchedTroops.toLocaleString('tr-TR')} asker) ${res.borderProvinceCount} sınır vilayetine sevk edildi.`,
+                type: 'WAR' as const,
+              },
+              ...s.newsEvents,
+            ].slice(0, 80)
+          : s.newsEvents;
+      return {
+        ...(res.patch.territories ? { territories: res.patch.territories } : {}),
+        ...(res.patch.movements ? { movements: res.patch.movements } : {}),
+        newsEvents: nextNews,
+        toastMessage: res.patch.toastMessage ?? null,
+      };
+    }),
+
+  hireNavalAdmiral: (admiralId) =>
+    set((s) => {
+      const res = hireNavalAdmiralDomain({
+        nationId: s.playerNationId,
+        admiralId,
+        nations: s.nations,
+        gameMode: s.gameMode,
+        currentTick: s.tick,
+      });
+      if (res.soundCue === 'deny') sound.playDeny();
+      else if (res.soundCue) playEmpireSoundCue(res.soundCue);
+      const nextNews = res.hiredAdmiral
+        ? [
+            {
+              id: `news_admiral_${res.hiredAdmiral.id}_${s.tick}`,
+              tick: s.tick,
+              dateStr: formatGameDate(s.tick, s.gameMode),
+              title: `Yeni Amiral Atandı: ${res.hiredAdmiral.name}`,
+              description: `${res.hiredAdmiral.name} (${res.hiredAdmiral.title}) donanma komuta kadrosuna katıldı (+%${res.hiredAdmiral.attackBonusPct} Saldırı, +%${res.hiredAdmiral.speedBonusPct} Hız).`,
+              type: 'REFORM' as const,
+            },
+            ...s.newsEvents,
+          ].slice(0, 80)
+        : s.newsEvents;
+      return {
+        ...(res.nations ? { nations: res.nations } : {}),
+        newsEvents: nextNews,
+        toastMessage: res.toast,
+      };
+    }),
+
+  assignAdmiralToFleet: (fleetId, admiralId) =>
+    set((s) => {
+      const res = assignAdmiralToFleetDomain({
+        nationId: s.playerNationId,
+        fleetId,
+        admiralId,
+        nations: s.nations,
+        navalFleets: s.navalFleets,
+      });
+      if (res.soundCue === 'deny') sound.playDeny();
+      else if (res.soundCue) playEmpireSoundCue(res.soundCue);
+      return {
+        ...(res.navalFleets ? { navalFleets: res.navalFleets } : {}),
+        toastMessage: res.toast,
+      };
+    }),
+
+  setRefugeePolicy: (policy: RefugeePolicy) =>
+    set((s) => {
+      const player = s.nations[s.playerNationId];
+      if (!player) return {};
+      sound.playClick();
+      const meta = REFUGEE_POLICY_META[policy];
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...player,
+            refugeePolicy: policy,
+          },
+        },
+        toastMessage: `Mülteci Politikası Güncellendi: ${meta.label}`,
+      };
+    }),
 });

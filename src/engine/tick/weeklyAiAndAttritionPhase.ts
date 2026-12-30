@@ -54,6 +54,7 @@ import {
   computeNationHospitalWarExhaustionFactor,
 } from '../energyAndConstructionEngine';
 import { REBELLIONS_ENABLED } from '../ai/rebellionEngine';
+import { clampInflation, computeAiInflationRelief, computeDailyInflationDrift } from '../core/snowballBalance';
 function getNationWeeklyBucket(nationId: string): number {
   let hash = 0;
   for (let i = 0; i < nationId.length; i++) hash = (hash * 31 + nationId.charCodeAt(i)) >>> 0;
@@ -227,7 +228,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     // barışta hazine rahatsa borcunu kapatır. Karar saf ve test edilebilir.
     const aiAnnualIncome = Math.round(econOut.grossWeeklyGain * 52);
     const aiWeeklyUpkeep =
-      econOut.weeklyMilitaryUpkeep + econOut.weeklyInfrastructureUpkeep;
+      econOut.weeklyMilitaryUpkeep + econOut.weeklyInfrastructureUpkeep + econOut.weeklyInflationPenalty;
     const aiLoanDecision = decideAiLoanAction(
       { ...ai, treasury: nextAiTreasury },
       aiAnnualIncome,
@@ -380,6 +381,18 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
           )
         )
       : 0;
+    let aiEffProvs = 0;
+    for (const t of ownedTerrs) aiEffProvs += t.isDenseSubDistrict ? 0.12 : 1;
+    const nextAiInflation = clampInflation(
+      (ai.inflation || 0) +
+        computeDailyInflationDrift({
+          treasury: aiLoanOutcome.treasury, netDailyGold: econOut.netWeeklyGain / 7,
+          taxRate: ai.taxRate || 25, effectiveProvinces: Math.max(1, aiEffProvs),
+          inflationRelief: computeAiInflationRelief(ownedTerrs, aiUnlocked, aiLegMods.inflationReliefBonus),
+          hasCentralBankReform: (ai.enactedReforms || []).includes('ref_central_bank'),
+          activeWarCount: aiWarCount, warExhaustion: ai.warExhaustion || 0,
+        }) * 7
+    );
     const aiUpdatedBase = {
       ...ai,
       treasury: aiLoanOutcome.treasury,
@@ -399,6 +412,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       researchProgressByTech: aiResearchProgressByTech,
       unlockedTechs: aiUnlocked,
       techAdvantagePoints: aiTechAdvantagePoints,
+      inflation: nextAiInflation,
       warExhaustion: nextAiWarExhaustion,
       aggressiveExpansion: Math.max(
         0,

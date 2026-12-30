@@ -37,8 +37,9 @@ import {
 import { sound } from '../../utils/soundEngine';
 import { CampaignHistoryChart } from './CampaignHistoryChart';
 import { CampaignAchievementsView } from './CampaignAchievementsView';
+import { CultureFamilyAndCurrencyView } from './CultureFamilyAndCurrencyView';
 
-export type ImperialHubTab = 'SEARCH' | 'STATS' | 'ACHIEVEMENTS';
+export type ImperialHubTab = 'SEARCH' | 'STATS' | 'CULTURE' | 'ACHIEVEMENTS';
 type SearchScope = 'ALL' | 'NATION' | 'PROVINCE';
 
 interface ImperialCommandHubModalProps {
@@ -212,62 +213,38 @@ export const ImperialCommandHubModal: React.FC<ImperialCommandHubModalProps> = (
       }}
     >
       <div className="w-full max-w-3xl rounded-xl border border-[#caa15a]/45 bg-[#16120d] shadow-2xl overflow-hidden flex flex-col max-h-[84dvh] [@media(max-height:460px)]:max-h-[94dvh]">
-        {/* Header Bar with 3 Clear Tabs */}
+        {/* Header Bar with 4 Clear Tabs */}
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#1e1810] border-b border-[#caa15a]/25">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              data-testid="hub-tab-search"
-              onClick={() => {
-                sound.playTabSwitch();
-                setActiveTab('SEARCH');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-extrabold border transition-colors cursor-pointer ${
-                activeTab === 'SEARCH'
-                  ? 'bg-[#2e2415] border-[#e0b86e]/70 text-[#faf1de]'
-                  : 'bg-[#17130d] border-white/10 text-[#a69880] hover:text-[#faf1de]'
-              }`}
-            >
-              <Search className="w-3.5 h-3.5 text-[#e0b86e]" />
-              Hızlı Arama
-            </button>
-            <button
-              type="button"
-              data-testid="hub-tab-stats"
-              onClick={() => {
-                sound.playTabSwitch();
-                setActiveTab('STATS');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-extrabold border transition-colors cursor-pointer ${
-                activeTab === 'STATS'
-                  ? 'bg-[#2e2415] border-[#e0b86e]/70 text-[#faf1de]'
-                  : 'bg-[#17130d] border-white/10 text-[#a69880] hover:text-[#faf1de]'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-[#e0b86e]" />
-              İstatistikler
-            </button>
-            <button
-              type="button"
-              data-testid="hub-tab-achievements"
-              onClick={() => {
-                sound.playTabSwitch();
-                setActiveTab('ACHIEVEMENTS');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-extrabold border transition-colors cursor-pointer ${
-                activeTab === 'ACHIEVEMENTS'
-                  ? 'bg-[#2e2415] border-[#e0b86e]/70 text-[#faf1de]'
-                  : 'bg-[#17130d] border-white/10 text-[#a69880] hover:text-[#faf1de]'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5 text-[#e0b86e]" />
-              Başarımlar
-              {unlockedLabel && (
-                <span className="font-mono-num text-[10px] text-[#e0b86e]">
-                  ({unlockedLabel})
-                </span>
-              )}
-            </button>
+            {(
+              [
+                { id: 'SEARCH', label: 'Hızlı Arama', testId: 'hub-tab-search', icon: <Search className="w-3.5 h-3.5 text-[#e0b86e]" /> },
+                { id: 'STATS', label: 'İstatistikler', testId: 'hub-tab-stats', icon: <BarChart3 className="w-3.5 h-3.5 text-[#e0b86e]" /> },
+                { id: 'CULTURE', label: 'Kültür & Para', testId: 'hub-tab-culture', icon: <Globe className="w-3.5 h-3.5 text-[#e0b86e]" /> },
+                { id: 'ACHIEVEMENTS', label: 'Başarımlar', testId: 'hub-tab-achievements', icon: <Award className="w-3.5 h-3.5 text-[#e0b86e]" />, badge: unlockedLabel },
+              ] as Array<{ id: ImperialHubTab; label: string; testId: string; icon: React.ReactNode; badge?: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={tab.testId}
+                onClick={() => {
+                  sound.playTabSwitch();
+                  setActiveTab(tab.id);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-extrabold border transition-colors cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[#2e2415] border-[#e0b86e]/70 text-[#faf1de]'
+                    : 'bg-[#17130d] border-white/10 text-[#a69880] hover:text-[#faf1de]'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+                {tab.badge && (
+                  <span className="font-mono-num text-[10px] text-[#e0b86e]">({tab.badge})</span>
+                )}
+              </button>
+            ))}
           </div>
 
           <button
@@ -624,6 +601,15 @@ export const ImperialCommandHubModal: React.FC<ImperialCommandHubModalProps> = (
                 </div>
               </div>
             </div>
+          )}
+
+          {activeTab === 'CULTURE' && (
+            <CultureFamilyAndCurrencyView
+              playerNation={playerNation}
+              territories={territories}
+              nations={nations}
+              gameMode={gameMode}
+            />
           )}
 
           {activeTab === 'ACHIEVEMENTS' && (

@@ -24,6 +24,12 @@ import {
   STRAIT_TOLL_SCALE_SMALL,
   TAX_INCOME_COEFF,
 } from '../core/economyBalanceConstants';
+import {
+  computeInflationPenalty,
+  computeSharedWarEconomyDrag,
+  computeSharedWarUpkeepMult,
+  RECENT_CONQUEST_ASSIMILATION_THRESHOLD,
+} from '../core/snowballBalance';
 
 export interface AiWeeklyEconomyInput {
   nation: Nation;
@@ -46,6 +52,7 @@ export interface AiWeeklyEconomyResult {
   grossWeeklyGain: number;
   weeklyMilitaryUpkeep: number;
   weeklyInfrastructureUpkeep: number;
+  weeklyInflationPenalty: number;
   netWeeklyGain: number;
   nextTreasury: number;
 }
@@ -86,12 +93,19 @@ export function computeAiWeeklyEconomyNet(
   let rawBaseProduction = 0;
   let effectiveEmpireProvs = 0;
   let unassimilatedCount = 0;
+  let recentConquestEffectiveCount = 0;
   let mintTaxBoost = 0;
 
   for (const t of ownedTerrs) {
-    effectiveEmpireProvs += t.isDenseSubDistrict ? 0.12 : 1;
+    const provWeight = t.isDenseSubDistrict ? 0.12 : 1;
+    effectiveEmpireProvs += provWeight;
     const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
-    if (assimEff < 1.0) unassimilatedCount += 1;
+    if (assimEff < 1.0) {
+      unassimilatedCount += 1;
+      if ((t.assimilation ?? 100) < RECENT_CONQUEST_ASSIMILATION_THRESHOLD) {
+        recentConquestEffectiveCount += provWeight;
+      }
+    }
     const dev = calculateProvinceDevelopment(t, nation);
     const effectiveProd = dev.effectiveDailyGdp * assimEff;
     rawBaseProduction += effectiveProd;
@@ -107,15 +121,7 @@ export function computeAiWeeklyEconomyNet(
   const mintTaxBase = mintTaxBoost * empireScale;
 
   const warExhaustion = Math.max(0, Math.min(100, nation.warExhaustion || 0));
-  const warEconomyDrag =
-    warExhaustion > 0 || activeWarCount > 1
-      ? Math.max(
-          0.45,
-          1 -
-            (warExhaustion / 100) * 0.36 -
-            Math.max(0, activeWarCount - 1) * 0.06
-        )
-      : 1.0;
+  const warEconomyDrag = computeSharedWarEconomyDrag(warExhaustion, activeWarCount);
 
   const economyTechModifiers = calculateEconomyTechnologyModifiers(unlockedTechs);
   const taxTechMult =
@@ -193,9 +199,11 @@ export function computeAiWeeklyEconomyNet(
   if (enactedReforms.includes('ref_professional_army')) upkeepRate *= 0.9;
   if (nation.ideology === 'MILITARY_JUNTA') upkeepRate *= 0.82;
 
-  const warUpkeepMult =
-    (1 + activeWarCount * 0.22 + (warExhaustion / 100) * 0.55) *
-    aiSupply.upkeepSurchargeMult;
+  const warUpkeepMult = computeSharedWarUpkeepMult(
+    warExhaustion,
+    activeWarCount,
+    aiSupply.upkeepSurchargeMult
+  );
 
   const adminCostMult = computeAdminCostMult({
     courthouseDiscountSum,
@@ -207,7 +215,8 @@ export function computeAiWeeklyEconomyNet(
     calculateOverextensionUpkeep(
       unassimilatedCount,
       infrastructure.effectiveProvinces,
-      adminCostMult
+      adminCostMult,
+      recentConquestEffectiveCount
     ) * 7;
   const weeklyMilitaryUpkeep =
     Math.round(
@@ -219,9 +228,16 @@ export function computeAiWeeklyEconomyNet(
     ) + overextensionWeekly;
 
   const weeklyInfrastructureUpkeep = infrastructure.totalGold * 7;
+  const weeklyInflationPenalty = computeInflationPenalty(
+    grossWeeklyGain,
+    nation.inflation || 0
+  );
 
   let netWeeklyGain = Math.round(
-    grossWeeklyGain - weeklyMilitaryUpkeep - weeklyInfrastructureUpkeep
+    grossWeeklyGain -
+      weeklyMilitaryUpkeep -
+      weeklyInfrastructureUpkeep -
+      weeklyInflationPenalty
   );
 
   if (netWeeklyGain > 0) {
@@ -239,6 +255,7 @@ export function computeAiWeeklyEconomyNet(
     grossWeeklyGain: Math.round(grossWeeklyGain),
     weeklyMilitaryUpkeep,
     weeklyInfrastructureUpkeep,
+    weeklyInflationPenalty,
     netWeeklyGain,
     nextTreasury: Math.max(0, nation.treasury + netWeeklyGain),
   };

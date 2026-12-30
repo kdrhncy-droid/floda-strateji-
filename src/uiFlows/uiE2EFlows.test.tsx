@@ -2738,7 +2738,7 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   assert.equal(useGameStore.getState().showAnnualNewspaperModal, true);
   await stackView.unmount();
 
-  // 2. SelectedProvinceBar renders 3-card visual army composition strip + 1-click quick Economy Investment button
+  // 2. SelectedProvinceBar renders 6-card era-authentic visual army composition strip + 1-click quick Economy Investment button
   let quickInvestedId: string | null = null;
   const capTerr = { ...s0.territories['792'], garrison: 1000, units: { infantry: 1000, armor: 0, airDrone: 0 } };
   const barView = await mountComponent(
@@ -2772,10 +2772,11 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   const compStrip = barView.container.querySelector(
     '[data-testid="province-army-composition-strip"]'
   );
-  assert.ok(compStrip, 'SelectedProvinceBar must render 3-card province army composition strip');
+  assert.ok(compStrip, 'SelectedProvinceBar must render 6-card province army composition strip');
+  assert.equal(compStrip.querySelectorAll('[role="listitem"]').length, 6);
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-infantry"]'));
-  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-armor"]'));
-  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-air_drone"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-pikeGuard"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-siegeEngine"]'));
   const quickInvestBtn = barView.container.querySelector(
     '[data-testid="province-bar-invest-economy-btn"]'
   ) as HTMLButtonElement | null;

@@ -21,6 +21,9 @@ import {
 import { getNavalFlagCode, NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { computeAdmiralFleetBonuses, findFleetAdmiral } from '../../engine/admiralEngine';
+import { getAdmiralPortraitUrl } from '../drawers/admiralArtwork';
+import { useGameStore } from '../../store/useGameStore';
 
 interface SelectedNavalFleetBarProps {
   fleet: NavalFleet;
@@ -58,9 +61,12 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
   const owner = nations[fleet.ownerId];
   if (!owner) return null;
 
+  const assignAdmiralToFleet = useGameStore((s) => s.assignAdmiralToFleet);
   const isPlayerOwned = fleet.ownerId === playerNationId;
   const isOrderActive = navalFleetOrderSourceId === fleet.id;
-  const stats = computeFleetStats(fleet, 1);
+  const assignedAdmiral = findFleetAdmiral(fleet, nations);
+  const stats = computeFleetStats(fleet, 1, computeAdmiralFleetBonuses(assignedAdmiral));
+  const ownerAdmirals = owner.hiredAdmirals || [];
   const homePortName =
     territories[fleet.homePortTerritoryId]?.name?.replace(/^★\s*/, '') || 'Liman';
 
@@ -242,6 +248,52 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
           );
         })}
       </div>
+
+      {/* Assigned Naval Admiral Strip */}
+      {(assignedAdmiral || (isPlayerOwned && ownerAdmirals.length > 0)) && (
+        <div
+          data-testid="selected-fleet-admiral-strip"
+          className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#171d26] border border-[#caa15a]/35"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {assignedAdmiral && (
+              <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#e0b86e]/65 shrink-0">
+                <img
+                  src={getAdmiralPortraitUrl(assignedAdmiral.portraitKey)}
+                  alt={assignedAdmiral.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top scale-[1.12]"
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-extrabold text-[#faf1de] truncate">
+                {assignedAdmiral ? assignedAdmiral.name : 'Amiral Atanmadı'}
+              </div>
+              <div className="text-[9.5px] font-mono-num text-[#c5b79e] truncate">
+                {assignedAdmiral
+                  ? `+${assignedAdmiral.attackBonusPct}% Sld · +${assignedAdmiral.defenseBonusPct}% Zrh · +${assignedAdmiral.speedBonusPct}% Hız`
+                  : 'Filoya komutan atayın'}
+              </div>
+            </div>
+          </div>
+          {isPlayerOwned && ownerAdmirals.length > 0 && (
+            <select
+              aria-label="Filo amiral seçimi"
+              value={assignedAdmiral?.id || ''}
+              onChange={(e) => assignAdmiralToFleet(fleet.id, e.target.value || null)}
+              className="min-h-[32px] max-w-[140px] rounded-lg bg-[#10141b] border border-[#caa15a]/40 px-2 text-[10px] font-bold text-[#f3ead7] outline-none shrink-0"
+            >
+              <option value="">Amiral Yok</option>
+              {ownerAdmirals.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
 
       {/* Player Command Buttons */}
       {isPlayerOwned && (

@@ -296,6 +296,21 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                   })
                 }
               />
+              <SettingsToggleRow
+                testId="toggle-compact-single-topbar-btn"
+                title="Kompakt Tek-Üst-Bar (Harita +%90)"
+                description={
+                  (settings.compactSingleTopBarEnabled ?? false)
+                    ? 'Üst bar tek ince satıra sıkıştırılır; yatay telefonda ekranın %90’ından fazlası haritaya açılır.'
+                    : 'Standart üst bar görünümü kullanılır ve kaynakların alt artış değerleri gösterilir.'
+                }
+                checked={settings.compactSingleTopBarEnabled ?? false}
+                onChange={() =>
+                  onUpdateSettings({
+                    compactSingleTopBarEnabled: !(settings.compactSingleTopBarEnabled ?? false),
+                  })
+                }
+              />
               <SettingsSegmentedRow
                 title={t('settings.uiScaleTitle')}
                 description={t('settings.uiScaleDesc')}
@@ -375,6 +390,54 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 checked={settings.fogOfWarEnabled}
                 onChange={() =>
                   onUpdateSettings({ fogOfWarEnabled: !settings.fogOfWarEnabled })
+                }
+              />
+              <SettingsToggleRow
+                testId="toggle-25d-soldiers-btn"
+                icon={<Sparkles className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />}
+                title="2.5D Dönem Asker Figürleri"
+                description={
+                  (settings.map25DSoldiersEnabled ?? true)
+                    ? 'Haritada yakınlaşınca döneme özgü animasyonlu 2.5D asker ve tank minyatürleri görünür.'
+                    : 'Haritada yalnızca klasik ordu sayaç plakaları çizilir (pil ve FPS dostu).'
+                }
+                checked={settings.map25DSoldiersEnabled ?? true}
+                onChange={() =>
+                  onUpdateSettings({
+                    map25DSoldiersEnabled: !(settings.map25DSoldiersEnabled ?? true),
+                  })
+                }
+              />
+              <SettingsToggleRow
+                testId="toggle-25d-capitals-btn"
+                icon={<Map className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />}
+                title="2.5D Başkent Siluetleri"
+                description={
+                  (settings.map25DCapitalsEnabled ?? true)
+                    ? 'Başkentlerde medeniyete ve çağa özgü 2.5D kubbe, kale veya modern siluet çizilir.'
+                    : 'Başkentlerde ek mimari siluet gizlenir; yalnızca başkent adı ve yıldızı kalır.'
+                }
+                checked={settings.map25DCapitalsEnabled ?? true}
+                onChange={() =>
+                  onUpdateSettings({
+                    map25DCapitalsEnabled: !(settings.map25DCapitalsEnabled ?? true),
+                  })
+                }
+              />
+              <SettingsToggleRow
+                testId="toggle-live-event-ticker-btn"
+                icon={<Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                title="Canlı Olay Şeridi (Minimap Üstü)"
+                description={
+                  (settings.showLiveEventTicker ?? true)
+                    ? 'Sağ altta minimap üstünde savaş, kanal, mülteci ve diplomasi başlıklarını 3 satırda gösterir.'
+                    : 'Canlı olay şeridi gizlenir; yalnızca acil bildirimler görünür.'
+                }
+                checked={settings.showLiveEventTicker ?? true}
+                onChange={() =>
+                  onUpdateSettings({
+                    showLiveEventTicker: !(settings.showLiveEventTicker ?? true),
+                  })
                 }
               />
               <SettingsToggleRow

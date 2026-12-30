@@ -251,6 +251,12 @@ export function CampaignMapViewport({
             }
             borderGlowEnabled={settings.borderGlowEnabled}
             oceanSunGlintEnabled={settings.oceanSunGlintEnabled ?? true}
+            map25DSoldiersEnabled={
+              (settings.map25DSoldiersEnabled ?? true) && screenState === 'PLAYING'
+            }
+            map25DCapitalsEnabled={
+              (settings.map25DCapitalsEnabled ?? true) && screenState === 'PLAYING'
+            }
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
             mapZoomVisibility={settings.mapZoomVisibility}

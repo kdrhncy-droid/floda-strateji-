@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { healInteriorLandMaskSeams } from '../map/worldLandMaskCache';
 import { handleRelationsAndAccessAction } from './actions/diplomacy/relationsAndAccessActions';
 import { relationKey } from './worldBuilder';
-import type { DiplomaticRelation, Nation } from '../types/game';
+import { advanceAiDamageRelationsDaily } from './tick/dailyDiplomacyAndAiTurnsPhase';
+import type { ActiveWar, DiplomaticRelation, Nation } from '../types/game';
 
 function makeNation(id: string, name: string): Nation {
   return {
@@ -105,3 +106,97 @@ test('IMPROVE relations is blocked during AI relation-degradation lock while GIF
   assert.ok(unlocked);
   assert.equal(unlocked.startEnvoy?.mission, 'IMPROVE');
 });
+
+test('AI continuous Damage Relations drops -1 every 2 days without locking player IMPROVE and clears on war or expiry', () => {
+  const player = makeNation('TUR', 'Türkiye');
+  const rival = makeNation('RUS', 'Rusya');
+  const rKey = relationKey('TUR', 'RUS');
+  const rel: DiplomaticRelation = {
+    nationA: 'RUS',
+    nationB: 'TUR',
+    score: 10,
+    isAllied: false,
+    hasNonAggression: false,
+    hasTradeAgreement: false,
+    hasEmbargo: false,
+    hasMilitaryAccess: false,
+    truceUntilTick: 0,
+    aiDamageRelationsUntilTick: 130,
+    aiDamageRelationsActorId: 'RUS',
+  };
+
+  // Player IMPROVE remains unlocked during AI Damage Relations (AoH3 parity)
+  const improveAttempt = handleRelationsAndAccessAction({
+    targetNationId: 'RUS',
+    action: 'IMPROVE',
+    playerNationId: 'TUR',
+    playerNation: player,
+    target: rival,
+    key: rKey,
+    currentRel: rel,
+    totalPlayerGarrison: 25000,
+    tick: 101,
+    gameMode: 'STANDARD_2026',
+    nations: { TUR: player, RUS: rival },
+    territories: {},
+    relations: { [rKey]: rel },
+    wars: [],
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(improveAttempt?.startEnvoy?.mission, 'IMPROVE', 'Player IMPROVE must stay open during AI Damage Relations');
+
+  // Odd tick: no score drop
+  const oddRes = advanceAiDamageRelationsDaily({
+    nextTick: 101,
+    relations: { [rKey]: rel },
+    nations: { TUR: player, RUS: rival },
+    wars: [],
+  });
+  assert.equal(oddRes.changed, false);
+
+  // Even tick: -1 relation drop
+  const evenRes = advanceAiDamageRelationsDaily({
+    nextTick: 102,
+    relations: { [rKey]: rel },
+    nations: { TUR: player, RUS: rival },
+    wars: [],
+  });
+  assert.equal(evenRes.changed, true);
+  assert.equal(evenRes.relations[rKey].score, 9);
+  assert.equal(evenRes.relations[rKey].aiDamageRelationsUntilTick, 130);
+
+  // Expiry tick: clears active campaign markers
+  const expiredRes = advanceAiDamageRelationsDaily({
+    nextTick: 130,
+    relations: evenRes.relations,
+    nations: { TUR: player, RUS: rival },
+    wars: [],
+  });
+  assert.equal(expiredRes.changed, true);
+  assert.equal(expiredRes.relations[rKey].aiDamageRelationsUntilTick, undefined);
+  assert.equal(expiredRes.relations[rKey].aiDamageRelationsActorId, undefined);
+
+  // Active war immediately terminates AI Damage Relations
+  const fakeWar = {
+    id: 'w1',
+    name: 'Test War',
+    attackerId: 'RUS',
+    defenderId: 'TUR',
+    attackers: ['RUS'],
+    defenders: ['TUR'],
+    startedTick: 103,
+    attackerWarScore: 0,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+  } as ActiveWar;
+  const warRes = advanceAiDamageRelationsDaily({
+    nextTick: 104,
+    relations: { [rKey]: rel },
+    nations: { TUR: player, RUS: rival },
+    wars: [fakeWar],
+  });
+  assert.equal(warRes.changed, true);
+  assert.equal(warRes.relations[rKey].aiDamageRelationsUntilTick, undefined);
+});
+

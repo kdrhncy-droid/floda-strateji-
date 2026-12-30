@@ -666,7 +666,6 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   selectScenarioModeAsync: async (nextMode) => {
     const reqSeq = ++scenarioSelectRequestSeq;
     pendingScenarioMode = nextMode;
-    set({ gameMode: nextMode });
     let bundle;
     try { bundle = await buildWorldBundleAsync(nextMode); } catch { bundle = getOrBuildWorldBundleSync(nextMode); }
     if (reqSeq !== scenarioSelectRequestSeq || get().screenState !== 'TITLE_MENU') return;

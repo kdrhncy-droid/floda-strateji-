@@ -160,7 +160,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] bg-black/80 backdrop-blur-md"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] bg-black/80 backdrop-blur-md"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();

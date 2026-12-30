@@ -46,8 +46,10 @@ import {
   Nation,
   PendingWarMoveRequest,
   SeaArmy,
+  SpeedLevel,
   Territory,
 } from '../types/game';
+import { drawMarchingSoldier25dOnPlate } from './soldier25dRenderer';
 import { ClassifiedBorderMap } from './borderClassifier';
 import { MapGeometryCache } from './spatialIndex';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
@@ -719,6 +721,12 @@ export function renderArmyMovementsLayer(params: {
   animPhaseOverride?: number;
   theaterContext?: import('./localTheaterVisibility').PlayerTheaterContext;
   classifiedBorders?: ClassifiedBorderMap | null;
+  gameMode?: GameModeId;
+  nowMs?: number;
+  speed?: SpeedLevel;
+  smoothArmyAnimations?: boolean;
+  show25DSoldiers?: boolean;
+  onAssetReady?: () => void;
 }): void {
   const {
     ctx,
@@ -741,6 +749,12 @@ export function renderArmyMovementsLayer(params: {
     interpolatedProgress,
     theaterContext,
     classifiedBorders,
+    gameMode,
+    nowMs,
+    speed = 1,
+    smoothArmyAnimations = true,
+    show25DSoldiers = false,
+    onAssetReady,
   } = params;
 
   const isHoi4 = isHoi4HybridMapActive();
@@ -1157,11 +1171,27 @@ export function renderArmyMovementsLayer(params: {
         statusFraction: marchSupplyBar.fraction,
         statusColor: marchSupplyBar.color,
       });
+      if (show25DSoldiers && gameMode) {
+        drawMarchingSoldier25dOnPlate({
+          ctx,
+          gameMode,
+          owner: mvOwner,
+          units: mv.units,
+          movementId: mv.id,
+          facingLeft: p2[0] < p1[0],
+          nowMs: nowMs ?? Date.now(),
+          speed,
+          animated: smoothArmyAnimations,
+          highlighted: isSelectedMovement || isRetreatingStack,
+          pillH,
+          onAssetReady,
+        });
+      }
     }
 
     if (isRetreatingStack) {
-      // Drawn white flag emblem above retreating column (replaces old "RICAT" text)
-      const fx = -5;
+      // Drawn white flag emblem beside/above retreating column (clears 2.5D soldier silhouette)
+      const fx = show25DSoldiers ? 17 : -5;
       const fy = -pillH / 2 - 2.5;
       ctx.save();
       ctx.strokeStyle = '#E2E8F0';

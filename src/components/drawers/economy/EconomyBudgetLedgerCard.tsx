@@ -109,6 +109,20 @@ export const EconomyBudgetLedgerCard: React.FC<EconomyBudgetLedgerCardProps> = (
             </span>
           </div>
         )}
+        {budgetLedger.concessionIncome > 0 && (
+          <div
+            className="flex justify-between py-1 border-b border-[#caa15a]/15"
+            data-testid="economy-concession-income-row"
+          >
+            <span className="text-[#d8cbb5]">Ticari İmtiyaz Geliri</span>
+            <span className="font-mono-num font-bold text-emerald-400">
+              +{m.concessionIncome.toLocaleString("tr-TR")} A{" "}
+              <span className="text-[10px] font-normal text-[#a69882]">
+                (+{budgetLedger.concessionIncome}/g)
+              </span>
+            </span>
+          </div>
+        )}
         {budgetLedger.vassalTributeOut > 0 && (
           <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
             <span className="text-[#d8cbb5]">Üst Devlet Haracı</span>
@@ -116,6 +130,20 @@ export const EconomyBudgetLedgerCard: React.FC<EconomyBudgetLedgerCardProps> = (
               -{m.vassalTributeOut.toLocaleString("tr-TR")} A{" "}
               <span className="text-[10px] font-normal text-[#a69882]">
                 (-{budgetLedger.vassalTributeOut}/g)
+              </span>
+            </span>
+          </div>
+        )}
+        {budgetLedger.concessionOutflow > 0 && (
+          <div
+            className="flex justify-between py-1 border-b border-[#caa15a]/15"
+            data-testid="economy-concession-outflow-row"
+          >
+            <span className="text-[#d8cbb5]">Ticari İmtiyaz Ödemesi</span>
+            <span className="font-mono-num font-bold text-rose-400">
+              -{m.concessionOutflow.toLocaleString("tr-TR")} A{" "}
+              <span className="text-[10px] font-normal text-[#a69882]">
+                (-{budgetLedger.concessionOutflow}/g)
               </span>
             </span>
           </div>
@@ -195,6 +223,15 @@ export const EconomyBudgetLedgerCard: React.FC<EconomyBudgetLedgerCardProps> = (
               <span className="text-[10px] font-normal text-[#a69882]">
                 (-{budgetLedger.dailyLoanInstallment}/g)
               </span>
+            </span>
+          </div>
+        )}
+
+        {budgetLedger.blockadePenaltyLoss > 0 && (
+          <div className="flex justify-between py-1 border-b border-[#caa15a]/15 text-[10.5px]">
+            <span className="text-rose-300/90">Deniz Ablukası Ticaret Kaybı (Gelire Yansıdı)</span>
+            <span className="font-mono-num font-bold text-rose-300">
+              -{Math.round(budgetLedger.blockadePenaltyLoss * 30).toLocaleString("tr-TR")} A/ay
             </span>
           </div>
         )}

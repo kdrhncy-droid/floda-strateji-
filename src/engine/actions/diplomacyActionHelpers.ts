@@ -41,6 +41,7 @@ export const DIPLOMACY_POINT_COSTS: Partial<Record<DiplomaticActionType, number>
   MILITARY_ACCESS: 10,
   OFFER_MILITARY_ACCESS: 10,
   ULTIMATUM_MILITARY_ACCESS: 15,
+  MILITARY_BASE: 25,
   TRADE: 10,
   DEFENSIVE_PACT: 30,
   OFFENSIVE_PACT: 50,
@@ -50,6 +51,7 @@ export const DIPLOMACY_POINT_COSTS: Partial<Record<DiplomaticActionType, number>
   DECLARE_WAR: 10,
   SEND_SPY: 15,
   RECALL_SPY: 0,
+  INCITE_REBELLION: 20,
 };
 
 export function spendDiplomacyPoints(

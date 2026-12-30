@@ -369,7 +369,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
               />
               <div className={`absolute inset-0 bg-gradient-to-r ${heroOverlayCls}`} />
               <div className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#e0b86e]/90 via-[#f3ead7]/45 to-transparent" />
-              <div className="relative z-10 h-full px-4 py-3 flex flex-col justify-between">
+              <div className="relative z-10 h-full px-4 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#e5c988]">
                     <Swords className="w-3.5 h-3.5" /> SEFER BAŞLAT
@@ -388,7 +388,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
                   <div className="text-base sm:text-lg font-extrabold tracking-wide text-[#faf2e0] leading-tight">
                     {t('title.newGame')}
                   </div>
-                  <div className={`text-[11px] truncate ${subText}`}>
+                  <div className={`text-[11px] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden ${subText}`}>
                     Ülke seç, dönem belirle ve stratejini kur
                   </div>
                 </div>

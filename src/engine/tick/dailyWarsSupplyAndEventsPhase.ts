@@ -24,6 +24,7 @@ import {
   createActiveEpidemic,
   selectHistoricalEpidemic,
 } from '../epidemicEngine';
+import { pruneExpiredAndWarTradeConcessions } from '../economy/tradeConcessionEngine';
 
 /**
  * End-of-day world integrity & narrative events phase:
@@ -190,6 +191,28 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
           ctx.sounds.push('DEFEAT');
         }
       }
+    }
+  }
+
+  // Expire finished 5–10 year trade concessions or void concessions broken by war (zero-alloc when none active)
+  const concessionPrune = pruneExpiredAndWarTradeConcessions(
+    ctx.nextNations,
+    ctx.nextWars,
+    nextTick,
+    playerNationId
+  );
+  if (concessionPrune.changedNations.length > 0) {
+    for (const item of concessionPrune.changedNations) {
+      const target = ctx.nextNations[item.nationId];
+      if (target) {
+        ctx.writeNation(item.nationId, {
+          ...target,
+          tradeConcessions: item.nextConcessions,
+        });
+      }
+    }
+    for (const msg of concessionPrune.playerToasts) {
+      ctx.toasts.push(msg);
     }
   }
 

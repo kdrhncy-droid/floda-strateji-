@@ -159,7 +159,7 @@ export function handleRelationsAndAccessAction(
     if (lockUntil > tick && lockedByTarget) {
       const remDays = Math.max(1, lockUntil - tick);
       return {
-        toast: `${target.name} sizinle ilişkilerini düşürdüğü için ${remDays} gün boyunca İlişki Geliştir kapalı (Hediye göndererek yumuşatabilirsiniz).`,
+        toast: `${target.name} ile diplomatik gerilim nedeniyle ${remDays} gün boyunca normal elçi kapalı (Hediye göndererek yumuşatabilirsiniz).`,
       };
     }
     if (currentRel.score >= 100) {

@@ -45,6 +45,22 @@ export function loadGameSettings(): GameSettings {
         typeof parsed.autoOpenAnnualNewspaper === 'boolean'
           ? parsed.autoOpenAnnualNewspaper
           : DEFAULT_GAME_SETTINGS.autoOpenAnnualNewspaper,
+      compactSingleTopBarEnabled:
+        typeof parsed.compactSingleTopBarEnabled === 'boolean'
+          ? parsed.compactSingleTopBarEnabled
+          : DEFAULT_GAME_SETTINGS.compactSingleTopBarEnabled,
+      map25DSoldiersEnabled:
+        typeof parsed.map25DSoldiersEnabled === 'boolean'
+          ? parsed.map25DSoldiersEnabled
+          : DEFAULT_GAME_SETTINGS.map25DSoldiersEnabled,
+      map25DCapitalsEnabled:
+        typeof parsed.map25DCapitalsEnabled === 'boolean'
+          ? parsed.map25DCapitalsEnabled
+          : DEFAULT_GAME_SETTINGS.map25DCapitalsEnabled,
+      showLiveEventTicker:
+        typeof parsed.showLiveEventTicker === 'boolean'
+          ? parsed.showLiveEventTicker
+          : DEFAULT_GAME_SETTINGS.showLiveEventTicker,
     };
   } catch {
     return DEFAULT_GAME_SETTINGS;

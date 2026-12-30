@@ -264,15 +264,10 @@ export function buildImperialParchmentAlerts(
     isEnemyWarJustificationStillActive(activeEnemyWarJustificationAlert.attackerNationId, playerNationId, tick, nations, relations, wars)
   ) {
     seenEnemyAttackerIds.add(activeEnemyWarJustificationAlert.attackerNationId);
-    const remainingDays = Math.max(
-      1,
-      activeEnemyWarJustificationAlert.readyTick - tick
-    );
+    const remainingDays = Math.max(1, activeEnemyWarJustificationAlert.readyTick - tick);
     items.push({
       id: `enemy-just-alert:${activeEnemyWarJustificationAlert.attackerNationId}`,
-      category: 'URGENT',
-      kind: 'ENEMY_WAR_JUSTIFICATION',
-      urgent: true,
+      category: 'URGENT', kind: 'ENEMY_WAR_JUSTIFICATION', urgent: true,
       title: `${cleanNationName(activeEnemyWarJustificationAlert.attackerNationName)} Savaş Sebebi Hazırlıyor`,
       subtitle: 'Sınır savunmasını güçlendirin veya diplomasi ile saldırmazlık sağlayın.',
       meta: `~${remainingDays} gün`,
@@ -290,49 +285,28 @@ export function buildImperialParchmentAlerts(
     if (!attacker) continue;
     const remainingDays = Math.max(1, just.readyTick - tick);
     items.push({
-      id: `enemy-just:${just.id}`,
-      category: 'URGENT',
-      kind: 'ENEMY_WAR_JUSTIFICATION',
-      urgent: true,
+      id: `enemy-just:${just.id}`, category: 'URGENT', kind: 'ENEMY_WAR_JUSTIFICATION', urgent: true,
       title: `${cleanNationName(attacker.name)} Savaş Hazırlığında`,
       subtitle: 'Devletimize karşı savaş sebebi araştırması sürüyor.',
-      meta: `~${remainingDays} gün`,
-      flagNationId: attacker.id,
-      nationId: attacker.id,
-      incidentTick: just.startedTick,
+      meta: `~${remainingDays} gün`, flagNationId: attacker.id, nationId: attacker.id, incidentTick: just.startedTick,
     });
   }
 
   const validOffers = incomingOffers.filter(
-    (o) =>
-      Boolean(nations[o.fromNationId]) &&
-      !nations[o.fromNationId].isEliminated &&
-      o.expiresTick > tick &&
-      (o.createdTick === undefined || tick - o.createdTick <= 23)
+    (o) => Boolean(nations[o.fromNationId]) && !nations[o.fromNationId].isEliminated && o.expiresTick > tick && (o.createdTick === undefined || tick - o.createdTick <= 23)
   );
   for (const offer of validOffers) {
     const sender = nations[offer.fromNationId];
     if (!sender) continue;
     const remainingDays = Math.max(1, offer.expiresTick - tick);
-    const isCallToArms =
-      offer.kind === 'CALL_TO_ARMS_DEFENSIVE' ||
-      offer.kind === 'CALL_TO_ARMS_OFFENSIVE';
-    const goldSuffix =
-      (offer.kind === 'TRIBUTE_GIFT' || offer.kind === 'MILITARY_ACCESS') &&
-      offer.goldGift
-        ? ` (+${offer.goldGift.toLocaleString('tr-TR')} Altın)`
-        : '';
+    const isCallToArms = offer.kind === 'CALL_TO_ARMS_DEFENSIVE' || offer.kind === 'CALL_TO_ARMS_OFFENSIVE';
+    const goldSuffix = (offer.kind === 'TRIBUTE_GIFT' || offer.kind === 'MILITARY_ACCESS') && offer.goldGift
+      ? ` (+${offer.goldGift.toLocaleString('tr-TR')} Altın)` : '';
     items.push({
-      id: `offer:${offer.id}`,
-      category: 'DIPLOMACY',
-      kind: 'DIPLOMATIC_OFFER',
-      urgent: isCallToArms,
+      id: `offer:${offer.id}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_OFFER', urgent: isCallToArms,
       title: `${cleanNationName(sender.name)} · ${OFFER_KIND_LABEL[offer.kind]}`,
-      subtitle: `${offer.message}${goldSuffix}`,
-      meta: `${remainingDays} gün`,
-      flagNationId: sender.id,
-      nationId: sender.id,
-      offer,
+      subtitle: `${offer.message}${goldSuffix}`, meta: `${remainingDays} gün`,
+      flagNationId: sender.id, nationId: sender.id, offer,
     });
   }
 
@@ -350,15 +324,24 @@ export function buildImperialParchmentAlerts(
     if (dismissedAt !== undefined && event.tick <= dismissedAt + 60) continue;
     if (!isDiplomaticIncidentStillActive(actor.id, playerNationId, relations, wars)) continue;
     const rel = lookupPairRelation(relations, playerNationId, actor.id);
+    const lockUntil = rel?.improveLockedUntilTick ?? 0;
+    const lockedByActor = !rel?.improveLockedByNationId || rel.improveLockedByNationId === actor.id;
+    const lockRemDays = lockedByActor && lockUntil > tick ? Math.max(1, lockUntil - tick) : 0;
+    const dmgRemDays = rel?.aiDamageRelationsUntilTick && rel.aiDamageRelationsUntilTick > tick
+      ? Math.max(1, rel.aiDamageRelationsUntilTick - tick) : 0;
     const deltaText = typeof incident.relationDelta === 'number'
-      ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
-      : '';
+      ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. ` : '';
+    const detailText = incident.kind === 'INSULT'
+      ? (lockRemDays > 0
+        ? `Bu devlet diplomatik bir hakaret notası gönderdi. Normal elçi ${lockRemDays} gün kapalı; diplomasi ekranından hediye gönderebilir veya karşılık verebilirsiniz.`
+        : 'Bu devlet diplomatik bir hakaret notası gönderdi. İlişkileri onarmak veya karşılık vermek için diplomasi ekranını açabilirsiniz.')
+      : (dmgRemDays > 0
+        ? `Bu devlet ${dmgRemDays} gün boyunca ilişkileri düşürmeye devam edecek. Karşı elçi göndererek (+İlişki) dengeleyebilir veya görmezden gelebilirsiniz.`
+        : 'Devletimizle diplomatik ilişkilerini düşürmeye başladı. İlişkileri geliştirmek için diplomasi ekranını açabilir veya görmezden gelebilirsiniz.');
     incidentAlerts.push({
       id: `incident:${key}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT',
       title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} sizinle ilişkilerini düşürmeye başladı`,
-      subtitle: deltaText + (incident.kind === 'INSULT'
-        ? 'Bu devlet diplomatik bir hakaret notası gönderdi. İlişkileri onarmak için diplomasi açabilir ya da görmezden gelebilirsiniz.'
-        : 'Devletimizle diplomatik ilişkilerini düşürmeye başladı. İlişkileri geliştirmek için diplomasi ekranını açabilir veya görmezden gelebilirsiniz.'),
+      subtitle: deltaText + detailText,
       meta: rel ? `İlişki ${rel.score > 0 ? '+' : ''}${rel.score}` : undefined,
       flagNationId: actor.id, nationId: actor.id, incidentTick: event.tick,
     });

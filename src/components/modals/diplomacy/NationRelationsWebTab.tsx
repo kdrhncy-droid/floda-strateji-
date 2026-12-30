@@ -286,6 +286,14 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
         : '';
     bilateralTreaties.push(`Kara Geçişi${rem}`);
   }
+  if (playerRel?.hasMilitaryBase) {
+    const rem =
+      typeof playerRel.militaryBaseExpiresAtTick === 'number' &&
+      playerRel.militaryBaseExpiresAtTick > tick
+        ? ` (${formatRemainingDurationShort(playerRel.militaryBaseExpiresAtTick - tick)})`
+        : '';
+    bilateralTreaties.push(`Askerî Üs${rem}`);
+  }
   if (playerRel?.truceUntilTick && playerRel.truceUntilTick > tick) {
     bilateralTreaties.push(`Ateşkes (${playerRel.truceUntilTick - tick} gün)`);
   }

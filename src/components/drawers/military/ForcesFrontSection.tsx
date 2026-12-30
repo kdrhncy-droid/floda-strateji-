@@ -14,6 +14,7 @@ import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import { NationalSupplyCapacityProfile } from "../../../engine/nationalSupplyEngine";
 import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
+import { OneClickFrontlineCard } from "./OneClickFrontlineCard";
 
 export interface ForcesFrontSectionProps {
   playerNation: Nation;
@@ -84,6 +85,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
           onOpenLogisticsInvestment={onOpenLogisticsInvestment}
         />
       )}
+      <OneClickFrontlineCard onDispatched={onClose} />
       {/* Header Action Strip + YZ Commander */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-6 rounded-2xl bg-[#14100c] border border-[#caa15a]/40 p-3.5 flex flex-wrap items-center justify-between gap-2">

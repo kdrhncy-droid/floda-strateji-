@@ -5,6 +5,7 @@ import {
   getArmyGenerationInfo,
   getNationModernizedTier,
 } from '../../data/world2026Data';
+import { ArmyMiniSixCardStrip } from './ArmyMiniSixCardStrip';
 import { computeVisibleTerritoryIds } from '../../engine/fogOfWarEngine';
 import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
 import {
@@ -671,7 +672,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
           </button>
         </div>
 
-        {/* Visual Land Army Unit Composition Strip (Infantry / Cavalry-Armor / Siege-Artillery) */}
+        {/* Illustrated 6-Slot Battlefield Unit Composition Deck */}
         {hasIntel && (() => {
           const activeArmyUnits =
             !isPlayerOwned && playerStationedArmy
@@ -687,76 +688,15 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               ? nations[playerNationId] || owner
               : owner;
           const activeModTier = getNationModernizedTier(activeArmyOwner);
-          const activeGen = getArmyGenerationInfo(gameMode, activeModTier);
-          const infCount = Math.max(
-            0,
-            activeArmyUnits?.infantry ?? activeTotalTroops
-          );
-          const armCount = Math.max(0, activeArmyUnits?.armor ?? 0);
-          const airCount = Math.max(0, activeArmyUnits?.airDrone ?? 0);
-          const unitCards: Array<{
-            unitType: UnitType;
-            testKey: string;
-            shortName: string;
-            fullName: string;
-            count: number;
-          }> = [
-            {
-              unitType: 'infantry',
-              testKey: 'infantry',
-              shortName: activeGen.infantryShort,
-              fullName: activeGen.infantryName,
-              count: infCount,
-            },
-            {
-              unitType: 'armor',
-              testKey: 'armor',
-              shortName: activeGen.armorShort,
-              fullName: activeGen.armorName,
-              count: armCount,
-            },
-            {
-              unitType: 'airDrone',
-              testKey: 'air_drone',
-              shortName: activeGen.airArtilleryShort,
-              fullName: activeGen.airArtilleryName,
-              count: airCount,
-            },
-          ];
           return (
-            <div
-              data-testid="province-army-composition-strip"
-              className="grid grid-cols-3 gap-1.5 pt-0.5"
-            >
-              {unitCards.map((u) => (
-                <div
-                  key={u.unitType}
-                  data-testid={`province-unit-card-${u.testKey}`}
-                  title={`${u.fullName} (Sv.${activeModTier + 1}): ${u.count.toLocaleString('tr-TR')} Asker`}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#19130e]/95 border border-[#caa15a]/35"
-                >
-                  <UnitEraArtworkThumb
-                    gameMode={gameMode}
-                    unitType={u.unitType}
-                    tier={activeModTier}
-                    className="w-7 h-7 rounded-lg shrink-0"
-                  />
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[9.5px] font-bold text-[#d8cbb5] truncate">
-                        {u.shortName}
-                      </span>
-                      <span className="text-[8.5px] font-mono-num font-bold text-[#caa15a] shrink-0">
-                        Sv.{activeModTier + 1}
-                      </span>
-                    </div>
-                    <div className="text-[11px] font-mono-num font-extrabold text-[#faf3e3] truncate">
-                      {formatTroopsShort(u.count)}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ArmyMiniSixCardStrip
+              units={activeArmyUnits}
+              totalTroops={activeTotalTroops}
+              gameMode={gameMode}
+              tier={activeModTier}
+              containerTestId="province-army-composition-strip"
+              testIdPrefix="province-unit-card"
+            />
           );
         })()}
 

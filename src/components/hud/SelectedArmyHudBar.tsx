@@ -8,20 +8,18 @@ import {
   GameModeId,
   Nation,
   Territory,
-  UnitType,
 } from '../../types/game';
-import { getArmyGenerationInfo, getNationModernizedTier } from '../../data/world2026Data';
-import { LAND_UNIT_CATALOG, getLandUnitStats } from '../../data/landUnitCatalog';
+import { getNationModernizedTier } from '../../data/world2026Data';
 import { computeArmyCombatQualityProfile } from '../../engine/core/combatAndNavalCalc';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
+import { ArmyMiniSixCardStrip } from './ArmyMiniSixCardStrip';
 import {
   cleanNationName,
   formatTroopsShort,
 } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import {
-  ORDERED_UNIT_TYPES,
   resolvePrimaryUnitType,
   resolveSelectedArmyViewModel,
   type InspectedLandArmy,
@@ -105,29 +103,6 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
   const powerMultLabel = `×${combatQuality.totalQualityMultiplier.toFixed(2)}`;
   const techMultLabel = `×${combatQuality.techMultiplier.toFixed(2)}`;
 
-  const armyGen = getArmyGenerationInfo(gameMode, tier);
-  const shortUnitLabelByType: Partial<Record<UnitType, string>> = {
-    infantry: armyGen.infantryShort,
-    armor: armyGen.armorShort,
-    airDrone: armyGen.airArtilleryShort,
-  };
-
-  const unitBreakdown = ORDERED_UNIT_TYPES.map((ut) => {
-    const count = Math.max(0, Math.round(armyView.units?.[ut] || 0));
-    if (count <= 0) return null;
-    const def = LAND_UNIT_CATALOG.find((u) => u.id === ut);
-    const stats = getLandUnitStats(ut, tier, gameMode);
-    return {
-      id: ut,
-      shortName: shortUnitLabelByType[ut] || stats.name || def?.era2026.name || ut,
-      name: stats.name || def?.era2026.name || ut,
-      count,
-    };
-  }).filter(
-    (x): x is { id: UnitType; shortName: string; name: string; count: number } =>
-      Boolean(x)
-  );
-
   const moraleColor =
     armyView.moralePct >= 75
       ? 'text-emerald-300'
@@ -170,7 +145,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
   return (
     <div
       data-testid="selected-army-hud-bar"
-      className="hud-province-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[468px] sm:max-w-[calc(100vw-8rem)] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/60 shadow-2xl px-3 py-2 flex flex-col gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5"
+      className="hud-province-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[492px] sm:max-w-[calc(100vw-8rem)] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/60 shadow-2xl px-3 py-2 flex flex-col gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5"
     >
       {(isOrderActive || redirectOrderActive) && (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#241c13] border border-[#e0b86e]/60 text-[11px]">
@@ -362,35 +337,13 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
         </div>
       </div>
 
-      {/* Compact Unit Composition Strip */}
-      {unitBreakdown.length > 0 && (
-        <div
-          data-testid="selected-army-units-list"
-          className="grid grid-cols-3 gap-1.5"
-        >
-          {unitBreakdown.map((u) => (
-            <div
-              key={u.id}
-              title={`${u.name}: ${u.count.toLocaleString('tr-TR')} Asker`}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#1b1510]/90 border border-[#caa15a]/25 min-w-0"
-            >
-              <UnitEraArtworkThumb
-                unitType={u.id}
-                gameMode={gameMode}
-                tier={tier}
-                className="w-5 h-5 rounded shrink-0"
-                alt={u.name}
-              />
-              <span className="text-[10px] font-semibold text-[#d8cbb5] truncate">
-                {u.shortName}
-              </span>
-              <span className="ml-auto text-[10px] font-mono-num tabular-nums font-extrabold text-[#f3d285] shrink-0">
-                {formatTroopsShort(u.count)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Illustrated 6-Slot Battlefield Unit Composition Deck */}
+      <ArmyMiniSixCardStrip
+        units={armyView.units}
+        totalTroops={armyView.troops}
+        gameMode={gameMode}
+        tier={tier}
+      />
 
       {/* Clean Focused Actions */}
       <div className="hud-province-actions flex items-center gap-1.5 shrink-0 flex-wrap">

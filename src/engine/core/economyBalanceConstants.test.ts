@@ -30,9 +30,11 @@ test('computeEmpireEconomyScale monotonically decreases with empire size above 2
   const s5 = computeEmpireEconomyScale(5);
   const s10 = computeEmpireEconomyScale(10);
   const s25 = computeEmpireEconomyScale(25);
+  const s60 = computeEmpireEconomyScale(60);
   const s300 = computeEmpireEconomyScale(300);
-  assert.ok(s5 < 1 && s5 > s10 && s10 > s25 && s25 >= s300, 'scale should decrease with larger empires until floor');
-  assert.equal(s300, 0.13, 'scale should settle at the large-empire floor');
+  assert.ok(s5 < 1 && s5 > s10 && s10 > s25 && s25 >= s60, 'scale should decrease with larger empires up to mega-empire knee');
+  assert.equal(s60, 0.13, 'mid-large empires keep the 0.13 Day-1 calibrated plateau');
+  assert.ok(s300 < 0.13 && s300 >= 0.06, `mega-empires (300 provs) must taper below 0.13 down to 0.06 floor (got ${s300})`);
 });
 
 test('rebalanced scenarios keep major powers solvent WITH starting fleets while curbing 1934 Turkey early snowball', () => {

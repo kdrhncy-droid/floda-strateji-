@@ -23,6 +23,8 @@ import { buildWarEnemySet, resolveEffectiveMapZoomVisibility } from '../map/labe
 import { bindCanvasContextRecovery } from '../map/canvasContextRecovery';
 import { clearFlagSpriteCache } from '../map/flagSpriteCache';
 import { hasVisibleCombatEffects, renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
+import { renderFortificationChainLayer } from '../map/fortificationChainRenderer';
+import { renderMap25DFiguresLayer } from '../map/soldier25dRenderer';
 import {
   computeNationCapitalFlagLayouts,
   computeNationRealmLabelLayouts,
@@ -120,7 +122,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   smoothArmyAnimations = true,
   seasonalSnowEnabled = true,
   borderGlowEnabled = true,
-  oceanSunGlintEnabled = true,
+  oceanSunGlintEnabled = true, map25DSoldiersEnabled = true, map25DCapitalsEnabled = true,
   fogOfWarEnabled = true,
   speed = 1,
   tick = 0,
@@ -903,13 +905,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             labelThresholdsOverride: labelThresholds,
           });
         }
-        renderArmyMovementsLayer({
-          ctx, transform: wt, territories, nations, relations, wars, seaArmies,
-          movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId,
-          projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
-          minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-          interpolatedProgress, animPhaseOverride, theaterContext, classifiedBorders,
-        });
+        if (!timelapseMode) renderFortificationChainLayer({ ctx, width, height, transform: wt, territories, wars, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds, minFortZoom: frameArmyThresholds.playerArmyMinZoom });
+        renderArmyMovementsLayer({ ctx, transform: wt, territories, nations, relations, wars, seaArmies, movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds, minArmyZoom: frameArmyThresholds.playerArmyMinZoom, interpolatedProgress, animPhaseOverride, theaterContext, classifiedBorders, gameMode: gameMode || 'EMPIRES_1440', nowMs: frameNowMs, speed, smoothArmyAnimations, show25DSoldiers: map25DSoldiersEnabled && !timelapseMode, onAssetReady: () => setViewportRevision((v) => v + 1) });
         renderSeaArmiesLayer({
           ctx, width, height, transform: wt, seaArmies, territories, nations, relations,
           wars, projection, playerNationId, selectedSeaArmyId, fogOfWarEnabled, visibleTerritoryIds,
@@ -945,46 +942,23 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       }
       if (labelsReadyRef.current && labelsTransformRef.current) {
         const lt = labelsTransformRef.current;
-        if (
-          lt.k === frameTransform.k &&
-          lt.x === frameTransform.x &&
-          lt.y === frameTransform.y
-        ) {
+        if (lt.k === frameTransform.k && lt.x === frameTransform.x && lt.y === frameTransform.y) {
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.drawImage(
-            labelsCanvas,
-            Math.round(baseOverscan * dpr),
-            Math.round(baseOverscan * dpr),
-            pixelW,
-            pixelH,
-            0,
-            0,
-            pixelW,
-            pixelH
-          );
+          ctx.drawImage(labelsCanvas, Math.round(baseOverscan * dpr), Math.round(baseOverscan * dpr), pixelW, pixelH, 0, 0, pixelW, pixelH);
           ctx.restore();
         } else if (!useAtlasNow || needsAtlasOverlayLabels) {
-          const rect = computeOverscanCanvasOffsetRect(
-            lt,
-            frameTransform,
-            width,
-            height,
-            baseOverscan
-          );
+          const rect = computeOverscanCanvasOffsetRect(lt, frameTransform, width, height, baseOverscan);
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = isInteracting ? 'medium' : 'high';
-          ctx.drawImage(
-            labelsCanvas,
-            0,
-            0,
-            basePixelW,
-            basePixelH,
-            rect.offsetX,
-            rect.offsetY,
-            rect.scaledW,
-            rect.scaledH
-          );
+          ctx.drawImage(labelsCanvas, 0, 0, basePixelW, basePixelH, rect.offsetX, rect.offsetY, rect.scaledW, rect.scaledH);
+        }
+      }
+
+      if (!timelapseMode && (map25DSoldiersEnabled || map25DCapitalsEnabled)) {
+        const on25dReady = () => setViewportRevision((v) => v + 1);
+        for (const wt of wrapTransforms) {
+          renderMap25DFiguresLayer({ ctx, width, height, transform: wt, territories, nations, relations, wars, battles, projection, gameMode: gameMode || 'EMPIRES_1440', playerNationId, selectedTerritoryId, fogOfWarEnabled, visibleTerritoryIds, minArmyZoom: frameArmyThresholds.playerArmyMinZoom, nowMs: frameNowMs, speed, smoothArmyAnimations, show25DSoldiers: map25DSoldiersEnabled, show25DCapitals: map25DCapitalsEnabled, theaterContext, onAssetReady: on25dReady });
         }
       }
 
@@ -1024,7 +998,11 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       playerNationId, fogOfWarEnabled, visibleTerritoryIds, theaterContext, besiegedTerritories,
     });
 
-    if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall || hasActiveCombatVfx) {
+    const hasIdle25DSoldiers =
+      !timelapseMode && map25DSoldiersEnabled && smoothArmyAnimations &&
+      graphicsQuality !== 'LOW' && transform.k >= frameArmyThresholds.playerArmyMinZoom;
+
+    if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall || hasActiveCombatVfx || hasIdle25DSoldiers) {
       let rafId = 0;
       let lastDrawTs = performance.now();
       const step = (ts: number) => {
@@ -1036,7 +1014,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           lastDrawTs = ts;
           drawCompositeFrame(transformRef.current, isInteractingRef.current, ts, stillPulsing);
         }
-        if (hasSmoothMarch || stillPulsing || hasActiveCombatVfx || hasActiveSnowfall) {
+        if (hasSmoothMarch || stillPulsing || hasActiveCombatVfx || hasActiveSnowfall || hasIdle25DSoldiers) {
           rafId = window.requestAnimationFrame(step);
         }
       };
@@ -1065,7 +1043,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     seaArmies,
     navalFleets,
     navalBattles,
-    oceanSunGlintEnabled,
+    oceanSunGlintEnabled, map25DSoldiersEnabled, map25DCapitalsEnabled,
     seasonalSnowEnabled,
     selectedArmyStackId,
     selectedMovementId,

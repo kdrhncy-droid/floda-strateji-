@@ -36,6 +36,8 @@ export interface WorldMapCanvasProps {
   seasonalSnowEnabled?: boolean;
   borderGlowEnabled?: boolean;
   oceanSunGlintEnabled?: boolean;
+  map25DSoldiersEnabled?: boolean;
+  map25DCapitalsEnabled?: boolean;
   fogOfWarEnabled?: boolean;
   speed?: SpeedLevel;
   tick?: number;

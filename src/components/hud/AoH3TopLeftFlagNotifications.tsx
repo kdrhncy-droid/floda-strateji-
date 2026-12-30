@@ -5,10 +5,8 @@ import {
   MapPin,
   X,
 } from 'lucide-react';
-import {
-  AoH3PaintedEmblem,
-  type AoH3PaintedEmblemId,
-} from '../common/AoH3PaintedEmblem';
+import type { AoH3PaintedEmblemId } from '../common/AoH3PaintedEmblem';
+import { CrispHudBadge, mapEmblemIdToCrispBadgeId } from '../common/CrispHudBadge';
 import { ensureNationRulerState } from '../../engine/dynastyAndSuccessionEngine';
 import { formatGameDate } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
@@ -252,6 +250,19 @@ export const AoH3TopLeftFlagNotifications: React.FC<
       )
     : undefined;
   const relationScore = Math.round(relationObj?.score ?? 0);
+  const improveLockUntil = relationObj?.improveLockedUntilTick ?? 0;
+  const lockedBySender =
+    !relationObj?.improveLockedByNationId ||
+    relationObj.improveLockedByNationId === senderNation?.id;
+  const improveLockRemDays =
+    lockedBySender && improveLockUntil > tick
+      ? Math.max(1, improveLockUntil - tick)
+      : 0;
+  const aiDamageRemDays =
+    relationObj?.aiDamageRelationsUntilTick &&
+    relationObj.aiDamageRelationsUntilTick > tick
+      ? Math.max(1, relationObj.aiDamageRelationsUntilTick - tick)
+      : 0;
 
   const senderProvs = senderNation
     ? provinceCountByNation[senderNation.id] || 0
@@ -339,18 +350,14 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                 />
               </div>
 
-              {/* Floating Diplomatic Action Emblem */}
-              <span
-                className={`rounded-[5px] p-[1px] border shadow-[0_2px_6px_rgba(0,0,0,0.85)] flex items-center justify-center ${
-                  isHostile
-                    ? 'bg-rose-950/85 border-rose-400/85'
-                    : isGift
-                    ? 'bg-emerald-950/85 border-emerald-400/85'
-                    : 'bg-[#1c150e]/85 border-[#e0b86e]/85'
+              {/* Floating Crisp Diplomatic Action Badge */}
+              <CrispHudBadge
+                id={mapEmblemIdToCrispBadgeId(emblemId)}
+                size="xs"
+                className={`shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                  isGift ? '!border-emerald-400/85' : ''
                 }`}
-              >
-                <AoH3PaintedEmblem id={emblemId} size="xs" />
-              </span>
+              />
             </button>
           );
         })}
@@ -373,8 +380,8 @@ export const AoH3TopLeftFlagNotifications: React.FC<
             {/* Top Header Bar */}
             <div className="px-3 sm:px-3.5 py-2 [@media(max-height:540px)]:py-1.5 bg-gradient-to-r from-[#2e1a1e] via-[#3c2026] to-[#26171b] border-b border-[#634b3a] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <AoH3PaintedEmblem
-                  id={getFlagAlertEmblemId(activeAlert)}
+                <CrispHudBadge
+                  id={mapEmblemIdToCrispBadgeId(getFlagAlertEmblemId(activeAlert))}
                   size="sm"
                 />
                 <h3 className="text-xs sm:text-sm font-extrabold text-[#faf3e3] leading-snug break-words">
@@ -415,7 +422,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   width={30}
                   height={20}
                 />
-                <AoH3PaintedEmblem id="notif_scroll" size="xs" />
+                <CrispHudBadge id="scroll" size="xs" />
                 <NationFlagCanvasBadge
                   nationId={ensuredPlayer.id}
                   flagCode={ensuredPlayer.flagCode}
@@ -521,9 +528,19 @@ export const AoH3TopLeftFlagNotifications: React.FC<
               {/* Full-Width Message Box — zero line-clamp clipping in portrait or landscape */}
               <div
                 data-testid="aoh3-diplomatic-modal-message"
-                className="px-3 py-2 rounded-lg bg-[#121118]/90 border border-[#2f2924] text-xs sm:text-[12.5px] text-[#e5dac6] text-center leading-relaxed break-words"
+                className="px-3 py-2 rounded-lg bg-[#121118]/90 border border-[#2f2924] text-xs sm:text-[12.5px] text-[#e5dac6] text-center leading-relaxed break-words space-y-1"
               >
-                {activeAlert.subtitle}
+                <div>{activeAlert.subtitle}</div>
+                {activeAlert.kind === 'DIPLOMATIC_INCIDENT' && aiDamageRemDays > 0 && (
+                  <div className="text-[11px] font-semibold text-amber-300">
+                    Aktif ilişki düşürme ({aiDamageRemDays} gün kaldı) · Karşı elçi (+İlişki) açık
+                  </div>
+                )}
+                {activeAlert.kind === 'DIPLOMATIC_INCIDENT' && improveLockRemDays > 0 && (
+                  <div className="text-[11px] font-semibold text-rose-300">
+                    Hakaret soğuması: Normal elçi {improveLockRemDays} gün kapalı · Hediye gönderebilir veya yanıt verebilirsiniz
+                  </div>
+                )}
               </div>
             </div>
 
@@ -612,7 +629,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                     }}
                     className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] cursor-pointer"
                   >
-                    İlişkileri Geliştir
+                    {improveLockRemDays > 0 ? 'Diplomasiyi Aç' : 'İlişkileri Geliştir'}
                   </button>
                 </>
               )}

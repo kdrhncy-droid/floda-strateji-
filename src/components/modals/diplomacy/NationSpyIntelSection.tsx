@@ -1,11 +1,20 @@
 import React from 'react';
-import { Eye, EyeOff, ShieldAlert, Swords, Coins, Compass, Users } from 'lucide-react';
+import { Eye, EyeOff, Flame, ShieldAlert, Swords, Coins, Compass, Users } from 'lucide-react';
 import {
   buildTargetNationIntelDossier,
   SPY_DAILY_UPKEEP_GOLD,
   SPY_DEPLOY_DP_COST,
   SPY_DEPLOY_GOLD_COST,
 } from '../../../engine/espionageIntelEngine';
+import {
+  INCITE_REBEL_AGITATION_GAIN,
+  INCITE_REBEL_DP_COST,
+  INCITE_REBEL_GOLD_COST,
+  INCITE_REBEL_MIN_SPY_PROGRESS,
+  INCITE_REBEL_PROGRESS_COST,
+  evaluateInciteRebellionReadiness,
+} from '../../../engine/espionageRebellionEngine';
+import { getOrCreateRelation } from '../../../engine/core/diplomacyHelpers';
 import { formatNumber, formatTroopsShort } from '../../../utils/formatters';
 import { DiplomaticActionType } from '../../drawers/drawerTypes';
 import { useGameStore } from '../../../store/useGameStore';
@@ -81,9 +90,9 @@ export const NationSpyIntelSection: React.FC<NationSpyIntelSectionProps> = ({
       className="pt-2.5 border-t border-[#c89d54]/20 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Eye className="w-4 h-4 text-[#e0b86e]" />
-          <div>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Eye className="w-4 h-4 text-[#e0b86e] shrink-0" />
+          <div className="min-w-0">
             <div className="text-[11px] font-extrabold text-[#f3ead7] tracking-wide">
               Casusluk &amp; İstihbarat Ağı
             </div>
@@ -295,6 +304,61 @@ export const NationSpyIntelSection: React.FC<NationSpyIntelSectionProps> = ({
               )}
             </div>
           )}
+
+          {/* Balanced Covert Operation: Incite Rebellion */}
+          {playerNation && (() => {
+            const pairRel = getOrCreateRelation(relations, playerNationId, targetNation.id);
+            const readiness = evaluateInciteRebellionReadiness({
+              actor: playerNation,
+              target: targetNation,
+              rel: pairRel,
+              territories,
+              tick,
+            });
+            const targetProv = readiness.target?.province;
+            const isUprising = readiness.target?.mode === 'UPRISING';
+            return (
+              <div
+                data-testid="spy-incite-rebellion-panel"
+                className="rounded-lg bg-[#1d1411] border border-amber-500/30 p-2 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-amber-200">
+                    <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Gizli Operasyon: İsyan Kışkırt</span>
+                  </div>
+                  <div className="text-[9.5px] text-[#cbbd9f] leading-snug">
+                    {readiness.ready && targetProv ? (
+                      <>
+                        Hedef: <strong className="text-[#faf3e3]">{targetProv.name}</strong> (Huzursuzluk %{Math.round(targetProv.unrest || 0)}) ·{' '}
+                        <span className={isUprising ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold'}>
+                          {isUprising ? 'Silahlı Ayaklanma' : `Huzursuzluk +${INCITE_REBEL_AGITATION_GAIN}`}
+                        </span>{' '}
+                        · -{INCITE_REBEL_PROGRESS_COST}% sızma
+                      </>
+                    ) : (
+                      <span>{readiness.reason}</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid={`diplo-incite-rebellion-${targetNation.id}`}
+                  disabled={!readiness.ready}
+                  onClick={() => onDiplomaticAction(targetNation.id, 'INCITE_REBELLION')}
+                  title={`En az %${INCITE_REBEL_MIN_SPY_PROGRESS} sızma · ${INCITE_REBEL_GOLD_COST} Altın · ${INCITE_REBEL_DP_COST} DP · %35 ifşa riski · 180 gün bekleme`}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg border text-[10.5px] font-extrabold flex items-center gap-1.5 shrink-0 transition-colors ${
+                    readiness.ready
+                      ? 'bg-[#361c16] hover:bg-[#49241b] border-amber-400/60 text-amber-100 cursor-pointer'
+                      : 'bg-[#17120e] border-[#3a2f22] text-[#7c705e] cursor-not-allowed opacity-70'
+                  }`}
+                >
+                  <Flame className="w-3 h-3" />
+                  <span>Kışkırt ({INCITE_REBEL_GOLD_COST}A · {INCITE_REBEL_DP_COST} DP)</span>
+                </button>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

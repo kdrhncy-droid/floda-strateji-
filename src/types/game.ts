@@ -1,5 +1,6 @@
-import type { EpidemicPolicy, NationLoan, NationStrategyFields, SpyNetworkState } from './economy';
+import type { EpidemicPolicy, NationLoan, NationStrategyFields, ResourceType, SpyNetworkState } from './economy';
 import type { UnitComposition, UnitType } from './navalAndAidTypes';
+export type { ResourceType };
 export * from './navalAndAidTypes';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
@@ -72,26 +73,6 @@ export type IdeologyId =
   | 'SOCIALIST'
   | 'MILITARY_JUNTA'
   | 'TECHNO_CORPORATISM';
-
-export type ResourceType =
-  | 'KERESTE'
-  | 'SIGIR'
-  | 'PAMUK'
-  | 'TAHIL'
-  | 'DEMIR_CELIK'
-  | 'ALTIN'
-  | 'PETROL'
-  | 'DOGALGAZ'
-  | 'TICARET_BOGAZI'
-  | 'FINANS_MERKEZI'
-  | 'YARI_ILETKEN'
-  | 'NADIR_TOPRAK'
-  | 'KOMUR'
-  | 'BAKIR'
-  | 'IPEK_BAHARAT'
-  | 'ZEYTIN_MEYVE'
-  | 'BALIK_DENIZ'
-  | 'MERMER_TAS';
 
 export type BuildingType =
   | 'factory'
@@ -212,7 +193,12 @@ export interface NavalFleet {
   isRetreating?: boolean;
   /** Tick until which hostile fleets cannot re-engage this fleet after defeat/retreat */
   retreatImmunityUntilTick?: number;
+  /** Assigned portraited Naval Admiral commanding this fleet */
+  admiralId?: string;
 }
+
+import type { NavalAdmiral, RefugeePolicy } from './grandSystems';
+export type { GreatCanalId, NavalAdmiral, NavalAdmiralPortraitKey, RefugeePolicy } from './grandSystems';
 
 export interface ActiveNavalBattle {
   id: string;
@@ -951,6 +937,12 @@ export interface Nation extends NationStrategyFields {
   lastAiMercenaryTick?: number;
   /** Active intelligence-gathering spy networks keyed by targetNationId */
   spyNetworks?: Record<string, SpyNetworkState>;
+  /** Hired portraited naval admirals available to command NavalFleets */
+  hiredAdmirals?: NavalAdmiral[];
+  /** Wartime refugee reception stance: Open Doors vs Border Control */
+  refugeePolicy?: RefugeePolicy;
+  /** Cumulative civilians admitted during recent wartime refugee flows */
+  recentRefugeesReceived?: number;
   isEliminated: boolean;
 }
 
@@ -974,10 +966,22 @@ export interface DiplomaticRelation {
   militaryAccessExpiresAtTick?: number;
   /** Cooldown tick until which AI must not send another MILITARY_ACCESS request after sending or being rejected */
   militaryAccessOfferCooldownUntilTick?: number;
-  /** Tick until which normal IMPROVE relations is locked because an AI nation actively degraded/insulted relations (gifts still allowed) */
+  /** Active 5-year overseas/allied Military Base lease agreement */
+  hasMilitaryBase?: boolean;
+  /** Nation operating the active military base on the peer nation's territory */
+  militaryBaseHolderId?: string;
+  /** Expiration tick for the 5-year military base lease */
+  militaryBaseExpiresAtTick?: number;
+  /** Host province ID where the active military base is situated */
+  militaryBaseTerritoryId?: string;
+  /** Tick until which normal IMPROVE relations is locked because an AI nation sent a diplomatic insult or geopolitical breach (gifts still allowed) */
   improveLockedUntilTick?: number;
   /** Nation that triggered the temporary IMPROVE relations lock */
   improveLockedByNationId?: string;
+  /** Tick until which an AI nation is actively running a continuous Damage Relations envoy (-1 every 2 days) */
+  aiDamageRelationsUntilTick?: number;
+  /** AI nation currently running Damage Relations on this pair */
+  aiDamageRelationsActorId?: string;
   truceUntilTick: number;
 }
 
@@ -1308,13 +1312,15 @@ export type DiplomaticActionType =
   | 'MILITARY_ACCESS'
   | 'OFFER_MILITARY_ACCESS'
   | 'ULTIMATUM_MILITARY_ACCESS'
+  | 'MILITARY_BASE'
   | 'TRADE'
   | 'EMBARGO'
   | 'ULTIMATUM_VASSAL'
   | 'ANNEX_VASSAL'
   | 'DECLARE_WAR'
   | 'SEND_SPY'
-  | 'RECALL_SPY';
+  | 'RECALL_SPY'
+  | 'INCITE_REBELLION';
 
 export type PeaceDealType =
   | 'ANNEX_OCCUPIED'

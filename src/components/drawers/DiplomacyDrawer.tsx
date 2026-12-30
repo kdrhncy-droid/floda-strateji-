@@ -16,7 +16,7 @@ import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
 import { cleanNationName, formatTroopsShort } from "../../utils/formatters";
 import { Nation, Territory } from "../../types/game";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
-import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
+import { CrispHudBadge } from "../common/CrispHudBadge";
 import { HOI4_HYBRID_PROFILE_ID } from "../../data/modProfiles";
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { Hoi4DiplomacyPanel } from "../hud/hoi4/Hoi4DiplomacyPanel";
@@ -244,11 +244,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
           className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#d8cbb5]"
         >
           <span className="font-display text-xs font-bold text-[#f3ead7] flex items-center gap-1.5">
-            <AoH3PaintedEmblem
-              id="nav_diplomacy"
-              size="xs"
-              fallback={<AoH3GlyphSvg name="handshake" className="w-3.5 h-3.5 text-[#e0b86e]" />}
-            />
+            <CrispHudBadge id="improve_relations" size="xs" />
             <span>İttifak &amp; Kontenjan</span>
           </span>
           <DiplomaticCapacityStrip capacity={playerCapacity} />
@@ -311,12 +307,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                     }}
                     className="min-h-[32px] px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] text-[10.5px] font-extrabold shadow flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
-                    <AoH3PaintedEmblem
-                      id="war"
-                      size="2xs"
-                      className="border-[#14100c]/40"
-                      fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3" />}
-                    />
+                    <CrispHudBadge id="war" size="2xs" inverted />
                     <span>Barış</span>
                   </button>
                 </div>
@@ -370,7 +361,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                       width={30}
                       height={20}
                     />
-                    <AoH3PaintedEmblem
+                    <CrispHudBadge
                       id={
                         kind === "OFFENSIVE"
                           ? "offensive_pact"
@@ -378,19 +369,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                           ? "vassal"
                           : "defensive_pact"
                       }
-                      size="2xs"
-                      fallback={
-                        <AoH3GlyphSvg
-                          name={
-                            kind === "OFFENSIVE"
-                              ? "sword"
-                              : kind === "VASSAL"
-                              ? "crown"
-                              : "shield"
-                          }
-                          className="w-2.5 h-2.5 text-[#e0b86e] shrink-0"
-                        />
-                      }
+                      size="xs"
                     />
                   </button>
                   {callableWar && onCallAllyToWar && (
@@ -539,25 +518,20 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] font-mono-num text-[#b8a990] flex items-center gap-1.5">
+                      <div className="text-[10.5px] font-mono-num text-[#b8a990] flex items-center gap-2 mt-0.5">
                         <span
                           data-testid={`diplo-army-${realm.id}`}
                           className="inline-flex items-center gap-1 text-[#f3ead7] font-semibold"
                         >
-                          <AoH3PaintedEmblem
-                            id="army"
-                            size="2xs"
-                            className="w-3.5 h-3.5"
-                            fallback={<AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-[#e0b86e]" />}
-                          />
+                          <CrispHudBadge id="army" size="2xs" />
                           <span>{formatTroopsShort(totalArmy)}</span>
                         </span>
-                        <span aria-hidden="true">·</span>
+                        <span className="text-[#caa15a]/35" aria-hidden="true">·</span>
                         <span
                           data-testid={`diplo-gold-${realm.id}`}
-                          className="inline-flex items-center gap-1 text-[#e0b86e]"
+                          className="inline-flex items-center gap-1 text-amber-300 font-semibold"
                         >
-                          <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0" />
+                          <CrispHudBadge id="gold" size="2xs" />
                           <span>{Math.floor(realm.treasury).toLocaleString("tr-TR")}A</span>
                         </span>
                       </div>
@@ -565,20 +539,12 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                   </div>
 
                   {/* Relation Score / War Status */}
-                  <div className="flex items-center gap-1 font-mono-num text-[11px] font-bold shrink-0">
+                  <div className="flex items-center gap-1.5 font-mono-num text-[11px] font-bold shrink-0">
                     {isPlayer ? (
-                      <AoH3PaintedEmblem
-                        id="vassal"
-                        size="2xs"
-                        fallback={<AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#e0b86e]" />}
-                      />
+                      <CrispHudBadge id="vassal" size="xs" />
                     ) : war ? (
                       <span className="text-rose-300 inline-flex items-center gap-1">
-                        <AoH3PaintedEmblem
-                          id="war"
-                          size="2xs"
-                          fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3" />}
-                        />
+                        <CrispHudBadge id="war" size="2xs" />
                         <span>
                           {(playerWarScore ?? war.attackerWarScore) > 0
                             ? `+${playerWarScore ?? war.attackerWarScore}`
@@ -587,9 +553,15 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
                         </span>
                       </span>
                     ) : rel?.allianceType === "OFFENSIVE" ? (
-                      <span className="text-emerald-400">İttifak</span>
+                      <span className="text-emerald-300 inline-flex items-center gap-1">
+                        <CrispHudBadge id="offensive_pact" size="2xs" />
+                        <span>İttifak</span>
+                      </span>
                     ) : rel?.allianceType === "DEFENSIVE" || rel?.isAllied ? (
-                      <span className="text-emerald-400">Savunma</span>
+                      <span className="text-sky-300 inline-flex items-center gap-1">
+                        <CrispHudBadge id="defensive_pact" size="2xs" />
+                        <span>Savunma</span>
+                      </span>
                     ) : (
                       <span
                         className={

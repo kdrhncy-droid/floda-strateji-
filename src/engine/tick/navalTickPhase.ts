@@ -9,6 +9,7 @@ import {
   getTotalShipCount,
   resolveNavalBattleDay,
 } from '../navalFleetEngine';
+import { computeAdmiralFleetBonuses, findFleetAdmiral } from '../admiralEngine';
 import {
   computeNationNavalBonus,
   isAtWar,
@@ -60,7 +61,8 @@ export function runNavalTickPhase(ctx: TickContext): void {
       continue;
     }
 
-    const stats = computeFleetStats(fleet, 1);
+    const admBonuses = computeAdmiralFleetBonuses(findFleetAdmiral(fleet, ctx.nextNations));
+    const stats = computeFleetStats(fleet, 1, admBonuses);
     const start = fleet.moveFromCoords || fleet.coords;
     const end = fleet.movingToCoords;
 
@@ -174,6 +176,7 @@ export function runNavalTickPhase(ctx: TickContext): void {
         },
         morale: Math.round((target.morale + fleet.morale) / 2),
         hpPct: Math.round((target.hpPct + fleet.hpPct) / 2),
+        admiralId: target.admiralId || fleet.admiralId,
         seaWaypoints: undefined,
       };
     } else {
@@ -258,22 +261,11 @@ export function runNavalTickPhase(ctx: TickContext): void {
     const defFleet = fleetMap.get(battle.defenderFleetId);
     if (!attFleet || !defFleet) continue;
 
-    const attBonus = computeNationNavalBonus(
-      battle.attackerId,
-      ctx.nextTerritories,
-      ctx.nextNations[battle.attackerId]
-    );
-    const defBonus = computeNationNavalBonus(
-      battle.defenderId,
-      ctx.nextTerritories,
-      ctx.nextNations[battle.defenderId]
-    );
-
-    const stepRes = resolveNavalBattleDay({
-      battle,
-      attNavalBonus: attBonus,
-      defNavalBonus: defBonus,
-    });
+    const attAdm = computeAdmiralFleetBonuses(findFleetAdmiral(attFleet, ctx.nextNations));
+    const defAdm = computeAdmiralFleetBonuses(findFleetAdmiral(defFleet, ctx.nextNations));
+    const attBonus = computeNationNavalBonus(battle.attackerId, ctx.nextTerritories, ctx.nextNations[battle.attackerId]) * ((attAdm.attackMult + attAdm.defenseMult) * 0.5);
+    const defBonus = computeNationNavalBonus(battle.defenderId, ctx.nextTerritories, ctx.nextNations[battle.defenderId]) * ((defAdm.attackMult + defAdm.defenseMult) * 0.5);
+    const stepRes = resolveNavalBattleDay({ battle, attNavalBonus: attBonus, defNavalBonus: defBonus });
     const nextB = stepRes.updatedBattle;
 
     // Sync live ship counts & morale back onto map fleets
@@ -423,7 +415,8 @@ export function runNavalTickPhase(ctx: TickContext): void {
     }
 
     const inBattle = activeBattleFleetIds.has(fleet.id);
-    const nextMorale = inBattle ? fleet.morale : Math.min(100, fleet.morale + (fleet.isRetreating ? 6 : 4));
+    const admRecov = computeAdmiralFleetBonuses(findFleetAdmiral(fleet, ctx.nextNations)).moraleRecoveryBonus;
+    const nextMorale = inBattle ? fleet.morale : Math.min(100, fleet.morale + (fleet.isRetreating ? 6 : 4) + admRecov);
     const nextHp = inBattle ? fleet.hpPct : Math.min(100, fleet.hpPct + 3);
     const activeImmunity =
       (fleet.retreatImmunityUntilTick ?? 0) > nextTick ? fleet.retreatImmunityUntilTick : undefined;

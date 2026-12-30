@@ -30,7 +30,7 @@ export function getNationOverviewSupplementalEmblems(
     },
     {
       key: 'tech_points',
-      emblemId: 'advantages_crest',
+      emblemId: 'tech',
       shortValue: String(unspentTechPoints),
       valueColorClass: 'text-sky-300',
       label: 'Teknoloji Puanı',

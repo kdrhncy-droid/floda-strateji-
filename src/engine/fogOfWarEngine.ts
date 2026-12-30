@@ -98,7 +98,7 @@ export function computeVisibleTerritoryIds(
       continue;
     }
     const rel = relations[relationKey(playerNationId, nId)];
-    if (rel?.isAllied || rel?.hasMilitaryAccess) {
+    if (rel?.isAllied || rel?.hasMilitaryAccess || rel?.hasMilitaryBase) {
       friendlyOwnerIds.add(nId);
     }
   }

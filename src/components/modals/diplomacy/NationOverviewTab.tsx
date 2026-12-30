@@ -6,18 +6,9 @@ import React from 'react';
 import {
   AlertTriangle,
   Anchor,
-  Bot,
-  Coins,
-  Compass,
-  Crown,
   Flame,
-  Handshake,
-  MapPin,
-  Shield,
   Swords,
-  Timer,
   TrendingDown,
-  UserMinus,
 } from 'lucide-react';
 import {
   ActiveWar,
@@ -32,6 +23,11 @@ import { computeNationTechMetrics } from '../../../data/world2026Data';
 import { NationDiplomacySummary } from '../../../engine/nationDiplomacySummary';
 import { getNationOverviewSupplementalEmblems } from './nationOverviewSupplementalEmblems';
 import { formatRemainingDurationShort } from '../../../engine/diplomaticRealismEngine';
+import {
+  MILITARY_BASE_DAILY_RENT_GOLD,
+  calculateMilitaryBaseLeaseCost,
+  hasActiveMilitaryBase,
+} from '../../../engine/militaryBaseEngine';
 import {
   calculateNationEconomy,
   computeNationEconomySummary,
@@ -51,7 +47,7 @@ import {
 } from '../../../utils/formatters';
 import { DiplomaticActionType, PeaceDealType } from '../../drawers/drawerTypes';
 import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
-import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
+import { CrispHudBadge } from '../../common/CrispHudBadge';
 import {
   AoH3StatEmblemItem,
   AoH3StatEmblemStrip,
@@ -211,7 +207,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     {
       key: 'tech',
       emblemId: 'tech',
-      shortValue: `Sv.${techMetrics.techLevel} · ${techCount}`,
+      shortValue: `Sv.${Math.floor(techMetrics.techLevel)}`,
       valueColorClass: 'text-sky-300',
       label: 'Teknoloji Seviyesi ve Araştırma',
       detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma Açıldı · +${econ.effectiveMonthlyResearch.toFixed(1)}/ay)`,
@@ -331,15 +327,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-bold text-[#e0bc78] inline-flex items-center gap-1.5">
-              <AoH3PaintedEmblem
-                id="aggressive_threat"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-rose-400" />}
-              />
+              <CrispHudBadge id="ae" size="xs" />
               <span>Koalisyon &amp; Agresiflik</span>
             </span>
             <span
-              className={`font-mono-num font-extrabold ${
+              className={`font-mono-num font-extrabold whitespace-nowrap shrink-0 ${
                 coalitionActive
                   ? 'text-rose-300'
                   : aeVal >= 75
@@ -347,7 +339,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                   : 'text-emerald-300'
               }`}
             >
-              {aeVal} / 100
+              {aeVal}/100
             </span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-[#0a0806] border border-[#3a3126] overflow-hidden">
@@ -374,15 +366,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         <div className="rounded-xl bg-[#120f0c] border border-[#342d24] p-2.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-bold text-[#e0bc78] inline-flex items-center gap-1.5">
-              <AoH3PaintedEmblem
-                id="army"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 text-amber-400" />}
-              />
+              <CrispHudBadge id="army" size="xs" />
               <span>Savaş Yorgunluğu</span>
             </span>
             <span
-              className={`font-mono-num font-extrabold ${
+              className={`font-mono-num font-extrabold whitespace-nowrap shrink-0 ${
                 weVal >= 55
                   ? 'text-rose-300'
                   : weVal >= 25
@@ -418,25 +406,17 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       {/* Slim Treaty Quota Indicator (Full treaty & war network lives exclusively in the İlişki tab) */}
       <div
         data-testid="modal-quota-strip"
-        className="rounded-xl bg-[#120f0c] border border-[#342d24] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono-num tabular-nums font-bold"
+        className="rounded-xl bg-[#120f0c] border border-[#342d24] px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px] font-mono-num tabular-nums font-bold"
       >
-        <span className="text-rose-300 inline-flex items-center gap-1">
-          <AoH3PaintedEmblem
-            id="war"
-            size="xs"
-            fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />}
-          />
+        <span className="text-rose-300 inline-flex items-center gap-1.5">
+          <CrispHudBadge id="war" size="2xs" />
           <span>Savaş {summary.activeWars.length}</span>
         </span>
         <span
           title={`${summary.quotas.tierLabel} İttifak Kontenjanı`}
-          className="text-[#e0b86e] inline-flex items-center gap-1"
+          className="text-[#e0b86e] inline-flex items-center gap-1.5"
         >
-          <AoH3PaintedEmblem
-            id="offensive_pact"
-            size="xs"
-            fallback={<AoH3GlyphSvg name="handshake" className="w-3 h-3 shrink-0" />}
-          />
+          <CrispHudBadge id="offensive_pact" size="2xs" />
           <span>
             İttifak {summary.pactCounts.activeAlliances}/
             {summary.quotas.maxAlliances}
@@ -444,24 +424,16 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         </span>
         <span
           title="Aktif Savunma Paktları"
-          className="text-[#e0b86e] inline-flex items-center gap-1"
+          className="text-sky-300 inline-flex items-center gap-1.5"
         >
-          <AoH3PaintedEmblem
-            id="defensive_pact"
-            size="xs"
-            fallback={<AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />}
-          />
+          <CrispHudBadge id="defensive_pact" size="2xs" />
           <span>Savunma {summary.defensivePacts.length}</span>
         </span>
         <span
           title={`${summary.quotas.tierLabel} Ticaret Kontenjanı`}
-          className="text-[#e0b86e] inline-flex items-center gap-1"
+          className="text-amber-300 inline-flex items-center gap-1.5"
         >
-          <AoH3PaintedEmblem
-            id="trade"
-            size="xs"
-            fallback={<AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />}
-          />
+          <CrispHudBadge id="trade" size="2xs" />
           <span>
             Ticaret {summary.pactCounts.activeTradePacts}/
             {summary.quotas.maxTradePacts}
@@ -474,17 +446,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         <section className="rounded-xl bg-[#120f0c] border border-[#c89d54]/30 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <AoH3PaintedEmblem
-                id="doctrine_seal"
-                size="sm"
-                fallback={
-                  <Bot
-                    className={`w-4 h-4 ${
-                      aiCommanderEnabled ? 'text-[#e0b86e]' : 'text-[#c89d54]'
-                    }`}
-                  />
-                }
-              />
+              <CrispHudBadge id="army" size="sm" active={aiCommanderEnabled} />
               <div>
                 <div className="text-xs font-bold text-[#f6ecd7]">
                   Otomatik Ordu Komutanı (YZ)
@@ -622,369 +584,480 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
 
           <AiLeaderNegotiationPanel speakerNationId={summary.nation.id} />
 
-          {/* Icon + Short Label Diplomatic Actions Grid */}
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-            {activePlayerWar ? (
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  if (onOpenWarModal) {
-                    onClose();
-                    onOpenWarModal(activePlayerWar.id);
-                  } else {
-                    onPeaceDeal(activePlayerWar.id, 'WHITE_PEACE');
-                  }
-                }}
-                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-[11px] font-extrabold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
+          {/* Active AI Damage Relations Status Notice */}
+          {(() => {
+            const aiDamageRemDays =
+              playerRel?.aiDamageRelationsUntilTick &&
+              playerRel.aiDamageRelationsUntilTick > tick
+                ? Math.max(1, playerRel.aiDamageRelationsUntilTick - tick)
+                : 0;
+            if (aiDamageRemDays <= 0) return null;
+            return (
+              <div
+                data-testid="modal-ai-damage-relations-banner"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-950/45 border border-rose-500/45 text-[11px] text-rose-100"
               >
-                <AoH3PaintedEmblem
-                  id="non_aggression"
-                  size="sm"
-                  fallback={<Swords className="w-4 h-4 shrink-0" />}
-                />
-                <span className="leading-tight truncate max-w-full">
-                  Barış Masası
+                <TrendingDown className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span className="leading-snug">
+                  <strong className="text-rose-200">İlişki Düşürme Aktif</strong> · Kalan{' '}
+                  <span className="font-mono-num font-bold">{aiDamageRemDays}g</span> (-1 / 2g).{' '}
+                  <span className="text-emerald-200/95">+İlişki elçisiyle dengeleyebilirsiniz.</span>
                 </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="modal-declare-war-btn"
-                onClick={() =>
-                  onDiplomaticAction(summary.nation.id, 'DECLARE_WAR')
-                }
-                className={`min-h-[58px] px-2 py-1.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                  warBlockReason
-                    ? 'bg-rose-950/75 border border-rose-500/40 text-rose-200 hover:bg-rose-900/80'
-                    : 'bg-rose-700 hover:bg-rose-600 text-white shadow'
-                }`}
-              >
-                <AoH3PaintedEmblem
-                  id="war"
-                  size="sm"
-                  fallback={<Swords className="w-4 h-4 shrink-0" />}
-                />
-                <span className="leading-tight truncate max-w-full">
-                  Savaş İlanı
-                </span>
-              </button>
-            )}
+              </div>
+            );
+          })()}
 
-            {(() => {
-              const lockUntil = playerRel?.improveLockedUntilTick ?? 0;
-              const lockedByTarget =
-                !playerRel?.improveLockedByNationId ||
-                playerRel.improveLockedByNationId === summary.nation.id;
-              const improveLockRemDays =
-                lockedByTarget && lockUntil > tick ? Math.max(1, lockUntil - tick) : 0;
-              return (
+          {/* 3 Clean Airy Diplomatic Action Groups */}
+          <div className="space-y-3">
+            {/* Group 1: İlişki & Elçi */}
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#b4a487] px-0.5">
+                İlişki &amp; Elçi
+              </div>
+              <div className="grid grid-cols-3 lg:grid-cols-4 gap-2">
+                {(() => {
+                  const lockUntil = playerRel?.improveLockedUntilTick ?? 0;
+                  const lockedByTarget =
+                    !playerRel?.improveLockedByNationId ||
+                    playerRel.improveLockedByNationId === summary.nation.id;
+                  const improveLockRemDays =
+                    lockedByTarget && lockUntil > tick
+                      ? Math.max(1, lockUntil - tick)
+                      : 0;
+                  return (
+                    <button
+                      type="button"
+                      data-testid="modal-improve-relations-btn"
+                      data-improve-locked={improveLockRemDays > 0 ? 'true' : 'false'}
+                      onClick={() => onDiplomaticAction(summary.nation.id, 'IMPROVE')}
+                      title={
+                        improveLockRemDays > 0
+                          ? `${improveLockRemDays} gün boyunca kapalı (Hakaret soğuması)`
+                          : 'Diplomatik elçi gönder (+1–2/gün · 30 gün)'
+                      }
+                      className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                        improveLockRemDays > 0
+                          ? 'bg-[#201414]/85 border-rose-500/45 text-rose-200/85'
+                          : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
+                      }`}
+                    >
+                      <CrispHudBadge id="improve_relations" size="sm" />
+                      <span className="leading-tight truncate max-w-full">
+                        {improveLockRemDays > 0 ? 'Kilitli' : '+İlişki'}
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono-num leading-none ${
+                          improveLockRemDays > 0 ? 'text-rose-300' : 'text-emerald-300'
+                        }`}
+                      >
+                        {improveLockRemDays > 0 ? `${improveLockRemDays}g` : '+1-2/g · 30g'}
+                      </span>
+                    </button>
+                  );
+                })()}
+
                 <button
                   type="button"
-                  data-testid="modal-improve-relations-btn"
-                  data-improve-locked={improveLockRemDays > 0 ? 'true' : 'false'}
-                  onClick={() => onDiplomaticAction(summary.nation.id, 'IMPROVE')}
-                  title={
-                    improveLockRemDays > 0
-                      ? `${improveLockRemDays} gün boyunca kapalı (Hediye gönderilebilir)`
-                      : 'Diplomatik elçi gönder (+1–2/gün · 30 gün)'
-                  }
-                  className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer ${
-                    improveLockRemDays > 0
-                      ? 'bg-[#201414]/80 border-rose-500/45 text-rose-200/80'
-                      : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
+                  data-testid="modal-damage-relations-btn"
+                  onClick={() => onDiplomaticAction(summary.nation.id, 'DAMAGE')}
+                  title="İlişki bozma elçisi gönder (-1/gün · 30 gün)"
+                  className="min-h-[60px] px-2 py-2 rounded-xl bg-[#1d1213] hover:bg-[#2a1719] border border-rose-500/35 text-rose-100 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                >
+                  <CrispHudBadge id="damage_relations" size="sm" />
+                  <span className="leading-tight truncate max-w-full">-İlişki</span>
+                  <span className="text-[9px] text-rose-300 font-mono-num leading-none">
+                    -1/g · 30g
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="modal-insult-btn"
+                  onClick={() => onDiplomaticAction(summary.nation.id, 'INSULT')}
+                  title="Diplomatik hakaret (-30 ilişki · +1 prestij · 5 gün soğuma)"
+                  className="min-h-[60px] px-2 py-2 rounded-xl bg-[#1f1312] hover:bg-[#2d1a17] border border-orange-500/35 text-orange-100 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                >
+                  <CrispHudBadge id="insult" size="sm" />
+                  <span className="leading-tight truncate max-w-full">
+                    Hakaret Et
+                  </span>
+                  <span className="text-[9px] text-orange-300 font-mono-num leading-none">
+                    {(() => {
+                      const lastTick =
+                        nations[playerNationId]?.lastInsultTickByNation?.[
+                          summary.nation.id
+                        ];
+                      const rem =
+                        lastTick !== undefined
+                          ? Math.max(0, 5 - (tick - lastTick))
+                          : 0;
+                      return rem > 0 ? `${rem}g soğuma` : '-30 · 5g';
+                    })()}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onFocusCapital}
+                  className="min-h-[60px] px-2 py-2 rounded-xl bg-[#17130f] hover:bg-[#231c15] border border-[#3e3427] text-[#f0e6d2] text-[11px] font-semibold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                >
+                  <CrispHudBadge id="province" size="sm" />
+                  <span className="leading-tight truncate max-w-full">Harita</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Group 2: İttifak & Ticaret */}
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#b4a487] px-0.5">
+                İttifak &amp; Ticaret
+              </div>
+              <div className="grid grid-cols-3 lg:grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onDiplomaticAction(summary.nation.id, 'TRADE')}
+                  className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                    playerRel?.hasTradeAgreement
+                      ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] border-[#e0b86e]'
+                      : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
                   }`}
                 >
-                  <AoH3PaintedEmblem
-                    id="improve_relations"
+                  <CrispHudBadge
+                    id="trade"
                     size="sm"
-                    fallback={<Handshake className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
+                    inverted={Boolean(playerRel?.hasTradeAgreement)}
+                  />
+                  <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
+                    <span>Ticaret</span>
+                    {playerRel?.hasTradeAgreement && (
+                      <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
+                    )}
+                  </span>
+                </button>
+
+                <NationEmbargoActionButton
+                  targetNationId={summary.nation.id}
+                  playerNationId={playerNationId}
+                  playerRel={playerRel}
+                  playerWorldRank={playerWorldRank}
+                  onDiplomaticAction={onDiplomaticAction}
+                />
+
+                <button
+                  type="button"
+                  data-testid="modal-offensive-pact-btn"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'OFFENSIVE_PACT')
+                  }
+                  className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                    playerRel?.allianceType === 'OFFENSIVE'
+                      ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
+                      : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
+                  }`}
+                >
+                  <CrispHudBadge
+                    id="offensive_pact"
+                    size="sm"
+                    active={playerRel?.allianceType === 'OFFENSIVE'}
                   />
                   <span className="leading-tight truncate max-w-full">
-                    {improveLockRemDays > 0 ? 'Kilitli' : '+İlişki'}
+                    {playerRel?.allianceType === 'OFFENSIVE'
+                      ? 'İttifak Feshi'
+                      : 'Tam İttifak'}
                   </span>
-                  <span
-                    className={`text-[9px] font-mono-num ${
-                      improveLockRemDays > 0 ? 'text-rose-300' : 'text-[#e0b86e]'
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'DEFENSIVE_PACT')
+                  }
+                  className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                    playerRel?.allianceType === 'DEFENSIVE'
+                      ? 'bg-[#15202b] border-sky-400/70 text-sky-200'
+                      : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
+                  }`}
+                >
+                  <CrispHudBadge
+                    id="defensive_pact"
+                    size="sm"
+                    active={playerRel?.allianceType === 'DEFENSIVE'}
+                  />
+                  <span className="leading-tight truncate max-w-full">
+                    {playerRel?.allianceType === 'DEFENSIVE'
+                      ? 'Savunma Feshi'
+                      : 'Savunma'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'NON_AGGRESSION')
+                  }
+                  className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                    playerRel?.hasNonAggression
+                      ? 'bg-[#142322] border-teal-400/65 text-teal-200'
+                      : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
+                  }`}
+                >
+                  <CrispHudBadge
+                    id="non_aggression"
+                    size="sm"
+                    active={Boolean(playerRel?.hasNonAggression)}
+                  />
+                  <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
+                    <span>
+                      {playerRel?.hasNonAggression ? 'Saldırmaz' : 'Saldırmazlık'}
+                    </span>
+                    {playerRel?.hasNonAggression && (
+                      <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
+                    )}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'MILITARY_ACCESS')
+                  }
+                  title={
+                    playerRel?.hasMilitaryAccess &&
+                    playerRel.militaryAccessExpiresAtTick !== undefined
+                      ? `Geçici Kara Geçişi (Kalan: ${formatRemainingDurationShort(
+                          playerRel.militaryAccessExpiresAtTick - tick
+                        )}) · İptal için tıklayın`
+                      : '10 DP · Kara Geçiş İzni (+5 İlişki)'
+                  }
+                  className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                    playerRel?.hasMilitaryAccess
+                      ? 'bg-[#15202b] border-sky-400/65 text-sky-200'
+                      : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/35 text-[#f6ecd7]'
+                  }`}
+                >
+                  <CrispHudBadge
+                    id="military_access"
+                    size="sm"
+                    active={Boolean(playerRel?.hasMilitaryAccess)}
+                  />
+                  <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
+                    <span>
+                      {playerRel?.hasMilitaryAccess &&
+                      playerRel.militaryAccessExpiresAtTick !== undefined
+                        ? `Geçiş (${formatRemainingDurationShort(
+                            playerRel.militaryAccessExpiresAtTick - tick
+                          )})`
+                        : 'Kara Geçişi'}
+                    </span>
+                    {playerRel?.hasMilitaryAccess && (
+                      <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
+                    )}
+                  </span>
+                </button>
+
+                {!activePlayerWar && !playerRel?.hasMilitaryAccess && (
+                  <button
+                    type="button"
+                    data-testid={`diplo-offer-access-${summary.nation.id}`}
+                    onClick={() =>
+                      onDiplomaticAction(
+                        summary.nation.id,
+                        'OFFER_MILITARY_ACCESS'
+                      )
+                    }
+                    title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici kara geçiş koridoru açar"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#17130f] hover:bg-[#231c15] border border-[#c89d54]/40 text-[#e8c67c] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="gold" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      Altınla Geçiş
+                    </span>
+                  </button>
+                )}
+
+                {!activePlayerWar && (() => {
+                  const baseActive = hasActiveMilitaryBase(playerRel, tick);
+                  const allTerrs = useGameStore.getState().territories;
+                  const baseProvName = playerRel?.militaryBaseTerritoryId
+                    ? allTerrs[playerRel.militaryBaseTerritoryId]?.name
+                    : undefined;
+                  const baseLeaseCost = calculateMilitaryBaseLeaseCost(
+                    summary.nation.id,
+                    allTerrs,
+                    playerRel?.score ?? 0
+                  );
+                  const baseRem =
+                    baseActive &&
+                    typeof playerRel?.militaryBaseExpiresAtTick === 'number' &&
+                    playerRel.militaryBaseExpiresAtTick > tick
+                      ? formatRemainingDurationShort(
+                          playerRel.militaryBaseExpiresAtTick - tick
+                        )
+                      : null;
+                  return (
+                    <button
+                      type="button"
+                      data-testid={`diplo-military-base-${summary.nation.id}`}
+                      onClick={() =>
+                        onDiplomaticAction(summary.nation.id, 'MILITARY_BASE')
+                      }
+                      title={
+                        baseActive
+                          ? `Aktif Askerî Üs${baseProvName ? ` (${baseProvName})` : ''} · Günlük ${MILITARY_BASE_DAILY_RENT_GOLD}A kira · İptal etmek için tıklayın (-15 İlişki)`
+                          : `25 DP + ${baseLeaseCost}A peşin · Günlük ${MILITARY_BASE_DAILY_RENT_GOLD}A kira · 5 yıllık askerî üs, ikmal ve keşif koridoru açar (+12 İlişki)`
+                      }
+                      className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                        baseActive
+                          ? 'bg-[#17211d] border-emerald-400/65 text-emerald-200'
+                          : 'bg-[#17130f] hover:bg-[#231c15] border-[#c89d54]/40 text-[#f6ecd7]'
+                      }`}
+                    >
+                      <CrispHudBadge
+                        id="military_base"
+                        size="sm"
+                        active={baseActive}
+                      />
+                      <span className="leading-tight truncate max-w-full">
+                        {baseActive
+                          ? baseRem
+                            ? `Üs (${baseRem})`
+                            : 'Askerî Üs'
+                          : 'Askerî Üs'}
+                      </span>
+                      <span className="text-[9px] text-[#cbbd9f] font-mono-num leading-none truncate max-w-full">
+                        {baseActive
+                          ? baseProvName || 'Aktif'
+                          : `${baseLeaseCost}A`}
+                      </span>
+                    </button>
+                  );
+                })()}
+
+                {(playerRel?.isAllied || playerRel?.allianceType) && (
+                  <button
+                    type="button"
+                    data-testid="modal-renew-alliance-btn"
+                    onClick={() =>
+                      onDiplomaticAction(summary.nation.id, 'RENEW_ALLIANCE')
+                    }
+                    title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#241c13] hover:bg-[#31261a] border border-[#e0b86e]/60 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="renew" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      Paktı Uzat
+                    </span>
+                    <span className="text-[9px] text-[#f3ead7] font-mono-num leading-none">
+                      {typeof playerRel.allianceExpiresAtTick === 'number' &&
+                      playerRel.allianceExpiresAtTick > tick
+                        ? `${formatRemainingDurationShort(
+                            playerRel.allianceExpiresAtTick - tick
+                          )} → +5y`
+                        : '+5 Yıl'}
+                    </span>
+                  </button>
+                )}
+
+                {!activePlayerWar && onOpenMilitaryAidModal && (
+                  <button
+                    type="button"
+                    data-testid="modal-send-military-aid-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onOpenMilitaryAidModal();
+                    }}
+                    title="Bekleme süresi olmadan mevcut ordularınızdan seçerek askerî destek gönderin (Her 1.000 Asker = +1 İlişki, teknoloji kalitesi korunur)"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#1f1911] hover:bg-[#2b2217] border border-[#e0b86e]/50 text-[#f8f0df] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="army" size="sm" />
+                    <span className="leading-tight text-[10px] sm:text-[11px] text-[#e8c67c]">
+                      Askerî Destek
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Group 3: Savaş & Baskı */}
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-rose-300/80 px-0.5">
+                Savaş &amp; Baskı
+              </div>
+              <div className="grid grid-cols-3 lg:grid-cols-4 gap-2">
+                {activePlayerWar ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      if (onOpenWarModal) {
+                        onClose();
+                        onOpenWarModal(activePlayerWar.id);
+                      } else {
+                        onPeaceDeal(activePlayerWar.id, 'WHITE_PEACE');
+                      }
+                    }}
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-[11px] font-extrabold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="non_aggression" size="sm" inverted />
+                    <span className="leading-tight truncate max-w-full">
+                      Barış Masası
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="modal-declare-war-btn"
+                    onClick={() =>
+                      onDiplomaticAction(summary.nation.id, 'DECLARE_WAR')
+                    }
+                    className={`min-h-[60px] px-2 py-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${
+                      warBlockReason
+                        ? 'bg-rose-950/75 border border-rose-500/40 text-rose-200 hover:bg-rose-900/80'
+                        : 'bg-rose-700 hover:bg-rose-600 text-white shadow'
                     }`}
                   >
-                    {improveLockRemDays > 0 ? `${improveLockRemDays}g` : '+1-2/g · 30g'}
-                  </span>
-                </button>
-              );
-            })()}
-
-            <button
-              type="button"
-              data-testid="modal-damage-relations-btn"
-              onClick={() => onDiplomaticAction(summary.nation.id, 'DAMAGE')}
-              title="İlişki bozma elçisi gönder (-1/gün · 30 gün)"
-              className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <AoH3PaintedEmblem
-                id="damage_relations"
-                size="sm"
-                fallback={<TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />}
-              />
-              <span className="leading-tight truncate max-w-full">-İlişki</span>
-              <span className="text-[9px] text-rose-300 font-mono-num">
-                -1/g · 30g
-              </span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="modal-insult-btn"
-              onClick={() => onDiplomaticAction(summary.nation.id, 'INSULT')}
-              title="Diplomatik hakaret (-30 ilişki · +1 prestij · 5 gün soğuma)"
-              className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/45 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <AoH3PaintedEmblem
-                id="insult"
-                size="sm"
-                fallback={<Flame className="w-4 h-4 shrink-0 text-rose-300" />}
-              />
-              <span className="leading-tight truncate max-w-full">
-                Hakaret Et
-              </span>
-              <span className="text-[9px] text-rose-300 font-mono-num">
-                {(() => {
-                  const lastTick =
-                    nations[playerNationId]?.lastInsultTickByNation?.[
-                      summary.nation.id
-                    ];
-                  const rem =
-                    lastTick !== undefined
-                      ? Math.max(0, 5 - (tick - lastTick))
-                      : 0;
-                  return rem > 0 ? `${rem}g soğuma` : '-30 · 5g';
-                })()}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onDiplomaticAction(summary.nation.id, 'TRADE')}
-              className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                playerRel?.hasTradeAgreement
-                  ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] border-[#e0b86e]'
-                  : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3PaintedEmblem
-                id="trade"
-                size="sm"
-                fallback={
-                  <Coins
-                    className={`w-4 h-4 shrink-0 ${
-                      playerRel?.hasTradeAgreement ? 'text-[#14100c]' : 'text-[#e0b86e]'
-                    }`}
-                  />
-                }
-              />
-              <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
-                <span>Ticaret</span>
-                {playerRel?.hasTradeAgreement && (
-                  <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
+                    <CrispHudBadge id="war" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      Savaş İlanı
+                    </span>
+                  </button>
                 )}
-              </span>
-            </button>
 
-            <NationEmbargoActionButton
-              targetNationId={summary.nation.id}
-              playerNationId={playerNationId}
-              playerRel={playerRel}
-              playerWorldRank={playerWorldRank}
-              onDiplomaticAction={onDiplomaticAction}
-            />
+                {summary.nation.vassalOf === playerNationId ? (
+                  <button
+                    type="button"
+                    data-testid="modal-annex-vassal-btn"
+                    onClick={() =>
+                      onDiplomaticAction(summary.nation.id, 'ANNEX_VASSAL')
+                    }
+                    title="Vasal devleti ilhak et (+20 İlişki gerekir)"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#211829] hover:bg-[#2c2038] border border-violet-400/50 text-violet-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="vassal" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      İlhak ({vassalAnnexCost}A)
+                    </span>
+                  </button>
+                ) : !activePlayerWar ? (
+                  <button
+                    type="button"
+                    data-testid="modal-ultimatum-vassal-btn"
+                    onClick={() =>
+                      onDiplomaticAction(summary.nation.id, 'ULTIMATUM_VASSAL')
+                    }
+                    title="20 DP · Vasallık ültimatomu gönder"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#1a1421] hover:bg-[#251c30] border border-violet-400/40 text-violet-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="vassal" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      Vasallık
+                    </span>
+                  </button>
+                ) : null}
 
-            <button
-              type="button"
-              data-testid="modal-offensive-pact-btn"
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'OFFENSIVE_PACT')
-              }
-              className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                playerRel?.allianceType === 'OFFENSIVE'
-                  ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
-                  : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3PaintedEmblem
-                id="offensive_pact"
-                size="sm"
-                fallback={<Swords className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-              />
-              <span className="leading-tight truncate max-w-full">
-                {playerRel?.allianceType === 'OFFENSIVE'
-                  ? 'İttifak Feshi'
-                  : 'Tam İttifak'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'DEFENSIVE_PACT')
-              }
-              className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                playerRel?.allianceType === 'DEFENSIVE'
-                  ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
-                  : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3PaintedEmblem
-                id="defensive_pact"
-                size="sm"
-                fallback={<Shield className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-              />
-              <span className="leading-tight truncate max-w-full">
-                {playerRel?.allianceType === 'DEFENSIVE'
-                  ? 'Savunma Feshi'
-                  : 'Savunma'}
-              </span>
-            </button>
-
-            {(playerRel?.isAllied || playerRel?.allianceType) && (
-              <>
-                <button
-                  type="button"
-                  data-testid="modal-renew-alliance-btn"
-                  onClick={() =>
-                    onDiplomaticAction(summary.nation.id, 'RENEW_ALLIANCE')
-                  }
-                  title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
-                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#251d14] hover:bg-[#31261a] border border-[#e0b86e]/65 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-                >
-                  <AoH3PaintedEmblem
-                    id="reforms_edict"
-                    size="sm"
-                    fallback={<Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-                  />
-                  <span className="leading-tight truncate max-w-full">
-                    Paktı Uzat
-                  </span>
-                  <span className="text-[9px] text-[#f3ead7] font-mono-num">
-                    {typeof playerRel.allianceExpiresAtTick === 'number' &&
-                    playerRel.allianceExpiresAtTick > tick
-                      ? `${formatRemainingDurationShort(
-                          playerRel.allianceExpiresAtTick - tick
-                        )} → +5y`
-                      : '+5 Yıl'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="modal-kick-ally-btn"
-                  onClick={() =>
-                    onDiplomaticAction(summary.nation.id, 'KICK_ALLY')
-                  }
-                  title="0 DP · Müttefiki tek taraflı olarak ittifaktan kov (-25 İlişki, 180 gün zorunlu ateşkes)"
-                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#291414] hover:bg-[#381b1b] border border-red-400/55 text-red-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-                >
-                  <UserMinus className="w-4 h-4 shrink-0 text-red-300" />
-                  <span className="leading-tight truncate max-w-full">
-                    Müttefiki Kov
-                  </span>
-                  <span className="text-[9px] text-red-300/90 font-mono-num">
-                    0 DP · -25 İlişki
-                  </span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'NON_AGGRESSION')
-              }
-              className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                playerRel?.hasNonAggression
-                  ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
-                  : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3PaintedEmblem
-                id="non_aggression"
-                size="sm"
-                fallback={<Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-              />
-              <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
-                <span>
-                  {playerRel?.hasNonAggression ? 'Saldırmaz' : 'Saldırmazlık'}
-                </span>
-                {playerRel?.hasNonAggression && (
-                  <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
-                )}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'MILITARY_ACCESS')
-              }
-              title={
-                playerRel?.hasMilitaryAccess &&
-                playerRel.militaryAccessExpiresAtTick !== undefined
-                  ? `Geçici Kara Geçişi (Kalan: ${formatRemainingDurationShort(
-                      playerRel.militaryAccessExpiresAtTick - tick
-                    )}) · İptal için tıklayın`
-                  : '10 DP · Kara Geçiş İzni (+5 İlişki)'
-              }
-              className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
-                playerRel?.hasMilitaryAccess
-                  ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
-                  : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
-              }`}
-            >
-              <AoH3PaintedEmblem
-                id="army"
-                size="sm"
-                fallback={<Compass className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-              />
-              <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
-                <span>
-                  {playerRel?.hasMilitaryAccess
-                    ? playerRel.militaryAccessExpiresAtTick !== undefined
-                      ? `Kara Geçişi (${formatRemainingDurationShort(
-                          playerRel.militaryAccessExpiresAtTick - tick
-                        )})`
-                      : 'Kara Geçişi'
-                    : 'Kara Geçişi'}
-                </span>
-                {playerRel?.hasMilitaryAccess && (
-                  <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
-                )}
-              </span>
-            </button>
-
-            {!activePlayerWar && !playerRel?.hasMilitaryAccess && (
-              <>
-                <button
-                  type="button"
-                  data-testid={`diplo-offer-access-${summary.nation.id}`}
-                  onClick={() =>
-                    onDiplomaticAction(
-                      summary.nation.id,
-                      'OFFER_MILITARY_ACCESS'
-                    )
-                  }
-                  title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici kara geçiş koridoru açar"
-                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
-                >
-                  <AoH3PaintedEmblem
-                    id="gold"
-                    size="sm"
-                    fallback={<Coins className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-                  />
-                  <span className="leading-tight truncate max-w-full">
-                    Altınla Kara Geçişi
-                  </span>
-                </button>
-
-                {!playerRel?.isAllied &&
+                {!activePlayerWar &&
+                  !playerRel?.hasMilitaryAccess &&
+                  !playerRel?.isAllied &&
                   !playerRel?.allianceType &&
                   !playerRel?.hasNonAggression &&
                   summary.nation.vassalOf !== playerNationId && (
@@ -998,95 +1071,36 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                         )
                       }
                       title="16 DP · Zayıf devlete askerî geçiş ültimatomu gönderir (kabul ederse koridor açılır)"
-                      className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#221419] hover:bg-[#2f1b22] border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
+                      className="min-h-[60px] px-2 py-2 rounded-xl bg-[#221419] hover:bg-[#2f1b22] border border-orange-500/40 text-orange-100 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
                     >
-                      <AoH3PaintedEmblem
-                        id="aggressive_threat"
-                        size="sm"
-                        fallback={<AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />}
-                      />
+                      <CrispHudBadge id="ae" size="sm" />
                       <span className="leading-tight truncate max-w-full">
                         Geçiş Ültim.
                       </span>
                     </button>
                   )}
-              </>
-            )}
 
-            {summary.nation.vassalOf === playerNationId ? (
-              <button
-                type="button"
-                data-testid="modal-annex-vassal-btn"
-                onClick={() =>
-                  onDiplomaticAction(summary.nation.id, 'ANNEX_VASSAL')
-                }
-                title="Vasal devleti ilhak et (+20 İlişki gerekir)"
-                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#241c13] hover:bg-[#31261a] border border-[#e0b86e]/60 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
-              >
-                <AoH3PaintedEmblem
-                  id="vassal"
-                  size="sm"
-                  fallback={<Crown className="w-4 h-4 shrink-0" />}
-                />
-                <span className="leading-tight truncate max-w-full">
-                  İlhak ({vassalAnnexCost}A)
-                </span>
-              </button>
-            ) : !activePlayerWar ? (
-              <button
-                type="button"
-                data-testid="modal-ultimatum-vassal-btn"
-                onClick={() =>
-                  onDiplomaticAction(summary.nation.id, 'ULTIMATUM_VASSAL')
-                }
-                title="20 DP · Vasallık ültimatomu gönder"
-                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
-              >
-                <AoH3PaintedEmblem
-                  id="vassal"
-                  size="sm"
-                  fallback={<Crown className="w-4 h-4 shrink-0" />}
-                />
-                <span className="leading-tight truncate max-w-full">
-                  Vasallık
-                </span>
-              </button>
-            ) : null}
-
-            {!activePlayerWar && onOpenMilitaryAidModal && (
-              <button
-                type="button"
-                data-testid="modal-send-military-aid-btn"
-                onClick={() => {
-                  sound.playClick();
-                  onOpenMilitaryAidModal();
-                }}
-                title="Bekleme süresi olmadan mevcut ordularınızdan seçerek askerî destek gönderin (Her 1.000 Asker = +1 İlişki, teknoloji kalitesi korunur)"
-                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-gradient-to-b from-[#292015] to-[#1b150e] hover:from-[#352a1b] hover:to-[#241c13] border border-[#e0b86e]/60 text-[#f8f0df] text-[11px] font-extrabold flex flex-col items-center justify-center gap-1 text-center cursor-pointer shadow-sm"
-              >
-                <AoH3PaintedEmblem
-                  id="army"
-                  size="sm"
-                  fallback={<Swords className="w-4 h-4 text-[#e0b86e] shrink-0" />}
-                />
-                <span className="leading-tight truncate max-w-full text-[#e0b86e]">
-                  Askerî Destek
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onFocusCapital}
-              className="min-h-[54px] px-2 py-1.5 rounded-xl bg-[#211c16] hover:bg-[#2c251d] border border-[#42382b] text-[#f0e6d2] text-[11px] font-semibold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
-            >
-              <AoH3PaintedEmblem
-                id="nav_province"
-                size="sm"
-                fallback={<MapPin className="w-4 h-4 text-[#e0b86e] shrink-0" />}
-              />
-              <span className="leading-tight truncate max-w-full">Harita</span>
-            </button>
+                {(playerRel?.isAllied || playerRel?.allianceType) && (
+                  <button
+                    type="button"
+                    data-testid="modal-kick-ally-btn"
+                    onClick={() =>
+                      onDiplomaticAction(summary.nation.id, 'KICK_ALLY')
+                    }
+                    title="0 DP · Müttefiki tek taraflı olarak ittifaktan kov (-25 İlişki, 180 gün zorunlu ateşkes)"
+                    className="min-h-[60px] px-2 py-2 rounded-xl bg-[#261314] hover:bg-[#361b1c] border border-rose-400/50 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors"
+                  >
+                    <CrispHudBadge id="kick" size="sm" />
+                    <span className="leading-tight truncate max-w-full">
+                      Müttefiki Kov
+                    </span>
+                    <span className="text-[9px] text-rose-300/90 font-mono-num leading-none">
+                      0 DP · -25 İlişki
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Intelligence-Gathering Spy Network */}

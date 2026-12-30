@@ -1,8 +1,7 @@
 import React from 'react';
-import { Ban } from 'lucide-react';
 import { DiplomaticRelation } from '../../../types/game';
 import { DiplomaticActionType } from '../../drawers/drawerTypes';
-import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
+import { CrispHudBadge } from '../../common/CrispHudBadge';
 import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 import { deriveEmbargoActionState } from './embargoActionHelpers';
 
@@ -32,10 +31,10 @@ export const NationEmbargoActionButton: React.FC<NationEmbargoActionButtonProps>
   });
 
   const buttonClasses = view.isOutgoingEmbargoActive
-    ? 'bg-rose-900/70 hover:bg-rose-800/80 border-rose-400/75 text-rose-100 shadow-sm'
+    ? 'bg-rose-900/65 hover:bg-rose-800/75 border-rose-400/75 text-rose-100 shadow-sm'
     : view.isRankEligible
-    ? 'bg-rose-950/45 hover:bg-rose-900/55 border-rose-500/40 text-rose-200'
-    : 'bg-[#1b1412] hover:bg-[#261b18] border-rose-500/25 text-rose-200/80';
+    ? 'bg-[#1a1213] hover:bg-rose-950/60 border-rose-500/35 text-rose-200'
+    : 'bg-[#181311] hover:bg-[#231a17] border-rose-500/20 text-rose-200/75';
 
   return (
     <button
@@ -44,12 +43,12 @@ export const NationEmbargoActionButton: React.FC<NationEmbargoActionButtonProps>
       aria-pressed={view.isOutgoingEmbargoActive}
       onClick={() => onDiplomaticAction(targetNationId, 'EMBARGO')}
       title={view.tooltip}
-      className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer transition-colors ${buttonClasses}`}
+      className={`min-h-[60px] px-2 py-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer transition-colors ${buttonClasses}`}
     >
-      <AoH3PaintedEmblem
+      <CrispHudBadge
         id="embargo"
         size="sm"
-        fallback={<Ban className="w-4 h-4 shrink-0 text-rose-300" />}
+        active={view.isOutgoingEmbargoActive}
       />
       <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
         <span>{view.label}</span>

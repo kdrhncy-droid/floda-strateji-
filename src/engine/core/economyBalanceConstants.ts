@@ -3,6 +3,13 @@
  * AI weekly parity, and province ROI estimation so all screens and ticks stay
  * aligned to a single realistic grand-strategy budget scale.
  */
+import {
+  computeMegaEmpireEconomyScale,
+  computeProgressiveOverextensionSurcharge,
+  MEGA_EMPIRE_SCALE_FLOOR,
+} from './snowballBalance';
+
+export { MEGA_EMPIRE_SCALE_FLOOR };
 
 export const TAX_INCOME_COEFF = 0.22;
 export const PRODUCTION_INCOME_COEFF = 0.18;
@@ -46,11 +53,11 @@ export function computeTemperedInvestedGdp(rawInvested: number): number {
 }
 
 export function computeEmpireEconomyScale(effectiveEmpireProvs: number): number {
-  const safeProvs = Math.max(1, effectiveEmpireProvs);
-  if (safeProvs <= 2) return 1.0;
-  return Math.max(
-    EMPIRE_SCALE_FLOOR,
-    EMPIRE_SCALE_NUMERATOR / Math.pow(safeProvs, EMPIRE_SCALE_EXPONENT)
+  return computeMegaEmpireEconomyScale(
+    effectiveEmpireProvs,
+    EMPIRE_SCALE_NUMERATOR,
+    EMPIRE_SCALE_EXPONENT,
+    EMPIRE_SCALE_FLOOR
   );
 }
 
@@ -86,7 +93,8 @@ export const OVEREXTENSION_GOLD_PER_PROVINCE = 1.5;
 export function calculateOverextensionUpkeep(
   unassimilatedProvinceCount: number,
   effectiveProvinces: number,
-  adminCostMult: number
+  adminCostMult: number,
+  recentConquestEffectiveCount: number = 0
 ): number {
   const provinceCount = Math.max(0, unassimilatedProvinceCount);
   if (provinceCount === 0) return 0;
@@ -94,5 +102,13 @@ export function calculateOverextensionUpkeep(
     0.12,
     Math.min(1, 12 / Math.max(12, effectiveProvinces))
   );
-  return Math.round(provinceCount * OVEREXTENSION_GOLD_PER_PROVINCE * adminCostMult * sizeMultiplier);
+  const baseUpkeep =
+    provinceCount * OVEREXTENSION_GOLD_PER_PROVINCE * adminCostMult * sizeMultiplier;
+  const progressiveSurcharge = computeProgressiveOverextensionSurcharge(
+    recentConquestEffectiveCount,
+    effectiveProvinces,
+    adminCostMult,
+    OVEREXTENSION_GOLD_PER_PROVINCE
+  );
+  return Math.round(baseUpkeep + progressiveSurcharge);
 }

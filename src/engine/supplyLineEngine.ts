@@ -148,6 +148,7 @@ export function canTraverseSupplyThroughTerritory(params: {
         occRel.isAllied ||
         occRel.allianceType ||
         occRel.hasMilitaryAccess ||
+        occRel.hasMilitaryBase ||
         occNat?.vassalOf === nationId ||
         myNat?.vassalOf === territory.occupiedById
     );
@@ -164,6 +165,7 @@ export function canTraverseSupplyThroughTerritory(params: {
       rel.isAllied ||
       rel.allianceType ||
       rel.hasMilitaryAccess ||
+      rel.hasMilitaryBase ||
       ownerNat?.vassalOf === nationId ||
       myNat?.vassalOf === territory.ownerId
   );

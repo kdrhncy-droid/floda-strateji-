@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { TopHudBar } from './components/hud/TopHudBar';
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
+import { CompactLiveEventTicker } from './components/hud/CompactLiveEventTicker';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
 import { GameErrorBoundary } from './components/GameErrorBoundary';
 import { LandscapeGate } from './components/LandscapeGate';
@@ -267,36 +268,33 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   const minimapTopSlot = useMemo(
     () =>
       state.screenState !== 'TITLE_MENU' ? (
-        <WorldEventToastStack
-          key={`${state.worldSeed}:${state.playerNationId}:${state.gameMode}`}
-          newsEvents={state.newsEvents}
-          notificationContext={notificationContext}
-          toastMessage={state.toastMessage}
-          isDrawerOpen={state.activeTab !== 'NONE'}
-          onDismissToast={handleDismissToast}
-          onOpenNewsFeed={handleOpenNewsDrawer}
-          unreadNewspaperCount={state.unreadAnnualNewspapers.length}
-          latestNewspaperYear={
-            state.unreadAnnualNewspapers[state.unreadAnnualNewspapers.length - 1]?.year ??
-            state.latestAnnualNewspaper?.year
-          }
-          onOpenAnnualNewspaper={actions.openAnnualNewspaperModal}
-        />
+        <div className="flex flex-col items-end gap-1.5 pointer-events-none">
+          <WorldEventToastStack
+            key={`${state.worldSeed}:${state.playerNationId}:${state.gameMode}`}
+            newsEvents={state.newsEvents} notificationContext={notificationContext}
+            toastMessage={state.toastMessage} isDrawerOpen={state.activeTab !== 'NONE'}
+            onDismissToast={handleDismissToast} onOpenNewsFeed={handleOpenNewsDrawer}
+            unreadNewspaperCount={state.unreadAnnualNewspapers.length}
+            latestNewspaperYear={state.unreadAnnualNewspapers[state.unreadAnnualNewspapers.length - 1]?.year ?? state.latestAnnualNewspaper?.year}
+            onOpenAnnualNewspaper={actions.openAnnualNewspaperModal}
+          />
+          {(state.settings.showLiveEventTicker ?? true) && state.activeTab === 'NONE' && (
+            <CompactLiveEventTicker
+              newsEvents={state.newsEvents} battles={state.battles} navalBattles={state.navalBattles}
+              territories={state.territories} nations={state.nations}
+              playerNationId={state.playerNationId} tick={state.tick} gameMode={state.gameMode}
+              onFocusProvince={(tid, coords) => { actions.setSelectedTerritoryId(tid); if (coords) focusCoords(coords); }}
+              onOpenNewsFeed={handleOpenNewsDrawer}
+            />
+          )}
+        </div>
       ) : null,
     [
-      state.screenState,
-      state.worldSeed,
-      state.playerNationId,
-      state.gameMode,
-      state.newsEvents,
-      notificationContext,
-      state.toastMessage,
-      state.activeTab,
-      handleDismissToast,
-      handleOpenNewsDrawer,
-      state.unreadAnnualNewspapers,
-      state.latestAnnualNewspaper,
-      actions.openAnnualNewspaperModal,
+      state.screenState, state.worldSeed, state.playerNationId, state.gameMode, state.newsEvents,
+      state.battles, state.navalBattles, state.territories, state.nations, state.tick,
+      state.settings.showLiveEventTicker, notificationContext, state.toastMessage, state.activeTab,
+      handleDismissToast, handleOpenNewsDrawer, state.unreadAnnualNewspapers, state.latestAnnualNewspaper,
+      actions.openAnnualNewspaperModal, actions.setSelectedTerritoryId, focusCoords,
     ]
   );
 

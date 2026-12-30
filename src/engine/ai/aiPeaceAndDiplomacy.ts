@@ -545,13 +545,14 @@ export function evaluateAiDiplomacyAndOffers(params: {
           lastInsultTickByNation: { ...actorNation.lastInsultTickByNation, [frictionTargetId]: nextTick },
         };
       }
-      const newScore = Math.max(-100, rel.score - (isInsult ? 30 : 1));
-      const lockDays = isInsult ? 180 : 120;
-      const shouldLockImprove =
-        frictionTargetId === playerNationId &&
-        (isInsult || shouldReportRelationDamage);
+      const newScore = Math.max(-100, rel.score - (isInsult ? 25 : 2));
+      const insultLockDays = 30;
+      const damageDurationDays = 30;
+      const shouldLockImprove = frictionTargetId === playerNationId && isInsult;
+      const shouldStartDamageCampaign =
+        frictionTargetId === playerNationId && shouldReportRelationDamage;
       const nextImproveLockUntil = shouldLockImprove
-        ? Math.max(rel.improveLockedUntilTick ?? 0, nextTick + lockDays)
+        ? Math.max(rel.improveLockedUntilTick ?? 0, nextTick + insultLockDays)
         : rel.improveLockedUntilTick;
       updatedRelations = makeRelUpdate(rKey, {
         ...rel,
@@ -559,15 +560,31 @@ export function evaluateAiDiplomacyAndOffers(params: {
         ...(shouldLockImprove
           ? { improveLockedUntilTick: nextImproveLockUntil, improveLockedByNationId: actorId }
           : {}),
+        ...(shouldStartDamageCampaign
+          ? {
+              aiDamageRelationsUntilTick: Math.max(
+                rel.aiDamageRelationsUntilTick ?? 0,
+                nextTick + damageDurationDays
+              ),
+              aiDamageRelationsActorId: actorId,
+            }
+          : {}),
       });
       if (isInsult || shouldReportRelationDamage) {
         diploNewsItem = {
-          title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı`,
+          title: isInsult
+            ? `Diplomatik Hakaret: ${actorNation.name}`
+            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı`,
           description: isInsult
-            ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi. ${lockDays} gün boyunca normal ilişki geliştirme kapalı (Hediye gönderilebilir).`
-            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı; ${lockDays} gün boyunca normal ilişki geliştirme kapalı (Hediye gönderilebilir).`,
+            ? `${actorNation.name} devletimize sert bir hakaret notası gönderdi (-25 ilişki). ${insultLockDays} gün boyunca normal elçi kapalı (Hediye gönderilebilir veya karşılık verilebilir).`
+            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı (${damageDurationDays} gün boyunca ilişkiler yavaşça geriler; karşı elçiyle dengeleyebilirsiniz).`,
           type: 'COALITION',
-          diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId, relationDelta: newScore - rel.score },
+          diplomaticIncident: {
+            kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE',
+            actorId,
+            targetId: playerNationId,
+            relationDelta: newScore - rel.score,
+          },
         };
       }
     }

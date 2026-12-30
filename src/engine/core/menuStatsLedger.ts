@@ -8,6 +8,8 @@ export interface BudgetEconomyInput {
   straitTollIncome: number;
   caravanTradeIncome: number;
   seizedBlockadeIncome: number;
+  concessionIncome?: number;
+  concessionOutflow?: number;
   vassalIncome: number;
   vassalTributeOut: number;
   militaryUpkeep: number;
@@ -37,10 +39,12 @@ export interface NationBudgetLedger {
   straitTollIncome: number;
   caravanTradeIncome: number;
   seizedBlockadeIncome: number;
+  concessionIncome: number;
   vassalIncome: number;
   grossDailyIncome: number;
 
   /** Daily operating expense components (sum === totalOperatingExpense). */
+  concessionOutflow: number;
   vassalTributeOut: number;
   landArmyUpkeep: number;
   overextensionUpkeep: number;
@@ -73,8 +77,10 @@ export interface NationBudgetLedger {
     domesticTradeIncome: number;
     straitAndBlockadeIncome: number;
     caravanTradeIncome: number;
+    concessionIncome: number;
     vassalIncome: number;
     grossIncome: number;
+    concessionOutflow: number;
     vassalTributeOut: number;
     landArmyUpkeep: number;
     overextensionUpkeep: number;
@@ -122,9 +128,12 @@ export function buildNationBudgetLedger(
     0,
     tradeIncome - straitTollIncome - caravanTradeIncome - seizedBlockadeIncome
   );
+  const concessionIncome = econ.concessionIncome || 0;
   const vassalIncome = econ.vassalIncome || 0;
-  const grossDailyIncome = taxIncome + productionIncome + tradeIncome + vassalIncome;
+  const grossDailyIncome =
+    taxIncome + productionIncome + tradeIncome + vassalIncome + concessionIncome;
 
+  const concessionOutflow = econ.concessionOutflow || 0;
   const vassalTributeOut = econ.vassalTributeOut || 0;
   const overextensionUpkeep = econ.overextensionUpkeep || 0;
   const navalUpkeep = econ.navalUpkeep || 0;
@@ -144,7 +153,11 @@ export function buildNationBudgetLedger(
   const inflationPenalty = econ.inflationPenalty || 0;
 
   const totalOperatingExpense =
-    vassalTributeOut + militaryUpkeep + infrastructureUpkeep + inflationPenalty;
+    vassalTributeOut +
+    concessionOutflow +
+    militaryUpkeep +
+    infrastructureUpkeep +
+    inflationPenalty;
 
   const netDailyGold = econ.netDailyGold;
   const dailyLoanInstallment = getDailyInstallmentTotal(nation);
@@ -158,9 +171,11 @@ export function buildNationBudgetLedger(
   const mDomTrade = Math.round(domesticTradeIncome * 30);
   const mStraitBlockade = Math.round((straitTollIncome + seizedBlockadeIncome) * 30);
   const mCaravan = Math.round(caravanTradeIncome * 30);
+  const mConcessionIn = Math.round(concessionIncome * 30);
   const mVassalIn = Math.round(vassalIncome * 30);
   const mGross = Math.round(grossDailyIncome * 30);
 
+  const mConcessionOut = Math.round(concessionOutflow * 30);
   const mVassalOut = Math.round(vassalTributeOut * 30);
   const mLandArmy = Math.round(landArmyUpkeep * 30);
   const mOverext = Math.round(overextensionUpkeep * 30);
@@ -182,8 +197,10 @@ export function buildNationBudgetLedger(
     straitTollIncome,
     caravanTradeIncome,
     seizedBlockadeIncome,
+    concessionIncome,
     vassalIncome,
     grossDailyIncome,
+    concessionOutflow,
     vassalTributeOut,
     landArmyUpkeep,
     overextensionUpkeep,
@@ -206,8 +223,10 @@ export function buildNationBudgetLedger(
       domesticTradeIncome: mDomTrade,
       straitAndBlockadeIncome: mStraitBlockade,
       caravanTradeIncome: mCaravan,
+      concessionIncome: mConcessionIn,
       vassalIncome: mVassalIn,
       grossIncome: mGross,
+      concessionOutflow: mConcessionOut,
       vassalTributeOut: mVassalOut,
       landArmyUpkeep: mLandArmy,
       overextensionUpkeep: mOverext,

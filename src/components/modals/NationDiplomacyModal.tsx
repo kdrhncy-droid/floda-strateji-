@@ -426,7 +426,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
         playerRel?.allianceType === 'DEFENSIVE') ||
       (action === 'NON_AGGRESSION' && Boolean(playerRel?.hasNonAggression)) ||
       (action === 'TRADE' && Boolean(playerRel?.hasTradeAgreement)) ||
-      (action === 'MILITARY_ACCESS' && Boolean(playerRel?.hasMilitaryAccess));
+      (action === 'MILITARY_ACCESS' && Boolean(playerRel?.hasMilitaryAccess)) ||
+      (action === 'MILITARY_BASE' && Boolean(playerRel?.hasMilitaryBase));
 
     if (
       !isPlayerNation &&

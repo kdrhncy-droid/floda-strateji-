@@ -91,7 +91,7 @@ export function classifyTerritoryTraversal(params: {
   }
 
   const rel = getOrCreateRelation(relations, moverNationId, terr.ownerId);
-  if (rel.isAllied || rel.hasMilitaryAccess) {
+  if (rel.isAllied || rel.hasMilitaryAccess || rel.hasMilitaryBase) {
     return 'FRIENDLY_PASS';
   }
 

@@ -1,3 +1,23 @@
+export type ResourceType =
+  | 'KERESTE'
+  | 'SIGIR'
+  | 'PAMUK'
+  | 'TAHIL'
+  | 'DEMIR_CELIK'
+  | 'ALTIN'
+  | 'PETROL'
+  | 'DOGALGAZ'
+  | 'TICARET_BOGAZI'
+  | 'FINANS_MERKEZI'
+  | 'YARI_ILETKEN'
+  | 'NADIR_TOPRAK'
+  | 'KOMUR'
+  | 'BAKIR'
+  | 'IPEK_BAHARAT'
+  | 'ZEYTIN_MEYVE'
+  | 'BALIK_DENIZ'
+  | 'MERMER_TAS';
+
 /**
  * v1.7.18 — Tek bir kredi dilimi.
  * `outstanding` günlük faiz işleyen kalan borçtur; `dailyInstallment` her gün
@@ -64,6 +84,23 @@ export interface SpyNetworkState {
   lastIntelTick?: number;
 }
 
+export type TradeConcessionDirection = 'BUY_CONCESSION' | 'SELL_CONCESSION';
+
+/** v1.14.0 — 5 veya 10 yıllık ürün bazlı ticari imtiyaz sözleşmesi */
+export interface TradeConcession {
+  id: string;
+  resource: ResourceType;
+  /** Ürün gelir hakkını devreden (üretici) devlet */
+  grantorNationId: string;
+  /** Peşin altın ödeyip ürün gelirini kiralayan (alan) devlet */
+  holderNationId: string;
+  durationYears: 5 | 10;
+  startedTick: number;
+  expiresTick: number;
+  upfrontGold: number;
+  dailyTransferGold: number;
+}
+
 export interface NationStrategyFields {
   /** Aktif tarihsel salgın; eski kayıtlarla uyum için opsiyoneldir. */
   activeEpidemic?: ActiveEpidemic | null;
@@ -97,6 +134,8 @@ export interface NationStrategyFields {
   completedFocusIds?: string[];
   /** Yabancı ülkelere gönderilen istihbarat casus ağları (`targetNationId -> SpyNetworkState`) */
   spyNetworks?: Record<string, SpyNetworkState>;
+  /** Bu devletin üretici olarak verdiği aktif 5–10 yıllık ürün imtiyazları */
+  tradeConcessions?: TradeConcession[];
 }
 
 export interface ActiveNationalFocus {
