@@ -28,10 +28,20 @@ export function getScenarioShortName(modeId: GameModeId): string {
       return '1512 · Cihan İmparatorlukları';
     case 'EMPIRES_1683':
       return '1683 · Viyana Kuşatması';
+    case 'VICTORIA_1836':
+      return '1836 · Viktorya Çağı';
     case 'SICK_MAN_1876':
       return '1876 · Hasta Adam';
+    case 'GREAT_WAR_1914':
+      return '1914 · Büyük Savaş';
     case 'WW2_1934':
       return '1934 · Fırtına Öncesi';
+    case 'WW2_1939':
+      return '1939 · II. Dünya Savaşı';
+    case 'COLD_WAR_1950':
+      return '1950 · Soğuk Savaş';
+    case 'POST_SOVIET_1991':
+      return '1991 · Yeni Dünya Düzeni';
     default:
       return '2026 · Modern Dünya';
   }
@@ -39,6 +49,7 @@ export function getScenarioShortName(modeId: GameModeId): string {
 
 interface NewGameSettingsRailProps {
   selectedMode: GameModeId;
+  isScenarioLoading?: boolean;
   campaignDifficulty: CampaignDifficulty;
   settings: GameSettings;
   searchOpen: boolean;
@@ -54,6 +65,7 @@ interface NewGameSettingsRailProps {
 
 export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
   selectedMode,
+  isScenarioLoading = false,
   campaignDifficulty,
   settings,
   searchOpen,
@@ -68,6 +80,7 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
 }) => {
   const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const activeCommunityScenario = useGameStore((s) => s.activeCommunityScenario);
   const setSandboxEnabled = useGameStore((s) => s.setSandboxEnabled);
   const setSpectatorMode = useGameStore((s) => s.setSpectatorMode);
   const activeDifficultyProfile = getCampaignDifficultyProfile(campaignDifficulty);
@@ -83,19 +96,19 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
     MAP_COLOR_THEME_OPTIONS[0];
 
   const rowLabelCls =
-    'px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 text-center text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#f3ead7] leading-tight break-words';
+    'px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-[1px] text-center text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-bold text-[#f3ead7] leading-tight break-words';
   const stepBtnCls =
-    'h-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-[18px] flex items-center justify-center bg-[#15110d] hover:bg-[#2a2117] text-[#d6b36c] cursor-pointer';
+    'h-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-[15px] flex items-center justify-center bg-[#15110d] hover:bg-[#2a2117] text-[#d6b36c] cursor-pointer';
   const chevronCls =
-    'w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3';
+    'w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:h-2.5';
 
   return (
     <div
       data-testid="new-game-settings-rail"
       className="w-[184px] sm:w-[206px] lg:w-[228px] rounded-xl bg-[#15110d]/94 border border-[#c89d54]/55 shadow-2xl backdrop-blur-md overflow-hidden flex flex-col max-h-full"
     >
-      <div className="px-3 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#4b1a1d] via-[#341517] to-[#231412] border-b border-[#c89d54]/45 flex items-center justify-between gap-2 shrink-0">
-        <span className="font-display text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-bold tracking-wide text-[#f7ecd6]">
+      <div className="px-3 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 bg-gradient-to-r from-[#4b1a1d] via-[#341517] to-[#231412] border-b border-[#c89d54]/45 flex items-center justify-between gap-2 shrink-0">
+        <span className="font-display text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] font-bold tracking-wide text-[#f7ecd6]">
           Ayarlar
         </span>
         <button
@@ -111,14 +124,21 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
         </button>
       </div>
 
-      <div className="p-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 space-y-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1 overflow-y-auto overscroll-contain flex-1 min-h-0 no-scrollbar">
+      <div className="p-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-[3px] space-y-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-[3px] overflow-y-auto overscroll-contain flex-1 min-h-0 no-scrollbar">
         <div className="rounded-lg bg-[#1d1712] border border-[#3a2f22] overflow-hidden">
-          <div className={rowLabelCls}>{getScenarioShortName(selectedMode)}</div>
+          <div className={rowLabelCls} data-testid="pregame-scenario-label">
+            {activeCommunityScenario
+              ? `${activeCommunityScenario.startYear} · ${activeCommunityScenario.name}`
+              : `${getScenarioShortName(selectedMode)}${isScenarioLoading ? ' …' : ''}`}
+          </div>
           <div className="grid grid-cols-2 border-t border-[#342a1f]">
             <button
               type="button"
               aria-label="Önceki senaryo"
-              onClick={() => onCycleScenario(-1)}
+              onClick={() => {
+                useGameStore.getState().clearCommunityScenario();
+                onCycleScenario(-1);
+              }}
               className={`${stepBtnCls} border-r border-[#342a1f]`}
             >
               <ChevronLeft className={chevronCls} />
@@ -126,7 +146,10 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
             <button
               type="button"
               aria-label="Sonraki senaryo"
-              onClick={() => onCycleScenario(1)}
+              onClick={() => {
+                useGameStore.getState().clearCommunityScenario();
+                onCycleScenario(1);
+              }}
               className={stepBtnCls}
             >
               <ChevronRight className={chevronCls} />

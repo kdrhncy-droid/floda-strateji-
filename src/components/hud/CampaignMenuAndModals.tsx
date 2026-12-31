@@ -39,6 +39,7 @@ import {
   IncomingMilitaryAidHost,
 } from '../modals/GameModalsLayer';
 import { SandboxToolkitModal } from '../modals/SandboxToolkitModal';
+import { UnitDesignerModalHost } from '../modals/unitDesigner/UnitDesignerModal';
 import { StraitTransitConfirmModal } from '../modals/StraitTransitConfirmModal';
 import { AiInterventionAndSanctionModal } from '../modals/diplomacy/AiInterventionAndSanctionModal';
 
@@ -282,6 +283,7 @@ export function CampaignMenuAndModals({
         />
       )}
       {inActiveCampaignView && <FocusTreeModalHost />}
+      {inActiveCampaignView && <UnitDesignerModalHost />}
       {inActiveCampaignView && <IncomingMilitaryAidHost />}
 
       {hasOpenPropModal && (

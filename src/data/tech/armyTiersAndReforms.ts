@@ -46,8 +46,11 @@ export function computeNationTechMetrics(
   const is1512 = gameMode === 'EMPIRES_1512';
   const is1683 = gameMode === 'EMPIRES_1683';
   const isEarlyEmpire = is1440 || is1512 || is1683;
-  const is1876 = gameMode === 'SICK_MAN_1876';
-  const is1934 = gameMode === 'WW2_1934';
+  const is1876 =
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'VICTORIA_1836' ||
+    gameMode === 'GREAT_WAR_1914';
+  const is1934 = gameMode === 'WW2_1934' || gameMode === 'WW2_1939';
   const unlocked = nation.unlockedTechs || [];
   const reforms = nation.enactedReforms || [];
 
@@ -783,9 +786,9 @@ export function getTechTreeForMode(gameMode?: string): TechDefinition[] {
   const tree =
     gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
       ? TECH_TREE_1440
-      : gameMode === 'SICK_MAN_1876'
+      : gameMode === 'VICTORIA_1836' || gameMode === 'SICK_MAN_1876' || gameMode === 'GREAT_WAR_1914'
       ? TECH_TREE_1876
-      : gameMode === 'WW2_1934'
+      : gameMode === 'WW2_1934' || gameMode === 'WW2_1939'
       ? TECH_TREE_1934
       : TECH_TREE;
   return addEndlessResearchCapstone(tree);
@@ -818,9 +821,9 @@ export function getArmyGenerationInfo(
   const list =
     gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
       ? ARMY_GENERATIONS_1440
-      : gameMode === 'SICK_MAN_1876'
+      : gameMode === 'VICTORIA_1836' || gameMode === 'SICK_MAN_1876' || gameMode === 'GREAT_WAR_1914'
       ? ARMY_GENERATIONS_1876
-      : gameMode === 'WW2_1934'
+      : gameMode === 'WW2_1934' || gameMode === 'WW2_1939'
       ? ARMY_GENERATIONS_1934
       : ARMY_GENERATIONS_2026;
   const clamped = Math.max(0, Math.min(list.length - 1, tier));
@@ -1013,8 +1016,8 @@ export const REFORMS_1876: ReformDefinition[] = [
 
 export function getReformsForMode(gameMode?: string): ReformDefinition[] {
   if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return REFORMS_1440;
-  if (gameMode === 'SICK_MAN_1876') return REFORMS_1876;
-  if (gameMode === 'WW2_1934') return REFORMS_1934;
+  if (gameMode === 'VICTORIA_1836' || gameMode === 'SICK_MAN_1876' || gameMode === 'GREAT_WAR_1914') return REFORMS_1876;
+  if (gameMode === 'WW2_1934' || gameMode === 'WW2_1939') return REFORMS_1934;
   return REFORMS;
 }
 

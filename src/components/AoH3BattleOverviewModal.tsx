@@ -22,6 +22,7 @@ import { HOI4_HYBRID_PROFILE_ID } from '../data/modProfiles';
 import { useModProfiles } from '../hooks/useModProfiles';
 import { Hoi4BattleOverviewView } from './modals/hoi4/Hoi4BattleOverviewView';
 import { TacticalMatchupBreakdownCard } from './modals/TacticalMatchupBreakdownCard';
+import { CustomUnitShowcaseStrip } from './modals/CustomUnitShowcaseStrip';
 
 interface AoH3BattleOverviewModalProps {
   battle?: ActiveBattle | null;
@@ -328,6 +329,8 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                   </div>
                 </div>
               </div>
+
+              <CustomUnitShowcaseStrip nation={attackerNation} units={battle?.attackerUnits} totalTroops={attTroops} gameMode={gameMode} testId="battle-attacker-custom-units" />
             </div>
 
             {/* Defender Card */}
@@ -399,6 +402,8 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                   </div>
                 </div>
               </div>
+
+              <CustomUnitShowcaseStrip nation={defenderNation} units={battle?.defenderUnits ?? territory.units} totalTroops={defTroops} gameMode={gameMode} testId="battle-defender-custom-units" />
             </div>
           </div>
 

@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
 import { useModProfiles } from '../../hooks/useModProfiles';
 import { useGameStore } from '../../store/useGameStore';
 import { sound } from '../../utils/soundEngine';
-import type { BuildingType } from '../../types/game';
+import type { BuildingType, UnitType } from '../../types/game';
 import { AoH3SelectionChips } from './AoH3SelectionChips';
 import { ImperialParchmentHub } from './ImperialParchmentHub';
 import { MapModePillBar } from './MapModePillBar';
@@ -134,6 +135,31 @@ export function PlayingHudOverlayLayer({
   );
   const isHoi4Hybrid = useModProfiles().activeProfile.id === HOI4_HYBRID_PROFILE_ID;
   const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
+  const [externalMilitaryTab, setExternalMilitaryTab] = useState<{
+    tab: 'RECRUIT' | 'INDUSTRY';
+    seq: number;
+    unitType?: UnitType;
+    territoryId?: string;
+  } | null>(null);
+  const handleOpenRecruitForUnit = (
+    territoryId: string | undefined,
+    unitType: UnitType
+  ) => {
+    const targetTerr = territoryId ? territories[territoryId] : undefined;
+    if (targetTerr && targetTerr.ownerId === playerNationId && !targetTerr.isOccupied) {
+      actions.selectTerritoryOnMap(targetTerr.id);
+    }
+    onClearInspectedArmy();
+    onSetRedirectMovementId(null);
+    actions.setArmyOrderSourceId(null);
+    setExternalMilitaryTab({
+      tab: 'RECRUIT',
+      unitType,
+      territoryId: targetTerr?.id,
+      seq: Date.now(),
+    });
+    onSetActiveTab('MILITARY');
+  };
   return (
     <>
       {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && (
@@ -496,6 +522,7 @@ export function PlayingHudOverlayLayer({
             onSetRedirectMovementId={onSetRedirectMovementId}
             onClearInspectedArmy={onClearInspectedArmy}
             onSetActiveTab={onSetActiveTab}
+            onOpenRecruitForUnit={handleOpenRecruitForUnit}
             onFocusCoords={onFocusCoords}
             onInspectNation={onInspectNation}
             actions={actions}
@@ -543,6 +570,7 @@ export function PlayingHudOverlayLayer({
           onOpenLegacyModal={onOpenLegacyModal}
           onOpenTechTreeModal={onOpenTechTreeModal}
           onOpenPlayerInvestments={onOpenPlayerInvestments}
+          requestedMilitaryTab={externalMilitaryTab}
           actions={actions}
         />
       )}

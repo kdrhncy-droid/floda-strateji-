@@ -1,5 +1,6 @@
 import type { GameModeId, GreatCanalId, Nation, Territory } from '../types/game';
 import { cleanNationName, cleanProvinceName } from '../utils/formatters';
+import { getScenarioStartYear } from '../data/scenarioRegistry';
 
 export interface GreatCanalDefinition {
   id: GreatCanalId;
@@ -56,18 +57,7 @@ export const GREAT_CANALS: readonly GreatCanalDefinition[] = [
 ];
 
 export function getScenarioYearForTick(tick: number, gameMode: GameModeId): number {
-  const startYear =
-    gameMode === 'EMPIRES_1440'
-      ? 1440
-      : gameMode === 'EMPIRES_1512'
-      ? 1512
-      : gameMode === 'EMPIRES_1683'
-      ? 1683
-      : gameMode === 'SICK_MAN_1876'
-      ? 1876
-      : gameMode === 'WW2_1934'
-      ? 1934
-      : 2026;
+  const startYear = gameMode ? getScenarioStartYear(gameMode) : 2026;
   return startYear + Math.floor(Math.max(0, tick) / 365);
 }
 

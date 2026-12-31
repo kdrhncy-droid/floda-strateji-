@@ -9,7 +9,9 @@ import { computeCivilianConstructionSpeedMult } from '../industrialEquipmentEngi
 import { computeNationFocusModifiers } from '../nationalFocusEngine';
 import { getEffectiveBuildingMaxLevel } from '../energyAndConstructionEngine';
 import { PROVINCE_POP_GROWTH_INVEST_DAILY_BONUS } from '../provinceInvestmentCosts';
-import type { UnitComposition } from '../../types/game';
+import { computeOffshorePortAnchor } from '../navalFleetEngine';
+import { resolveSeaRegionName } from '../core/combatAndNavalCalc';
+import type { NavalFleet, UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
 /**
@@ -45,6 +47,7 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
     let tModified = false;
     let nextQueue = t.constructionQueue;
     let nextRecruitQueue = t.recruitmentQueue;
+    let nextNavalBuildQueue = t.navalBuildQueue;
     let nextGarrison = t.garrison;
     let nextUnits = t.units;
     let nextBuildings = t.buildings;
@@ -258,6 +261,73 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       }
     }
 
+    // Daily Naval Shipyard Build Queue (spawns/merges custom NavalFleet at offshore port anchor)
+    if (t.navalBuildQueue && t.navalBuildQueue.length > 0 && !t.isOccupied) {
+      const [activeNaval, ...waitingNaval] = t.navalBuildQueue;
+      const nextNavalDays = activeNaval.progressDays + 1;
+      if (nextNavalDays >= activeNaval.totalDays) {
+        const anchorCoords = computeOffshorePortAnchor(t, ctx.nextTerritories);
+        const existingIdx = ctx.nextNavalFleets.findIndex(
+          (f) =>
+            f.ownerId === t.ownerId &&
+            !f.movingToCoords &&
+            (f.homePortTerritoryId === t.id ||
+              Math.hypot(f.coords[0] - anchorCoords[0], f.coords[1] - anchorCoords[1]) <= 2.4)
+        );
+        if (existingIdx !== -1) {
+          const existing = ctx.nextNavalFleets[existingIdx];
+          ctx.nextNavalFleets[existingIdx] = {
+            ...existing,
+            eraTier: Math.max(existing.eraTier, activeNaval.eraTier) as NavalFleet['eraTier'],
+            ships: {
+              heavy: (existing.ships.heavy || 0) + (activeNaval.shipClass === 'heavy' ? activeNaval.count : 0),
+              ranged: (existing.ships.ranged || 0) + (activeNaval.shipClass === 'ranged' ? activeNaval.count : 0),
+              fast: (existing.ships.fast || 0) + (activeNaval.shipClass === 'fast' ? activeNaval.count : 0),
+            },
+            morale: Math.min(100, Math.round((existing.morale + 100) / 2)),
+            hpPct: Math.min(100, Math.round((existing.hpPct + 100) / 2)),
+            ...(activeNaval.templateId ? { templateId: activeNaval.templateId } : {}),
+            ...(activeNaval.templateVersion ? { templateVersion: activeNaval.templateVersion } : {}),
+            ...(activeNaval.templateSnapshot ? { templateSnapshot: activeNaval.templateSnapshot } : {}),
+          };
+        } else {
+          const seaLabel = resolveSeaRegionName(anchorCoords);
+          ctx.nextNavalFleets.push({
+            id: `fleet_${ctx.nextTick}_${t.id}_${Math.random().toString(36).slice(2, 6)}`,
+            ownerId: t.ownerId,
+            name: `${activeNaval.label} (${seaLabel})`,
+            coords: anchorCoords,
+            homePortTerritoryId: t.id,
+            eraTier: activeNaval.eraTier,
+            ships: {
+              heavy: activeNaval.shipClass === 'heavy' ? activeNaval.count : 0,
+              ranged: activeNaval.shipClass === 'ranged' ? activeNaval.count : 0,
+              fast: activeNaval.shipClass === 'fast' ? activeNaval.count : 0,
+            },
+            morale: 100,
+            hpPct: 100,
+            ...(activeNaval.templateId ? { templateId: activeNaval.templateId } : {}),
+            ...(activeNaval.templateVersion ? { templateVersion: activeNaval.templateVersion } : {}),
+            ...(activeNaval.templateSnapshot ? { templateSnapshot: activeNaval.templateSnapshot } : {}),
+          });
+        }
+        if (t.ownerId === playerNationId) {
+          ctx.sounds.push('BUILD');
+          ctx.toasts.push(
+            `${t.name}: ${activeNaval.count}x ${activeNaval.label} denize indirildi ve filoya katıldı!`
+          );
+        }
+        nextNavalBuildQueue = waitingNaval;
+        tModified = true;
+      } else {
+        nextNavalBuildQueue = [
+          { ...activeNaval, progressDays: nextNavalDays },
+          ...waitingNaval,
+        ];
+        tModified = true;
+      }
+    }
+
     if (t.isAssimilating && !t.isOccupied) {
       const currentVal = t.assimilation ?? 30;
       const baseAssimStep = ownerHasAdm5 ? 1.45 : 1.05;
@@ -340,6 +410,7 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         buildings: nextBuildings,
         constructionQueue: nextQueue,
         recruitmentQueue: nextRecruitQueue,
+        navalBuildQueue: nextNavalBuildQueue,
         assimilation: nextAssim,
         isAssimilating: nextIsAssimilating,
         coreOwnerId: nextCoreOwner,

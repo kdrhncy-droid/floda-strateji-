@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActiveWar, DiplomaticRelation, GameModeId, Nation, Territory, UnitType,
 } from "../../../types/game";
@@ -12,24 +12,12 @@ import {
 import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
-import {
-  getArmyGenerationInfo,
-  getTechTreeForMode,
-} from "../../../data/world2026Data";
-import {
-  LAND_UNIT_CATALOG,
-  LAND_UNIT_LINE_LABELS,
-  LandUnitLine,
-  getLandUnitStats,
-  isLandUnitUnlocked,
-} from "../../../data/landUnitCatalog";
+import { getArmyGenerationInfo } from "../../../data/world2026Data";
 import {
   BatchCustomUnitCounts,
   BatchRecruitScope,
   BatchRecruitUnitMode,
   calculateMercenaryGoldCostForTroops,
-  calculateRecruitGoldCost,
-  calculateRecruitmentDurationDays,
   getMercenaryCompanyDisplayName,
   MERCENARY_COMPANIES,
 } from "../../../engine/empireAndArmyActions";
@@ -38,10 +26,10 @@ import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 import { BatchMobilizationCard } from "./BatchMobilizationCard";
 import { BulkRecruitAndTemplatesPanel } from "./BulkRecruitAndTemplatesPanel";
+import { CustomSingleRecruitList } from "./CustomSingleRecruitList";
 import { ForeignMercenaryOffersList } from "./ForeignMercenaryOffersList";
-import { computeRecruitEquipmentCost, NationIndustrialEquipmentProfile } from "../../../engine/industrialEquipmentEngine";
-import { RecruitEquipmentSummaryStrip, RecruitUnitEquipmentCostRow } from "./MilitaryIndustryEquipmentSection";
-import { RecruitmentDecisionPreview } from "./RecruitmentDecisionPreview";
+import { NationIndustrialEquipmentProfile } from "../../../engine/industrialEquipmentEngine";
+import { RecruitEquipmentSummaryStrip } from "./MilitaryIndustryEquipmentSection";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
@@ -80,6 +68,7 @@ export interface RecruitMercenarySectionProps {
   onHireMercenary?: (territoryId: string, companyId: string, customTroops?: number) => void;
   onHireForeignMercenary?: (territoryId: string, sellerNationId: string, customTroops?: number) => void;
   onModernizeNationalArmy: () => void;
+  focusedUnitRequest?: { unitType: UnitType; seq: number } | null;
 }
 
 function getMercenaryArtworkUnitType(companyId: string): UnitType {
@@ -109,22 +98,15 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   onOpenLogisticsInvestment,
   onSelectTerritory,
   onRecruitUnit,
-  onBatchRecruitUnits,
   onHireMercenary,
   onHireForeignMercenary,
   onModernizeNationalArmy,
+  focusedUnitRequest = null,
 }) => {
   const [recruitmentTab, setRecruitmentTab] = useState<
     "REGULAR" | "BULK" | "TEMPLATES" | "MERCENARY"
   >("REGULAR");
-  const [unitLineFilter, setUnitLineFilter] = useState<"ALL" | LandUnitLine>(
-    "ALL"
-  );
   const [customMercTroops, setCustomMercTroops] = useState<number>(3000);
-  const [pendingRecruitment, setPendingRecruitment] = useState<{
-    unitType: UnitType;
-    amount: number;
-  } | null>(null);
 
   const nationalSupply = playerEconomy.nationalSupply;
 
@@ -139,65 +121,6 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
     }).rawTotal;
   }, [activeRecruitCity, nationalSupply]);
 
-  const eraTechTree = useMemo(() => getTechTreeForMode(gameMode), [gameMode]);
-
-  // Strictly hide locked/unresearched land units until their military technology is unlocked
-  const unitGroups = useMemo(() => {
-    return LAND_UNIT_CATALOG.filter((def) =>
-      isLandUnitUnlocked(def.id, playerNation)
-    ).map((def) => {
-      const stats = getLandUnitStats(def.id, modernizedTier, gameMode);
-      const isUnlocked = true;
-      const reqTech = def.requiredTechId
-        ? eraTechTree.find((tc) => tc.id === def.requiredTechId)
-        : undefined;
-      const regimentSizes =
-        def.line === "FRONTLINE" ? [1000, 3000, 5000] : [1000, 2500, 5000];
-      const stationedCount =
-        def.id === "infantry"
-          ? activeRecruitCity?.units?.infantry ?? activeRecruitCity?.garrison ?? 0
-          : activeRecruitCity?.units?.[def.id] ?? 0;
-
-      const eqCost1k = computeRecruitEquipmentCost(def.id, 1000);
-      return {
-        line: def.line,
-        groupTitle: LAND_UNIT_LINE_LABELS[def.line].title,
-        roleDesc: stats.specialtySummary,
-        counterBadge: stats.counterBadge,
-        unitType: def.id,
-        title: stats.name,
-        shortName: stats.shortName,
-        atk: stats.attack,
-        def: stats.defense,
-        spd: stats.speed.toFixed(1),
-        isUnlocked,
-        requiredTechName: reqTech?.shortTitle ?? reqTech?.name ?? def.requiredTechId,
-        stationed: stationedCount,
-        lightCost1k: eqCost1k.light,
-        heavyCost1k: eqCost1k.heavy,
-        baseGold: calculateRecruitGoldCost(def.id, 1000, playerNation),
-        baseDays: calculateRecruitmentDurationDays(1000, def.id, activeRecruitCity, playerNation),
-        regiments: regimentSizes.map((amount) => ({
-          amount,
-          gold: calculateRecruitGoldCost(def.id, amount, playerNation),
-          days: calculateRecruitmentDurationDays(amount, def.id, activeRecruitCity, playerNation),
-          label: `+${formatTroopsShort(amount)}`,
-        })),
-      };
-    });
-  }, [
-    modernizedTier,
-    gameMode,
-    playerNation,
-    eraTechTree,
-    activeRecruitCity,
-  ]);
-
-  const visibleUnitGroups =
-    unitLineFilter === "ALL"
-      ? unitGroups
-      : unitGroups.filter((u) => u.line === unitLineFilter);
-
   const barracksLvl = activeRecruitCity?.buildings?.barracks ?? 0;
   const hearthLvl = activeRecruitCity?.buildings?.armyHearth ?? 0;
   const foundryLvl = activeRecruitCity?.buildings?.artilleryFoundry ?? 0;
@@ -207,6 +130,11 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
       ? nationalSupply.connectedProvinceIds.has(activeRecruitCity!.id)
       : true);
   const activeFoodLabel = getFoodResourceSupplyLabel(activeRecruitCity?.resource);
+
+  useEffect(() => {
+    if (!focusedUnitRequest) return;
+    setRecruitmentTab("REGULAR");
+  }, [focusedUnitRequest?.seq, focusedUnitRequest?.unitType]);
 
   return (
     <div className="space-y-3 recruit-section" data-testid="army-recruit-section">
@@ -371,275 +299,18 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               activeRecruitCity={activeRecruitCity}
               ownedProvinces={ownedProvinces}
               setRecruitCityId={setRecruitCityId}
-              unitOptions={unitGroups}
-              onRecruitUnit={onRecruitUnit}
-              onBatchRecruitUnits={onBatchRecruitUnits}
               onSwitchToBulkMode={() => setRecruitmentTab("BULK")}
               nationalSupply={nationalSupply}
-              equipmentProfile={equipmentProfile}
             />
           ) : recruitmentTab === "REGULAR" ? (
-            <div className="space-y-2.5">
-              {/* Compact Line Filter Strip (keeps unlocked units super clean on mobile & desktop) */}
-              <div
-                role="tablist"
-                aria-label="Kara birimi hat filtresi"
-                className="recruit-line-filters grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#120e0a] border border-[#caa15a]/30"
-              >
-                {(
-                  [
-                    { id: "ALL" as const, label: `Tümü (${unitGroups.length})` },
-                    {
-                      id: "FRONTLINE" as const,
-                      label: `1. Hat (${unitGroups.filter((u) => u.line === "FRONTLINE").length})`,
-                    },
-                    {
-                      id: "FLANK" as const,
-                      label: `Kanat (${unitGroups.filter((u) => u.line === "FLANK").length})`,
-                    },
-                    {
-                      id: "SUPPORT" as const,
-                      label: `Destek (${unitGroups.filter((u) => u.line === "SUPPORT").length})`,
-                    },
-                  ]
-                ).map((flt) => {
-                  const active = unitLineFilter === flt.id;
-                  return (
-                    <button
-                      key={flt.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      data-testid={`recruit-line-filter-${flt.id.toLowerCase()}`}
-                      onClick={() => setUnitLineFilter(flt.id)}
-                      className={`min-h-[30px] min-w-0 px-1 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer truncate ${
-                        active
-                          ? "bg-[#c89d54] text-[#14100c] shadow"
-                          : "text-[#cfc3ae] hover:text-white hover:bg-[#231b13]"
-                      }`}
-                    >
-                      {flt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <RecruitmentDecisionPreview
-                selection={pendingRecruitment}
-                unitOptions={unitGroups}
-                playerNation={playerNation}
-                activeRecruitCity={activeRecruitCity}
-                territories={territories}
-                tick={tick}
-                nationalSupply={nationalSupply}
-                onConfirm={onRecruitUnit}
-                onCancel={() => setPendingRecruitment(null)}
-              />
-
-              <div className="grid grid-cols-1 gap-2.5">
-                {visibleUnitGroups.map((row) => {
-                  const maxByGold =
-                    row.baseGold > 0
-                      ? Math.floor((playerNation.treasury / row.baseGold) * 1000)
-                      : 0;
-                  const maxAffordable = Math.max(
-                    0,
-                    Math.min(
-                      25000,
-                      Math.floor(Math.min(maxByGold, playerNation.manpower) / 500) *
-                        500
-                    )
-                  );
-
-                  return (
-                    <div
-                      key={row.unitType}
-                      data-testid={`recruit-unit-card-${row.unitType}`}
-                      className={`rounded-2xl bg-[#17120d] border overflow-hidden shadow-lg flex flex-col ${
-                        row.isUnlocked
-                          ? "border-[#caa15a]/40"
-                          : "border-[#5a4b38]/40 opacity-85"
-                      }`}
-                    >
-                      <div className="recruit-compact-row" data-testid={`recruit-compact-${row.unitType}`}>
-                        <UnitEraArtworkThumb unitType={row.unitType} gameMode={gameMode} tier={modernizedTier} alt={row.title} className="recruit-compact-art" />
-                        <div className="recruit-compact-content">
-                          <div className="recruit-compact-heading"><strong>{row.title}</strong><span>{row.groupTitle}</span></div>
-                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd} · Teçhizat {row.lightCost1k}H{row.heavyCost1k > 0 ? `/${row.heavyCost1k}A` : ''}</div>
-                          <div className="recruit-compact-actions">
-                            {row.regiments.map((reg) => {
-                              const regEquipment = computeRecruitEquipmentCost(row.unitType, reg.amount);
-                              return <button key={reg.amount} type="button" data-testid={`recruit-preview-select-${row.unitType}-${reg.amount}`} aria-label={`${row.title} ${reg.amount} asker alım önizlemesini aç, ${reg.gold} altın, ${reg.days} gün, ${regEquipment.light} hafif teçhizat`} onClick={() => setPendingRecruitment({ unitType: row.unitType, amount: reg.amount })}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}</span></button>;
-                            })}
-                            {onBatchRecruitUnits && <button type="button" onClick={() => onBatchRecruitUnits("SINGLE_MAX", row.unitType, activeRecruitCity.id)} aria-label={`${row.title} azami asker al`}><strong>Maks</strong><span>{maxAffordable >= 500 ? `+${formatTroopsShort(maxAffordable)}` : '—'}</span></button>}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="recruit-standard-card">
-                      {/* Large Full-Width Oil-Painted Unit Artwork Banner */}
-                      <div className="relative">
-                        <UnitEraArtworkThumb
-                          unitType={row.unitType}
-                          gameMode={gameMode}
-                          tier={modernizedTier}
-                          alt={row.title}
-                          showEraPill
-                          className={`recruit-unit-art w-full h-[112px] sm:h-[124px] rounded-none border-0 border-b border-[#caa15a]/35 ${
-                            row.isUnlocked ? "" : "grayscale brightness-75"
-                          }`}
-                        />
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-t from-[#14100c] via-black/30 to-black/15 pointer-events-none"
-                        />
-                        {/* Top-Left Unit Role Kicker + Counter Badge */}
-                        <div className="absolute top-2 left-2.5 flex items-center gap-1.5 pointer-events-none">
-                          <span className="text-[10px] font-bold text-[#f3d285] bg-black/75 px-2 py-0.5 rounded-lg border border-[#caa15a]/40">
-                            {row.counterBadge}
-                          </span>
-                          {!row.isUnlocked && (
-                            <span className="text-[9.5px] font-bold text-amber-200 bg-rose-950/85 px-1.5 py-0.5 rounded-lg border border-rose-500/50 inline-flex items-center gap-1">
-                              <AoH3GlyphSvg name="lock" className="w-2.5 h-2.5" />
-                              {row.requiredTechName}
-                            </span>
-                          )}
-                        </div>
-                        {/* Top-Right Stationed Count */}
-                        <div className="absolute top-2 right-2.5 text-[10px] font-mono-num tabular-nums font-bold text-[#f3ead7] bg-black/70 px-2 py-0.5 rounded-lg border border-[#caa15a]/30 pointer-events-none">
-                          Şehirde {formatTroopsShort(row.stationed)}
-                        </div>
-                        {/* Bottom Title & Role Description over Scrim */}
-                        <div className="absolute bottom-2 inset-x-3 pointer-events-none">
-                          <h3 className="font-display text-base font-bold text-[#faf3e3] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-                            {row.title}
-                          </h3>
-                          <p className="text-[10.5px] text-[#ded1ba] leading-snug truncate mt-0.5">
-                            {row.roleDesc}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Card Body: 4-Stat Strip + Upkeep + Regiment Buttons */}
-                      <div className="p-2.5 space-y-2">
-                        <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num tabular-nums">
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                              <AoH3PaintedEmblem id="stat_attack" size="2xs" />
-                              Saldırı
-                            </span>
-                            <strong className="text-[#f3ead7] text-[11.5px]">
-                              {row.atk}
-                            </strong>
-                          </div>
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                              <AoH3PaintedEmblem id="stat_defense" size="2xs" />
-                              Savunma
-                            </span>
-                            <strong className="text-[#f3ead7] text-[11.5px]">
-                              {row.def}
-                            </strong>
-                          </div>
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                              <AoH3PaintedEmblem id="stat_speed" size="2xs" />
-                              Hız
-                            </span>
-                            <strong className="text-emerald-300 text-[11.5px]">
-                              {row.spd}
-                            </strong>
-                          </div>
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 text-amber-300" />
-                              Eğitim
-                            </span>
-                            <strong className="text-amber-200 text-[10.5px]">
-                              {row.baseDays}g
-                            </strong>
-                          </div>
-                        </div>
-
-                        {!hideEquipment && (
-                          <RecruitUnitEquipmentCostRow lightCost={row.lightCost1k} heavyCost={row.heavyCost1k} profile={equipmentProfile} gameMode={gameMode} />
-                        )}
-
-                        {!row.isUnlocked ? (
-                          <div className="px-2.5 py-2 rounded-xl bg-[#120e0a] border border-rose-500/30 text-[10.5px] text-amber-200 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-semibold">
-                              <AoH3GlyphSvg name="lock" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                              <span>
-                                Teknoloji Gerekli: <strong>{row.requiredTechName}</strong>
-                              </span>
-                            </span>
-                            <span className="font-mono-num text-[10px] text-[#b8a990] shrink-0">
-                              {row.baseGold}A / 1B
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {row.regiments.map((reg) => {
-                              const affordable =
-                                !activeRecruitCity.isOccupied &&
-                                playerNation.treasury >= reg.gold &&
-                                playerNation.manpower >= reg.amount;
-                              const regEquipment = computeRecruitEquipmentCost(row.unitType, reg.amount);
-                              return (
-                                <button
-                                  key={reg.amount}
-                                  type="button"
-                                  data-testid={`recruit-preview-select-${row.unitType}-${reg.amount}`}
-                                  aria-label={`${row.title} ${reg.amount} asker alım önizlemesini aç`}
-                                  onClick={() => setPendingRecruitment({ unitType: row.unitType, amount: reg.amount })}
-                                  className={`min-h-[42px] px-1 py-1 rounded-xl border text-center transition-colors cursor-pointer ${
-                                    affordable
-                                      ? "bg-[#120e0a] hover:bg-[#282016] border-[#caa15a]/45 hover:border-[#e0b86e] text-[#f3ead7]"
-                                      : "bg-[#0d0a07] hover:bg-[#1b1510] border-[#caa15a]/30 text-amber-100"
-                                  }`}
-                                >
-                                  <div className="text-[11px] font-extrabold text-emerald-400 leading-tight">
-                                    {reg.label}
-                                  </div>
-                                  <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
-                                    {hideEquipment
-                                      ? `${reg.gold}A · ${reg.days}g`
-                                      : `${reg.gold}A · ${reg.days}g · ${regEquipment.light}H${regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}`}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                            {onBatchRecruitUnits && (
-                              <button
-                                type="button"
-                                data-testid={`military-max-${row.unitType}`}
-                                onClick={() =>
-                                  onBatchRecruitUnits(
-                                    "SINGLE_MAX",
-                                    row.unitType,
-                                    activeRecruitCity.id
-                                  )
-                                }
-                                className="min-h-[42px] px-1 py-1 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] text-center transition-colors cursor-pointer shadow"
-                              >
-                                <div className="text-[10.5px] font-extrabold leading-tight">
-                                  Maks Bas
-                                </div>
-                                <div className="text-[9.5px] font-mono-num tabular-nums font-bold opacity-90 leading-tight">
-                                  {maxAffordable >= 500
-                                    ? `+${formatTroopsShort(maxAffordable)}`
-                                    : row.shortName}
-                                </div>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <CustomSingleRecruitList
+              playerNation={playerNation}
+              territories={territories}
+              relations={relations}
+              wars={wars}
+              activeRecruitCity={activeRecruitCity}
+              gameMode={gameMode}
+            />
           ) : (
             /* Large Illustrated Mercenary Company Cards */
             <div className="space-y-2.5" data-testid="aoh3-mercenary-panel">
@@ -796,19 +467,15 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           )}
 
           {/* Fast Batch Mobilization & Custom Multi-Unit Spawn Card */}
-          {onBatchRecruitUnits && (
-            <BatchMobilizationCard
-              playerNation={playerNation}
-              gameMode={gameMode}
-              modernizedTier={modernizedTier}
-              activeArmyGen={activeArmyGen}
-              ownedProvinces={ownedProvinces}
-              activeRecruitCity={activeRecruitCity}
-              unlockedUnits={unitGroups}
-              onModernizeNationalArmy={onModernizeNationalArmy}
-              onBatchRecruitUnits={onBatchRecruitUnits}
-            />
-          )}
+          <BatchMobilizationCard
+            playerNation={playerNation}
+            gameMode={gameMode}
+            modernizedTier={modernizedTier}
+            activeArmyGen={activeArmyGen}
+            ownedProvinces={ownedProvinces}
+            activeRecruitCity={activeRecruitCity}
+            onModernizeNationalArmy={onModernizeNationalArmy}
+          />
         </div>
       )}
 

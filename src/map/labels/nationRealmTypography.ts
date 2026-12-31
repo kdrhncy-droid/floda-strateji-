@@ -224,13 +224,13 @@ export function drawNationRealmTypography(params: {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(0.5, Math.min(1.05, fontSize * 0.062));
-  ctx.strokeStyle = 'rgba(246, 240, 226, 0.20)';
+  ctx.lineWidth = Math.max(1.4, Math.min(2.6, fontSize * 0.14));
+  ctx.strokeStyle = 'rgba(248, 242, 228, 0.52)';
 
-  // Uniform semi-transparent blackish cartographic ink for ALL countries including player
+  // High-contrast cartographic ink readable over both winter snow and deep realm hues
   ctx.fillStyle = isPlayer
-    ? 'rgba(8, 10, 15, 0.78)'
-    : 'rgba(10, 12, 18, 0.70)';
+    ? 'rgba(8, 10, 15, 0.90)'
+    : 'rgba(10, 12, 18, 0.84)';
 
   const totalH = (lines.length - 1) * lineHeight;
   for (let i = 0; i < lines.length; i++) {

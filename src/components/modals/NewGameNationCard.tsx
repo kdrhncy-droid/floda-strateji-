@@ -88,14 +88,14 @@ export const NewGameNationCardDesktop: React.FC<NewGameNationCardProps> = ({
           <Crown className="w-3 h-3 text-[#d6b36c] shrink-0" />
           <span className="truncate">{rulerName}</span>
         </div>
-        <div className="grid grid-cols-2 gap-1 text-center pt-1 border-t border-[#2a2219] text-[10px]">
-          <div className="min-w-0 flex items-center justify-center gap-1 px-1">
+        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-center pt-1 border-t border-[#2a2219] text-[10px]">
+          <div className="min-w-0 flex items-center justify-center gap-1 px-0.5">
             <Landmark className="w-2.5 h-2.5 text-[#d6b36c] shrink-0" />
-            <span className="font-bold text-[#f0e4cd] truncate">{ideologyName}</span>
+            <span className="font-bold text-[#f0e4cd] leading-tight">{ideologyName}</span>
           </div>
-          <div className="min-w-0 flex items-center justify-center gap-1 border-l border-[#2f261c] px-1">
+          <div className="min-w-0 flex items-center justify-center gap-1 px-0.5">
             <Sparkles className="w-2.5 h-2.5 text-[#d6b36c] shrink-0" />
-            <span className="font-bold text-[#f0e4cd] truncate">{religionName}</span>
+            <span className="font-bold text-[#f0e4cd] leading-tight">{religionName}</span>
           </div>
         </div>
       </div>

@@ -195,10 +195,31 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
     selectNationFromExplicitShortcut(playable[Math.floor(Math.random() * playable.length)].id);
   };
 
+  const [displayPendingMode, setDisplayPendingMode] = useState<GameModeId | null>(null);
+  const prevSelectedModeRef = useRef<GameModeId>(selectedMode);
+  useEffect(() => {
+    const modeChangedExternally = prevSelectedModeRef.current !== selectedMode;
+    prevSelectedModeRef.current = selectedMode;
+    if (displayPendingMode && (displayPendingMode === selectedMode || modeChangedExternally)) {
+      setDisplayPendingMode(null);
+    }
+  }, [selectedMode, displayPendingMode]);
+  useEffect(() => {
+    if (!displayPendingMode) return;
+    const timeoutId = window.setTimeout(() => {
+      setDisplayPendingMode(null);
+    }, 8000);
+    return () => window.clearTimeout(timeoutId);
+  }, [displayPendingMode]);
+  const effectiveDisplayMode = displayPendingMode ?? selectedMode;
+  const isScenarioLoading = Boolean(displayPendingMode && displayPendingMode !== selectedMode);
+
   const cycleScenario = (delta: number) => {
-    const idx = GAME_MODES.findIndex((m) => m.id === selectedMode);
+    const idx = Math.max(0, GAME_MODES.findIndex((m) => m.id === effectiveDisplayMode));
     sound.playClick();
-    onSelectMode(GAME_MODES[(idx + delta + GAME_MODES.length) % GAME_MODES.length].id);
+    const nextId = GAME_MODES[(idx + delta + GAME_MODES.length) % GAME_MODES.length].id;
+    setDisplayPendingMode(nextId);
+    onSelectMode(nextId);
   };
 
   const cycleDifficulty = (delta: number) => {
@@ -283,7 +304,8 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
           <span>Ayarlar</span>
         </button>
         <div className="pointer-events-auto px-3 py-1.5 rounded-lg bg-[#16120d]/90 border border-[#c89d54]/40 text-[11px] font-bold text-[#e6c580] truncate max-w-[50vw]">
-          {getScenarioShortName(selectedMode)}
+          {getScenarioShortName(effectiveDisplayMode)}
+          {isScenarioLoading ? ' …' : ''}
         </div>
         <button
           type="button"
@@ -305,7 +327,8 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
           }`}
         >
           <NewGameSettingsRail
-            selectedMode={selectedMode}
+            selectedMode={effectiveDisplayMode}
+            isScenarioLoading={isScenarioLoading}
             campaignDifficulty={campaignDifficulty}
             settings={settings}
             searchOpen={searchOpen}

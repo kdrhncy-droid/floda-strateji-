@@ -88,6 +88,7 @@ import {
   setBattleDoctrineDomain,
 } from '../../engine/courtAdvisorsEngine';
 import { RoomRecord, diffRecord } from './roomTypes';
+import { handleStrategyAndOilOnlineAction } from './strategyAndOilActionHandler';
 export interface OnlineActionDispatchResult {
   toast?: string;
   error?: string;
@@ -143,7 +144,9 @@ export function dispatchOnlineGameAction(params: {
   };
 
   try {
-    switch (action.type) {
+    const ext = handleStrategyAndOilOnlineAction({ room, playerNationId, action, applyPatch });
+    if (ext.handled) { if (ext.error) return { error: ext.error }; }
+    else switch (action.type) {
       case 'SET_PLAYER_COLOR': {
         const nation = w.nations[playerNationId];
         if (nation) w.nations = { ...w.nations, [playerNationId]: withPlayerNationColor(nation, action.color) };
@@ -1099,5 +1102,5 @@ export function dispatchOnlineGameAction(params: {
     navalFleets: w.navalFleets !== prevNavalFleets ? w.navalFleets : undefined,
     newsEvents: w.newsEvents !== prevNews ? w.newsEvents : undefined,
   };
-  return { delta };
+  return { toast, delta };
 }

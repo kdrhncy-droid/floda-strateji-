@@ -107,22 +107,35 @@ export function resolveDynamicMoodTrack(
     return currentTrackId;
   }
   if (desiredMood === 'WAR') {
-    // 1934 historical campaigns use the sourced Ottoman military march as their
-    // historical war bed; other campaigns retain the neutral orchestral battle theme.
-    if (gameMode === 'WW2_1934') return 'SOURCED_PLEVNE_MARSI';
+    // Ottoman/Turkish historical campaigns (1836–1934) use the sourced Ottoman military march;
+    // early empires and global/modern wars use the neutral orchestral battle symphony.
+    if (
+      gameMode === 'WW2_1934' ||
+      gameMode === 'VICTORIA_1836' ||
+      gameMode === 'SICK_MAN_1876' ||
+      gameMode === 'GREAT_WAR_1914'
+    ) {
+      return 'SOURCED_PLEVNE_MARSI';
+    }
     return 'OSS_WESNOTH_BATTLE_EPIC';
-  }
-  if (
-    currentTrackId === 'OSS_WESNOTH_REVELATION' ||
-    currentTrackId === 'SOURCED_PLEVNE_MARSI' ||
-    currentTrackId === 'SOURCED_MEBUSAN_MARSI'
-  ) {
-    return currentTrackId;
   }
   if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
     return 'SOURCED_PLEVNE_MARSI';
   }
-  if (gameMode === 'WW2_1934') return 'SOURCED_MEBUSAN_MARSI';
+  if (
+    gameMode === 'VICTORIA_1836' ||
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'GREAT_WAR_1914' ||
+    gameMode === 'WW2_1934'
+  ) {
+    return 'SOURCED_MEBUSAN_MARSI';
+  }
+  if (gameMode === 'WW2_1939' || gameMode === 'COLD_WAR_1950') {
+    return 'OSS_WESNOTH_LOYALISTS';
+  }
+  if (gameMode === 'POST_SOVIET_1991') {
+    return 'OSS_WESNOTH_REVELATION';
+  }
   return 'OSS_WESNOTH_KINGDOM';
 }
 export type BackgroundAudioEvent =

@@ -37,6 +37,13 @@ import { SaveManagerModal } from './modals/SaveManagerModal';
 import { StrategyTipsModal } from './modals/StrategyTipsModal';
 import { MainMenuSettingsModal } from './modals/MainMenuSettingsModal';
 import { ModernTitleMenuHome } from './modals/ModernTitleMenuHome';
+import { CommunityScenarioEditorModal } from './modals/CommunityScenarioEditorModal';
+import type { CommunityScenarioDefinition } from '../engine/customScenarioEditorEngine';
+import {
+  deleteCommunityScenario,
+  loadSavedCommunityScenarios,
+  saveCommunityScenario,
+} from '../services/communityScenarioStorage';
 import { MODERN_UI_PROFILE_ID, UI_MODS_ENABLED } from '../data/modProfiles';
 import { useModProfiles } from '../hooks/useModProfiles';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
@@ -110,6 +117,12 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   const [showSaveManager, setShowSaveManager] = useState(false);
   const [showTimelapseArchive, setShowTimelapseArchive] = useState(false);
   const [backdropBroken, setBackdropBroken] = useState(false);
+  const [showCommunityEditor, setShowCommunityEditor] = useState(false);
+  const [editingCommunityScenario, setEditingCommunityScenario] =
+    useState<CommunityScenarioDefinition | null>(null);
+  const [communityScenarios, setCommunityScenarios] = useState<
+    CommunityScenarioDefinition[]
+  >(() => loadSavedCommunityScenarios());
 
   const nationStatsMap = useMemo(() => {
     const stats: Record<
@@ -413,8 +426,21 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           onBackdropError={() => setBackdropBroken(true)}
           onBackToHome={() => setMenuView('HOME')}
           onPickScenario={(modeId) => {
+            useGameStore.getState().clearCommunityScenario();
             onSelectMode(modeId);
             setMenuView('NEW_GAME_MAP');
+          }}
+          communityScenarios={communityScenarios}
+          onOpenCommunityEditor={(existing) => {
+            setEditingCommunityScenario(existing ?? null);
+            setShowCommunityEditor(true);
+          }}
+          onPlayCommunityScenario={(scenario) => {
+            useGameStore.getState().loadCommunityScenarioForSetup(scenario);
+            setMenuView('NEW_GAME_MAP');
+          }}
+          onDeleteCommunityScenario={(scenarioId) => {
+            setCommunityScenarios(deleteCommunityScenario(scenarioId));
           }}
         />
       )}
@@ -501,6 +527,25 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
             onShowToast={onShowToast}
           />
         </Suspense>
+      )}
+
+      {showCommunityEditor && (
+        <CommunityScenarioEditorModal
+          isOpen={showCommunityEditor}
+          initialScenario={editingCommunityScenario}
+          onClose={() => setShowCommunityEditor(false)}
+          onSaveOnly={(scenario) => {
+            setCommunityScenarios(saveCommunityScenario(scenario));
+            setShowCommunityEditor(false);
+            onShowToast?.(`"${scenario.name}" kaydedildi.`);
+          }}
+          onSaveAndLaunch={(scenario) => {
+            setCommunityScenarios(saveCommunityScenario(scenario));
+            setShowCommunityEditor(false);
+            useGameStore.getState().loadCommunityScenarioForSetup(scenario);
+            setMenuView('NEW_GAME_MAP');
+          }}
+        />
       )}
     </div>
   );

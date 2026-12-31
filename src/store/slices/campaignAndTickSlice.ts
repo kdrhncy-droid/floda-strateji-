@@ -41,7 +41,7 @@ import {
   normalizeCampaignDifficulty,
 } from '../../engine/campaignDifficulty';
 import { computeTechResearchCost } from '../../engine/researchAndAdvantagesEngine';
-import { music } from '../../services/musicEngine';
+import { music, resolveDynamicMoodTrack } from '../../services/musicEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
 import { buildNotificationRelevanceContext, selectImportantTickToast } from '../../utils/notificationFilter';
 import {
@@ -66,6 +66,7 @@ import {
   hasStoreMutatedDuringWorkerTick,
 } from './campaignTickHelpers';
 import { applyCustomNationToWorldBundle } from '../../engine/world/customNationBuilder';
+import { applyCommunityScenarioToBundle } from '../../engine/customScenarioEditorEngine';
 
 const initialSettings = loadGameSettings();
 
@@ -333,6 +334,12 @@ function commitTickOutputToStore(
               toasts: out.toasts,
               currentToast: s.toastMessage,
               context: buildNotificationRelevanceContext({ playerNationId: s.playerNationId, nations: out.nations, territories: out.territories, wars: out.wars, relations: out.relations }),
+              prefs: {
+                war: s.settings?.notifWarEnabled ?? true,
+                diplomacy: s.settings?.notifDiplomacyEnabled ?? true,
+                construction: s.settings?.notifConstructionEnabled ?? true,
+                succession: s.settings?.notifSuccessionEnabled ?? true,
+              },
             })
           : null;
       const gainedPts = Math.max(0, nextTechPts - prevTechPts);
@@ -641,6 +648,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         ? customNationDraft.capitalTerritoryId
         : validCustomProvs[0] ?? null;
     set({
+      activeCommunityScenario: null,
       gameMode: nextMode, features: bundle.features, nations: bundle.nations,
       territories: bundle.territories, relations: bundle.relations,
       playerNationId: nextNationId, selectedTerritoryId: nextNationId,
@@ -679,6 +687,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         ? customNationDraft.capitalTerritoryId
         : validCustomProvs[0] ?? null;
     set({
+      activeCommunityScenario: null,
       gameMode: nextMode, features: bundle.features, nations: bundle.nations,
       territories: bundle.territories, relations: bundle.relations,
       playerNationId: nextNationId, selectedTerritoryId: nextNationId,
@@ -719,15 +728,13 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       rawBundle: ReturnType<typeof getOrBuildWorldBundleSync>
     ) => {
       if (startReqSeq !== scenarioSelectRequestSeq) return;
-      const { isCustomNationPickerActive, customNationDraft, playerNationId: storeLatestPlayerId } = get();
-      let bundle = rawBundle;
+      const { isCustomNationPickerActive, customNationDraft, activeCommunityScenario, playerNationId: storeLatestPlayerId } = get();
+      const communityApplied = activeCommunityScenario ? applyCommunityScenarioToBundle(rawBundle, activeCommunityScenario) : null;
+      let bundle = communityApplied ? communityApplied.bundle : rawBundle;
+      const communityStartingWars = communityApplied ? communityApplied.startingWars : [];
       let resolvedPlayerTarget = storeLatestPlayerId || playerNationId;
       if (isCustomNationPickerActive && customNationDraft.provinceIds.length > 0) {
-        const applied = applyCustomNationToWorldBundle({
-          bundle: rawBundle,
-          draft: customNationDraft,
-          gameMode,
-        });
+        const applied = applyCustomNationToWorldBundle({ bundle, draft: customNationDraft, gameMode });
         bundle = applied.bundle;
         resolvedPlayerTarget = applied.customNationId;
       }
@@ -807,12 +814,18 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       }
     }
 
+    const eraTrack = resolveDynamicMoodTrack({
+      isAtWar: communityStartingWars.length > 0,
+      gameMode,
+      screenState: 'PLAYING',
+      currentTrackId: music.activeTrackId,
+      dynamicEnabled: get().settings?.dynamicWarMusic ?? true,
+      manualOverrideMood: null,
+    });
+    if (eraTrack !== music.activeTrackId && music.activeTrackId !== 'CUSTOM_MP3') {
+      music.setTrack(eraTrack, false);
+    }
     if (!music.isPlaying) {
-      music.setTrack(
-        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
-          ? 'OSS_WESNOTH_LOYALISTS'
-          : 'OSS_WESNOTH_KINGDOM'
-      );
       music.play();
     }
 
@@ -825,7 +838,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       campaignDifficulty: resolvedDifficulty,
       playerNationId: validPlayerId,
       worldSeed: freshSeed,
-      wars: [],
+      wars: communityStartingWars,
       battles: [],
       movements: [],
       seaArmies: [],

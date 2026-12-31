@@ -62,6 +62,11 @@ const SCENARIO_FRONTIER_CORE_KEEP: Partial<
     '180': 10,
     '036': 4,  // Australia & Pacific largely unclaimed/unexplored in 1683
   },
+  VICTORIA_1836: {
+    '180': 10, // Pre-Scramble interior Congo basin unclaimed
+    '716': 10, // Interior Zambezi/Central Africa unclaimed
+    '036': 14, // Early Australian coastal colonies settled; interior unclaimed
+  },
   SICK_MAN_1876: {
     '180': 12, // Pre-Scramble interior Congo basin unclaimed
     '716': 12, // Interior Zambezi/Central Africa unclaimed

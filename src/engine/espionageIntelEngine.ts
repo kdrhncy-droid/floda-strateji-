@@ -11,6 +11,10 @@ import type {
   UnitComposition,
   WarJustification,
 } from '../types/game';
+import {
+  buildEnemyUnitTemplatesIntel,
+  type EnemyUnitTemplateIntelEntry,
+} from './unitDesignVisibility';
 
 export const SPY_DEPLOY_GOLD_COST = 120;
 export const SPY_DEPLOY_DP_COST = 15;
@@ -65,6 +69,8 @@ export interface SpyTargetIntelDossier {
       targetsPlayer: boolean;
     }>;
   };
+  /** Foreign / AI nation custom unit blueprints decoded by spy network (Tier 1 names/visuals, Tier 2+ full stats). */
+  enemyUnitTemplates: EnemyUnitTemplateIntelEntry[];
 }
 
 export function getSpyIntelTier(progress: number): SpyIntelTier {
@@ -231,6 +237,11 @@ export function buildTargetNationIntelDossier(params: {
     tier,
     tierLabel: getSpyIntelTierLabel(tier),
     nextMilestoneLabel,
+    enemyUnitTemplates: buildEnemyUnitTemplatesIntel({
+      targetNation,
+      gameMode,
+      spyTier: tier,
+    }),
   };
 
   if (tier >= 1) {

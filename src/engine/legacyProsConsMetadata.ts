@@ -271,4 +271,15 @@ export const LEGACY_PROS_CONS_MAP: Record<CivilizationLegacyId, LegacyProsConsEn
     ],
     strategicNote: 'Küçük bir bakım payı karşılığında diplomatik erişim ve hızlı AE temizliği sunar.',
   },
+  STRATEGIC_OIL_RESERVES: {
+    pros: [
+      'Maksimum petrol depolama kapasitesini %15–%95 ve kademe başına +50 birim artırır.',
+      'Tank ve donanma seferberliği ile petrol ithalatı için geniş stratejik rezerv alanı açar.',
+    ],
+    cons: [
+      'Tek başına yeni petrol üretimi sağlamaz; yalnızca depolama tavanını büyütür.',
+      'Yüksek kademeler (Sv.3+) 1320–2500 Miras puanı gerektirir.',
+    ],
+    strategicNote: 'Petrol ticareti yapan, zırhlı veya deniz gücü hedefleyen devletler için kritik bir altyapı mirasıdır.',
+  },
 };

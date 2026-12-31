@@ -55,6 +55,7 @@ import {
 } from '../energyAndConstructionEngine';
 import { REBELLIONS_ENABLED } from '../ai/rebellionEngine';
 import { clampInflation, computeAiInflationRelief, computeDailyInflationDrift } from '../core/snowballBalance';
+import { runAiAutonomousUnitDesignPass } from '../ai/aiUnitDesignEngine';
 function getNationWeeklyBucket(nationId: string): number {
   let hash = 0;
   for (let i = 0; i < nationId.length; i++) hash = (hash * 31 + nationId.charCodeAt(i)) >>> 0;
@@ -260,6 +261,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const aiUnlocked = [...(ai.unlockedTechs || [])];
     const aiResearchProgressByTech = { ...(ai.researchProgressByTech ?? {}) };
     let aiTechAdvantagePoints = ai.techAdvantagePoints ?? 0;
+    let aiUnlockedNewTech = false;
     if (aiActiveProj) {
       const aiTechDef = modeTechTree.find(
         (t) => t.id === aiActiveProj!.techId
@@ -283,12 +285,10 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       aiResearchProgressByTech[aiActiveProj.techId] = aiActiveProj.progress;
       if (aiActiveProj.progress >= aiActiveProj.totalCost) {
         const isRepeatableResearch = aiTechDef?.repeatable === true;
-        if (!isRepeatableResearch) aiUnlocked.push(aiActiveProj.techId);
+        if (!isRepeatableResearch) { aiUnlocked.push(aiActiveProj.techId); aiUnlockedNewTech = true; }
         delete aiResearchProgressByTech[aiActiveProj.techId];
         aiActiveProj = null;
-        aiTechAdvantagePoints += getTechCompletionAdvantageReward(
-          aiUnlocked.length + (isRepeatableResearch ? 1 : 0)
-        );
+        aiTechAdvantagePoints += getTechCompletionAdvantageReward(aiUnlocked.length + (isRepeatableResearch ? 1 : 0));
       }
     } else {
       const availableAiTechs = modeTechTree.filter(
@@ -425,9 +425,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       aiTechAdvantagePoints > 0
         ? applyAiTechAdvantageSpending(aiUpdatedBase, {
             isResearchCapped: aiResearchProfile.isCapped,
+            prioritizeOilCap: (ai.oilStockpile ?? 0) >= 150 && (aiOwnedByOwner[nId]?.some((t) => t.resource === 'PETROL' || t.resource === 'DOGALGAZ' || (t.buildings?.oilRefinery ?? 0) > 0) || (ai.unitTemplates?.some((u) => u.category === 'tank' || u.category === 'naval') ?? false)),
           }).nation
         : aiUpdatedBase;
-    ctx.writeNation(nId, aiAfterAdvantages);
+    const aiAfterDesign = runAiAutonomousUnitDesignPass({ nation: aiAfterAdvantages, gameMode, tick: nextTick, forceOnTechUnlock: aiUnlockedNewTech }).nation;
+    ctx.writeNation(nId, aiAfterDesign);
   }
   // DayBucket 1: Weekly AI Permanent National Investments & Court Advisors/Reforms
   if (dayBucket === 1) {

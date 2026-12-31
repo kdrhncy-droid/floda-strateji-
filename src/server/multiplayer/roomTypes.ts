@@ -137,8 +137,13 @@ export const DEFAULT_NATIONS_BY_MODE: Record<GameModeId, [string, string]> = {
   EMPIRES_1440: ['792', '250'], // Osmanlı / Fransa
   EMPIRES_1512: ['792', '031'], // Osmanlı / Safevi
   EMPIRES_1683: ['792', '040'], // Osmanlı / Habsburg Avusturya
+  VICTORIA_1836: ['792', '826'], // Osmanlı / Britanya
   SICK_MAN_1876: ['792', '643'], // Osmanlı / Rus İmparatorluğu
+  GREAT_WAR_1914: ['792', '276'], // Osmanlı / Alman İmparatorluğu
   WW2_1934: ['792', '826'], // Türkiye / Birleşik Krallık
+  WW2_1939: ['792', '276'], // Türkiye / III. Reich
+  COLD_WAR_1950: ['840', '643'], // ABD / SSCB
+  POST_SOVIET_1991: ['792', '643'], // Türkiye / Rusya
   STANDARD_2026: ['792', '276'], // Türkiye / Almanya
 };
 

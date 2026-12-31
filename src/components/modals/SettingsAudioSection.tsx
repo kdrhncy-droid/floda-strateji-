@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { GameSettings } from '../../engine/gameSettings';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
+import { MUSIC_TRACKS, music } from '../../services/musicEngine';
 import { SettingsSection, SettingsToggleRow } from './SettingsRowPrimitives';
 
 interface SettingsAudioSectionProps {
@@ -24,6 +25,8 @@ export const SettingsAudioSection: React.FC<SettingsAudioSectionProps> = ({
   const previousMusicVolume = useRef(
     settings.musicVolume > 0 ? settings.musicVolume : 65
   );
+  const [activeTrackId, setActiveTrackId] = useState(music.activeTrackId);
+  useEffect(() => music.subscribe(() => setActiveTrackId(music.activeTrackId)), []);
 
   return (
     <>
@@ -172,6 +175,57 @@ export const SettingsAudioSection: React.FC<SettingsAudioSectionProps> = ({
           }
         />
 
+        <SettingsToggleRow
+          testId="toggle-spatial-combat-audio"
+          title={t('settings.spatialCombatAudioTitle')}
+          description={
+            (settings.spatialCombatAudioEnabled ?? true)
+              ? t('settings.spatialCombatAudioOnDesc')
+              : t('settings.spatialCombatAudioOffDesc')
+          }
+          checked={settings.spatialCombatAudioEnabled ?? true}
+          onChange={() =>
+            onUpdateSettings({
+              spatialCombatAudioEnabled: !(settings.spatialCombatAudioEnabled ?? true),
+            })
+          }
+        />
+
+        <div className="px-3.5 py-2.5 border-t border-[#2d251b] space-y-1.5">
+          <div className="text-[11px] font-semibold text-[#a79a84]">
+            {t('settings.periodMusicLibraryTitle')}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            {MUSIC_TRACKS.map((track) => {
+              const active = activeTrackId === track.id;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  data-testid={`music-track-${track.id}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    music.setTrack(track.id, true);
+                    if (!music.isPlaying) music.play();
+                  }}
+                  className={`px-2 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#c89d54]/20 border-[#c89d54] text-[#f3ead7]'
+                      : 'bg-[#1a1510] border-[#30281f] text-[#cfc3ae] hover:border-[#7a5e2f]'
+                  }`}
+                >
+                  <div className="text-[10.5px] font-bold truncate text-[#e5c27b]">
+                    {track.title}
+                  </div>
+                  <div className="text-[9.5px] text-[#9e927d] truncate">
+                    {track.eraTag}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="px-3.5 py-2.5 space-y-1.5">
           <div className="text-[11px] font-semibold text-[#a79a84]">
             {t('settings.sfxPaletteTitle')}
@@ -200,6 +254,64 @@ export const SettingsAudioSection: React.FC<SettingsAudioSectionProps> = ({
                 {cue.label}
               </button>
             ))}
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('settings.notifFiltersTitle')}
+        description={t('settings.notifFiltersDesc')}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:gap-px bg-[#2b2319]">
+          <div className="bg-[#18130e]">
+            <SettingsToggleRow
+              testId="toggle-notif-war"
+              title={t('settings.notifWarTitle')}
+              description={t('settings.notifWarDesc')}
+              checked={settings.notifWarEnabled ?? true}
+              onChange={() =>
+                onUpdateSettings({ notifWarEnabled: !(settings.notifWarEnabled ?? true) })
+              }
+            />
+          </div>
+          <div className="bg-[#18130e]">
+            <SettingsToggleRow
+              testId="toggle-notif-diplomacy"
+              title={t('settings.notifDiplomacyTitle')}
+              description={t('settings.notifDiplomacyDesc')}
+              checked={settings.notifDiplomacyEnabled ?? true}
+              onChange={() =>
+                onUpdateSettings({
+                  notifDiplomacyEnabled: !(settings.notifDiplomacyEnabled ?? true),
+                })
+              }
+            />
+          </div>
+          <div className="bg-[#18130e]">
+            <SettingsToggleRow
+              testId="toggle-notif-construction"
+              title={t('settings.notifConstructionTitle')}
+              description={t('settings.notifConstructionDesc')}
+              checked={settings.notifConstructionEnabled ?? true}
+              onChange={() =>
+                onUpdateSettings({
+                  notifConstructionEnabled: !(settings.notifConstructionEnabled ?? true),
+                })
+              }
+            />
+          </div>
+          <div className="bg-[#18130e]">
+            <SettingsToggleRow
+              testId="toggle-notif-succession"
+              title={t('settings.notifSuccessionTitle')}
+              description={t('settings.notifSuccessionDesc')}
+              checked={settings.notifSuccessionEnabled ?? true}
+              onChange={() =>
+                onUpdateSettings({
+                  notifSuccessionEnabled: !(settings.notifSuccessionEnabled ?? true),
+                })
+              }
+            />
           </div>
         </div>
       </SettingsSection>

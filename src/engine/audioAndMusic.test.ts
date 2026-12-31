@@ -85,6 +85,41 @@ test('MUSIC_TRACKS classify PEACE and WAR moods and resolveDynamicMoodTrack tran
     }),
     'OSS_WESNOTH_REVELATION'
   );
+
+  // Era-matched tracks for 1836–1991 campaigns
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'VICTORIA_1836', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_KINGDOM', dynamicEnabled: true, manualOverrideMood: null }),
+    'SOURCED_MEBUSAN_MARSI'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: true, gameMode: 'GREAT_WAR_1914', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_LOYALISTS', dynamicEnabled: true, manualOverrideMood: null }),
+    'SOURCED_PLEVNE_MARSI'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'WW2_1939', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_BATTLE_EPIC', dynamicEnabled: true, manualOverrideMood: null }),
+    'OSS_WESNOTH_LOYALISTS'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'COLD_WAR_1950', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_BATTLE_EPIC', dynamicEnabled: true, manualOverrideMood: null }),
+    'OSS_WESNOTH_LOYALISTS'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'POST_SOVIET_1991', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_BATTLE_EPIC', dynamicEnabled: true, manualOverrideMood: null }),
+    'OSS_WESNOTH_REVELATION'
+  );
+  // Leaving war or switching eras must update away from prior march/revelation tracks
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'GREAT_WAR_1914', screenState: 'PLAYING', currentTrackId: 'SOURCED_PLEVNE_MARSI', dynamicEnabled: true, manualOverrideMood: null }),
+    'SOURCED_MEBUSAN_MARSI'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'WW2_1939', screenState: 'PLAYING', currentTrackId: 'SOURCED_MEBUSAN_MARSI', dynamicEnabled: true, manualOverrideMood: null }),
+    'OSS_WESNOTH_LOYALISTS'
+  );
+  assert.equal(
+    resolveDynamicMoodTrack({ isAtWar: false, gameMode: 'STANDARD_2026', screenState: 'PLAYING', currentTrackId: 'OSS_WESNOTH_REVELATION', dynamicEnabled: true, manualOverrideMood: null }),
+    'OSS_WESNOTH_KINGDOM'
+  );
 });
 
 test('NationalMusicEngine syncCampaignMood shifts PEACE <-> WAR and clears manual overrides on mood flip', () => {
@@ -205,10 +240,11 @@ test('music gain controls silence independently and volume changes do not interr
     createMediaElementSource() { return { connect: () => {} }; }
     resume() { return Promise.resolve(); }
   }
+  let engine: InstanceType<typeof NationalMusicEngine> | null = null;
   try {
     globalThis.Audio = FakeAudio as unknown as typeof Audio;
     globalThis.window = { AudioContext: FakeContext, addEventListener: () => {} } as unknown as Window & typeof globalThis;
-    const engine = new NationalMusicEngine();
+    engine = new NationalMusicEngine();
     engine.setVolumes(100, 0);
     engine.play();
     await Promise.resolve();
@@ -217,15 +253,18 @@ test('music gain controls silence independently and volume changes do not interr
     engine.syncCampaignMood({ isAtWar: true, gameMode: 'EMPIRES_1440', screenState: 'PLAYING' });
     engine.setVolumes(100, 40);
     assert.equal(gains[0].gain.value, 0.4);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    const deadline = Date.now() + 2000;
+    while (instances.length < 2 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
     assert.equal(engine.activeTrackId, 'OSS_WESNOTH_BATTLE_EPIC');
     assert.equal(instances.length, 2);
     assert.equal(instances[0].paused, true);
     assert.equal(instances[1].paused, false);
     engine.setVolumes(100, 0);
     assert.equal(gains[0].gain.value, 0);
-    engine.stop();
   } finally {
+    engine?.stop();
     globalThis.Audio = originalAudio;
     globalThis.window = originalWindow;
   }

@@ -1,3 +1,5 @@
+import type { UnitTemplate } from './unitDesigner';
+
 export type ResourceType =
   | 'KERESTE'
   | 'SIGIR'
@@ -128,6 +130,14 @@ export interface NationStrategyFields {
   equipmentLight?: number;
   /** Ağır askeri teçhizat stoku (topçu / zırhlı / hava aracı) */
   equipmentHeavy?: number;
+  /** Petrol stoku (tank ve deniz birimleri yakıt ikmali) */
+  oilStockpile?: number;
+  /** Tank parçası stoku (zırhlı birim üretimi) */
+  tankPartsStockpile?: number;
+  /** Deniz parçası stoku (savaş gemisi üretimi) */
+  navalPartsStockpile?: number;
+  /** Ülkenin aktif birim tasarım şablonları (Asker, Tank, Deniz) */
+  unitTemplates?: UnitTemplate[];
   /** Aktif ilerleyen Ulusal Odak projesi */
   activeNationalFocus?: ActiveNationalFocus | null;
   /** Tamamlanmış Ulusal Odak kimlikleri */

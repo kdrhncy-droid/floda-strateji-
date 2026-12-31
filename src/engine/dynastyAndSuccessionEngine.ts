@@ -28,6 +28,13 @@ import {
 } from '../data/historicalRulers1512And1876';
 import { HISTORICAL_RULERS_1683 } from '../data/historicalRulers1683';
 import {
+  HISTORICAL_RULERS_1836,
+  HISTORICAL_RULERS_1914,
+  HISTORICAL_RULERS_1939,
+  HISTORICAL_RULERS_1950,
+  HISTORICAL_RULERS_1991,
+} from '../data/historicalRulersModernEras';
+import {
   getScenarioEraBucket,
   getScenarioStartYear,
   isEarlyEmpireMode,
@@ -42,8 +49,13 @@ function getHistoricalRulerQueue(
   if (gameMode === 'EMPIRES_1440') return HISTORICAL_DYNASTIES_1440[nationId];
   if (gameMode === 'EMPIRES_1512') return HISTORICAL_RULERS_1512[nationId] ?? HISTORICAL_DYNASTIES_1440[nationId];
   if (gameMode === 'EMPIRES_1683') return HISTORICAL_RULERS_1683[nationId] ?? HISTORICAL_DYNASTIES_1440[nationId];
+  if (gameMode === 'VICTORIA_1836') return HISTORICAL_RULERS_1836[nationId] ?? HISTORICAL_RULERS_1876[nationId];
   if (gameMode === 'SICK_MAN_1876') return HISTORICAL_RULERS_1876[nationId];
+  if (gameMode === 'GREAT_WAR_1914') return HISTORICAL_RULERS_1914[nationId] ?? HISTORICAL_RULERS_1876[nationId];
   if (gameMode === 'WW2_1934') return HISTORICAL_LEADERS_1934[nationId];
+  if (gameMode === 'WW2_1939') return HISTORICAL_RULERS_1939[nationId] ?? HISTORICAL_LEADERS_1934[nationId];
+  if (gameMode === 'COLD_WAR_1950') return HISTORICAL_RULERS_1950[nationId];
+  if (gameMode === 'POST_SOVIET_1991') return HISTORICAL_RULERS_1991[nationId];
   return undefined;
 }
 

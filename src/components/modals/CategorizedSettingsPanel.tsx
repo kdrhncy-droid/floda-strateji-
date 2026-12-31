@@ -10,6 +10,7 @@ import {
 import { SUPPORTED_LANGUAGES, TranslationKey } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
+import { setMountainReliefEnabled } from '../../map/terrainCartographyRenderer';
 import { resetAllTutorialProgress } from '../../hooks/useGuidedTutorial';
 import { MapZoomVisibilitySettingsSection } from './MapZoomVisibilitySettingsSection';
 import {
@@ -199,6 +200,22 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                   );
                 })}
               </div>
+              <SettingsToggleRow
+                testId="toggle-auto-quality-balance-btn"
+                icon={<Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                title="Otomatik Performans Dengesi (FPS)"
+                description={
+                  (settings.autoQualityBalanceEnabled ?? true)
+                    ? 'Uzun savaşlarda çizim süresi yükselirse kaliteyi geçici düşürür; seçtiğin ayarın üstüne çıkmaz.'
+                    : 'Seçtiğin grafik kalitesi sabit kalır; otomatik FPS koruması kapalıdır.'
+                }
+                checked={settings.autoQualityBalanceEnabled ?? true}
+                onChange={() =>
+                  onUpdateSettings({
+                    autoQualityBalanceEnabled: !(settings.autoQualityBalanceEnabled ?? true),
+                  })
+                }
+              />
             </SettingsSection>
 
             <SettingsSection title="Görsel Efektler & Arayüz">
@@ -425,18 +442,34 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 }
               />
               <SettingsToggleRow
-                testId="toggle-live-event-ticker-btn"
-                icon={<Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
-                title="Canlı Olay Şeridi (Minimap Üstü)"
+                testId="toggle-mountain-relief-btn"
+                icon={<Map className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                title="Dağ Kabartması & Arazi Dokusu"
                 description={
-                  (settings.showLiveEventTicker ?? true)
-                    ? 'Sağ altta minimap üstünde savaş, kanal, mülteci ve diplomasi başlıklarını 3 satırda gösterir.'
-                    : 'Canlı olay şeridi gizlenir; yalnızca acil bildirimler görünür.'
+                  (settings.mountainReliefEnabled ?? true)
+                    ? 'Siyasi harita üzerinde keskin dağ sırtları ve topoğrafik kabartma gölgeleri çizilir.'
+                    : 'Kabartma gölgeleri kapatılır; tamamen düz, en yüksek FPS veren harita görünümü kullanılır.'
                 }
-                checked={settings.showLiveEventTicker ?? true}
+                checked={settings.mountainReliefEnabled ?? true}
+                onChange={() => {
+                  const next = !(settings.mountainReliefEnabled ?? true);
+                  setMountainReliefEnabled(next);
+                  onUpdateSettings({ mountainReliefEnabled: next });
+                }}
+              />
+              <SettingsToggleRow
+                testId="toggle-fortification-chains-btn"
+                icon={<Sparkles className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />}
+                title="Kale & Sur Zincirleri"
+                description={
+                  (settings.fortificationChainsEnabled ?? true)
+                    ? 'Komşu tahkimatları birleştiren taş sur hatları ve yıldız tabyalar haritada görünür.'
+                    : 'Haritadaki sur zincirleri gizlenir (pil ve geç oyun FPS tasarrufu).'
+                }
+                checked={settings.fortificationChainsEnabled ?? true}
                 onChange={() =>
                   onUpdateSettings({
-                    showLiveEventTicker: !(settings.showLiveEventTicker ?? true),
+                    fortificationChainsEnabled: !(settings.fortificationChainsEnabled ?? true),
                   })
                 }
               />

@@ -58,6 +58,11 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     tab: 'RECRUIT' | 'INDUSTRY';
     seq: number;
   } | null>(null);
+  const effectiveRequestedMilitaryTab =
+    props.requestedMilitaryTab &&
+    (!requestedMilitaryTab || props.requestedMilitaryTab.seq >= requestedMilitaryTab.seq)
+      ? props.requestedMilitaryTab
+      : requestedMilitaryTab;
 
   const handleOpenMilitaryEquipment = () => {
     setRequestedMilitaryTab({ tab: 'INDUSTRY', seq: Date.now() });
@@ -370,7 +375,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
               {activeTab === 'MILITARY' && (
                 <MilitaryDrawer
                   {...props}
-                  requestedMilitaryTab={requestedMilitaryTab}
+                  requestedMilitaryTab={effectiveRequestedMilitaryTab}
                 />
               )}
             </Suspense>

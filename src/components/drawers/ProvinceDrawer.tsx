@@ -41,6 +41,7 @@ import { ProvinceForeignSection } from "./province/ProvinceForeignSection";
 import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
 import { ProvinceModernOverviewCard } from "./province/ProvinceModernOverviewCard";
 import { FrontierColonizationCard } from "../hud/FrontierColonizationCard";
+import { CustomUnitShowcaseStrip } from "../modals/CustomUnitShowcaseStrip";
 import { HOI4_HYBRID_PROFILE_ID } from "../../data/modProfiles";
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { Hoi4ProvincePanel } from "../hud/hoi4/Hoi4ProvincePanel";
@@ -288,6 +289,14 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = (props) => {
                         })}
                       </div>
                     )}
+                    <CustomUnitShowcaseStrip
+                      nation={playerNation}
+                      units={selectedTerritory.units}
+                      totalTroops={selectedTerritory.garrison}
+                      gameMode={gameMode}
+                      testId="province-stationed-custom-units"
+                      compact
+                    />
                   </div>
                 );
               })()}

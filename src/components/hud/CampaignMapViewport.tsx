@@ -23,7 +23,7 @@ import type { ActiveTimelapsePlayback, useTimelapsePlayback } from '../../hooks/
 import type { FocusCoordsSignal, ZoomCommandSignal } from '../../hooks/useGameHudNavigation';
 
 type TimelapsePlaybackSlice = ReturnType<typeof useTimelapsePlayback>;
-import { setActiveMapColorTheme } from '../../map/terrainCartographyRenderer';
+import { setActiveMapColorTheme, setMountainReliefEnabled } from '../../map/terrainCartographyRenderer';
 import { useGameStore } from '../../store/useGameStore';
 import { WorldMapCanvas } from '../WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './TimelapsePlayerOverlay';
@@ -166,6 +166,9 @@ export function CampaignMapViewport({
   useEffect(() => {
     setActiveMapColorTheme(settings.mapColorTheme || 'CLASSIC_AOH3');
   }, [settings.mapColorTheme]);
+  useEffect(() => {
+    setMountainReliefEnabled(settings.mountainReliefEnabled ?? true);
+  }, [settings.mountainReliefEnabled]);
   return (
     <div className="relative flex-1 w-full overflow-hidden">
       {!showBootSplash &&
@@ -192,6 +195,7 @@ export function CampaignMapViewport({
             zoomCommand={zoomCommand}
             fogOfWarEnabled={false}
             graphicsQuality={settings.graphicsQuality}
+            autoQualityBalanceEnabled={settings.autoQualityBalanceEnabled ?? true}
             smoothArmyAnimations={false}
             seasonalSnowEnabled={settings.seasonalSnowEnabled}
             borderGlowEnabled={settings.borderGlowEnabled}
@@ -243,6 +247,8 @@ export function CampaignMapViewport({
               !isSpectatorMode
             }
             graphicsQuality={settings.graphicsQuality}
+            autoQualityBalanceEnabled={settings.autoQualityBalanceEnabled ?? true}
+            spatialCombatAudioEnabled={settings.spatialCombatAudioEnabled ?? true}
             smoothArmyAnimations={settings.smoothArmyAnimations}
             seasonalSnowEnabled={
               settings.seasonalSnowEnabled &&
@@ -257,6 +263,8 @@ export function CampaignMapViewport({
             map25DCapitalsEnabled={
               (settings.map25DCapitalsEnabled ?? true) && screenState === 'PLAYING'
             }
+            fortificationChainsEnabled={settings.fortificationChainsEnabled ?? true}
+            highlightPlayerGoldBorder={screenState !== 'PLAYING' && !isLobbyModalOpen}
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
             mapZoomVisibility={settings.mapZoomVisibility}

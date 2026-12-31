@@ -1,6 +1,8 @@
 import type { Territory } from '../../types/game';
 import { serviceLoans } from '../loanEngine';
 import { advanceNationDailyEquipment } from '../industrialEquipmentEngine';
+import { advanceNationDailyStrategicStockpiles } from '../strategicEquipmentEconomy';
+import { advanceMonthlyOilTradeDealsDaily, executeOneTimeOilPurchase, pickAiOilTradePurchase } from '../oilEconomyAndTrade';
 import { advanceNationDailyNationalFocus } from '../nationalFocusEngine';
 import { resolveCompletedFocusGeopolitics } from '../focusGeopoliticsResolver';
 import type { TickContext } from './tickContext';
@@ -43,14 +45,79 @@ export function runDailyIndustrialEquipmentPhase(ctx: TickContext): void {
       isHuman: ctx.humanNationIdSet.has(nationId),
       gameMode: ctx.gameMode,
     });
-    if (!result.changed) continue;
+    const stratResult = advanceNationDailyStrategicStockpiles({
+      nation,
+      ownedTerritories: owned,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      gameMode: ctx.gameMode,
+    });
+    if (!result.changed && !stratResult.changed) continue;
+    const nextEquipmentLight = Math.min(
+      stratResult.maxWeaponsCap,
+      Math.max(0, Number((result.equipmentLight + stratResult.weaponsFactoryDailyBonus).toFixed(2)))
+    );
 
     ctx.writeNation(nationId, {
       ...nation,
-      equipmentLight: result.equipmentLight,
+      equipmentLight: nextEquipmentLight,
       equipmentHeavy: result.equipmentHeavy,
       militaryFactoryShare: result.militaryFactoryShare,
+      oilStockpile: stratResult.oilStockpile,
+      tankPartsStockpile: stratResult.tankPartsStockpile,
+      navalPartsStockpile: stratResult.navalPartsStockpile,
     });
+  }
+
+  // Monthly Oil Trade Deals daily settlement & auto-cancel/cap warnings
+  const oilDealsStep = advanceMonthlyOilTradeDealsDaily({
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+    tick: ctx.nextTick,
+    playerNationId: ctx.playerNationId,
+  });
+  if (oilDealsStep.changed) {
+    ctx.nextNations = oilDealsStep.nations;
+    ctx.nationsCloned = true;
+    ctx.nextRelations = oilDealsStep.relations;
+    for (const notice of oilDealsStep.cancelledNotices) ctx.toasts.push(notice);
+    for (const warning of oilDealsStep.capWarnings) ctx.toasts.push(warning);
+  }
+
+  // Throttled weekly AI oil purchase (every 7 game days, max 2 nations per pass for mobile performance)
+  if (ctx.nextTick > 0 && ctx.nextTick % 7 === 1) {
+    let purchasesDone = 0;
+    for (const nationId in ctx.nextNations) {
+      if (purchasesDone >= 2) break;
+      if (nationId === 'UNCLAIMED' || ctx.humanNationIdSet.has(nationId)) continue;
+      const buyer = ctx.nextNations[nationId];
+      if (!buyer || buyer.isEliminated) continue;
+      const pick = pickAiOilTradePurchase({
+        buyer,
+        nations: ctx.nextNations,
+        territories: ctx.nextTerritories,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+      if (!pick) continue;
+      const seller = ctx.nextNations[pick.sellerId];
+      if (!seller) continue;
+      const tx = executeOneTimeOilPurchase({
+        buyer,
+        seller,
+        requestedAmount: pick.amount,
+        territories: ctx.nextTerritories,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+      if (tx.ok) {
+        ctx.writeNation(buyer.id, tx.buyerNation);
+        ctx.writeNation(seller.id, tx.sellerNation);
+        purchasesDone++;
+      }
+    }
   }
 }
 

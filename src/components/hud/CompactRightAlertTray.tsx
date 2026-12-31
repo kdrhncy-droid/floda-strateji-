@@ -138,7 +138,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
   return (
     <div
       data-testid="compact-right-alert-tray"
-      className="fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(276px,calc(100vw-5.5rem-env(safe-area-inset-right,0px)))]"
+      className="hud-right-alert-tray fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(276px,calc(100vw-5.5rem-env(safe-area-inset-right,0px)))]"
     >
       <div className="pointer-events-auto flex items-center gap-1">
         {primaryAlert && !expanded && (
@@ -147,12 +147,12 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
             data-testid="compact-right-primary-action-btn"
             onClick={() => triggerAlert(primaryAlert)}
             title={primaryAlert.detail}
-            className={`min-h-[34px] px-2.5 py-1 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
+            className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[27px] px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1.5 text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
           >
             {hasUrgent ? (
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+              <ShieldAlert className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3 text-rose-300 shrink-0" />
             ) : (
-              <Bell className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+              <Bell className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3 text-[#e0b86e] shrink-0" />
             )}
             <span className="truncate max-w-[140px]">{summary.primaryLabel}</span>
           </button>
@@ -171,7 +171,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
               ? 'Tüm önerileri ve aktif elçileri göster'
               : 'Aktif elçileri göster'
           }
-          className={`min-h-[34px] px-2.5 py-1 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1 text-[11px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
+          className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[27px] px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-1 text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
         >
           {!primaryAlert && (
             <Handshake className="w-3.5 h-3.5 text-emerald-300 shrink-0" />

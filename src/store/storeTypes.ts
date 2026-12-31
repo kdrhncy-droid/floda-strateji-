@@ -1,6 +1,7 @@
 import { StateCreator } from 'zustand';
 import type { PeaceConquestSummary } from '../engine/gameplayFeelAndAlerts';
 import type { UndoableArmyOrderRecord } from '../engine/actions/undoArmyMove';
+import type { CustomBatchRecruitScope } from '../engine/customRecruitmentEngine';
 import {
   AdvisorSlotId,
   AiCommanderDomainScope,
@@ -52,6 +53,7 @@ import {
   TacticalBattleState,
   TechAdvantageId,
   Territory,
+  UnitTemplateCategory,
   UnitType,
   UnlockBannerNotification,
   WarAnnouncement,
@@ -84,6 +86,7 @@ import type {
   SandboxResourcePreset,
 } from '../engine/sandboxEngine';
 import type { CustomNationDraft } from '../engine/world/customNationBuilder';
+import type { CommunityScenarioDefinition } from '../engine/customScenarioEditorEngine';
 
 export interface GameStoreState {
   screenState: GameScreenState;
@@ -159,6 +162,8 @@ export interface GameStoreState {
   showAnnualNewspaperModal: boolean;
   showSystemModal: boolean;
   showFocusTreeModal: boolean;
+  showUnitDesignerModal: boolean;
+  unitDesignerInitialCategory: UnitTemplateCategory;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
   dismissedVictoryBanner: boolean;
   timelapse: CampaignTimelapse | null;
@@ -267,6 +272,31 @@ export interface GameStoreState {
     spawnTerritoryId?: string,
     customUnitCounts?: BatchCustomUnitCounts
   ) => void;
+  recruitFromTemplate: (
+    territoryId: string,
+    templateId: string,
+    batches?: number
+  ) => void;
+  recruitBatchTemplates: (params: {
+    templateCounts: Record<string, number>;
+    scope: CustomBatchRecruitScope;
+    targetTerritoryId?: string;
+    spawnTerritoryId?: string;
+    capToAffordable?: boolean;
+  }) => void;
+  cancelQueuedArmyRecruitment: (territoryId: string, queueItemId: string) => void;
+  cancelQueuedNavalConstruction: (territoryId: string, queueItemId: string) => void;
+  buyOilBulkFromNation: (
+    sellerNationId: string,
+    requestedAmount: number
+  ) => { ok: boolean; reasonTr: string };
+  createMonthlyOilDealWithNation: (
+    sellerNationId: string,
+    monthlyAmount: number
+  ) => { ok: boolean; reasonTr: string };
+  cancelMonthlyOilDealWithNation: (
+    counterpartyNationId: string
+  ) => { ok: boolean; reasonTr: string };
   startMissionary: (territoryId: string) => void;
   formEmpire: (empireId: string) => void;
   formCivilization: (civId: string) => void;
@@ -353,6 +383,30 @@ export interface GameStoreState {
   changeStateReligion: (newReligion: ReligionId) => void;
   setShowAssimilationModal: (open: boolean) => void;
   setShowFocusTreeModal: (open: boolean) => void;
+  openUnitDesignerModal: (category?: UnitTemplateCategory) => void;
+  closeUnitDesignerModal: () => void;
+  createPlayerUnitTemplate: (params: {
+    category: UnitTemplateCategory;
+    name: string;
+    slots: Record<string, string>;
+    iconKey?: string;
+    setAsDefault?: boolean;
+  }) => { ok: boolean; errorMessage?: string; templateId?: string };
+  upgradePlayerUnitTemplate: (params: {
+    templateId: string;
+    name?: string;
+    slots: Record<string, string>;
+    iconKey?: string;
+    setAsDefault?: boolean;
+  }) => { ok: boolean; errorMessage?: string };
+  setDefaultPlayerUnitTemplate: (templateId: string) => {
+    ok: boolean;
+    errorMessage?: string;
+  };
+  deletePlayerUnitTemplate: (templateId: string) => {
+    ok: boolean;
+    errorMessage?: string;
+  };
   dismissPostPeaceAssimilationPrompt: () => void;
   openPostPeaceAssimilationScreen: () => void;
   diplomaticAction: (
@@ -448,6 +502,9 @@ export interface GameStoreState {
   setCustomNationCapital: (territoryId: string) => void;
   clearCustomNationProvinces: () => void;
   resetCustomNationDraft: () => void;
+  activeCommunityScenario: CommunityScenarioDefinition | null;
+  loadCommunityScenarioForSetup: (scenario: CommunityScenarioDefinition) => void;
+  clearCommunityScenario: () => void;
 }
 
 export type GameStoreSlice<T> = StateCreator<GameStoreState, [], [], T>;

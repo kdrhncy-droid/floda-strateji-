@@ -14,6 +14,7 @@ import {
   type NotificationRelevanceContext,
 } from '../../utils/notificationFilter';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import { useGameStore } from '../../store/useGameStore';
 
 interface WorldEventToastStackProps {
   newsEvents: WorldNewsEvent[];
@@ -124,11 +125,18 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
       return;
     }
 
+    const notifSettings = useGameStore.getState().settings;
+    const notifPrefs = {
+      war: notifSettings?.notifWarEnabled ?? true,
+      diplomacy: notifSettings?.notifDiplomacyEnabled ?? true,
+      construction: notifSettings?.notifConstructionEnabled ?? true,
+      succession: notifSettings?.notifSuccessionEnabled ?? true,
+    };
     const fresh: WorldNewsEvent[] = [];
     for (const ev of newsEvents) {
       if (seenIdsRef.current.has(ev.id)) break;
       seenIdsRef.current.add(ev.id);
-      if (isWorldNewsToastRelevant(ev, notificationContext)) {
+      if (isWorldNewsToastRelevant(ev, notificationContext, notifPrefs)) {
         fresh.push(ev);
       }
     }
@@ -202,10 +210,10 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
               ? `${latestNewspaperYear} Yılbaşı Özel Gazetesi (${unreadNewspaperCount} okunmamış baskı)`
               : `Yıllık Gazete (${unreadNewspaperCount} okunmamış baskı)`
           }
-          className="pointer-events-auto group relative flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#231b12]/95 to-[#15100b]/95 border-2 border-[#d4af37]/75 hover:border-[#f0cf7b] px-2.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.85)] transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
+          className="pointer-events-auto group relative flex items-center gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 rounded-xl bg-gradient-to-b from-[#231b12]/95 to-[#15100b]/95 border-2 border-[#d4af37]/75 hover:border-[#f0cf7b] px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 shadow-[0_10px_28px_rgba(0,0,0,0.85)] transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
         >
           {/* Tilted miniature parchment newspaper icon */}
-          <div className="relative w-8 h-9 rounded-md bg-gradient-to-br from-[#e7d7b6] via-[#d2be96] to-[#b59d72] border border-[#6e5632] shadow-md -rotate-6 group-hover:rotate-0 transition-transform flex flex-col px-1 py-0.5 shrink-0">
+          <div className="relative w-8 h-9 [@media(max-height:540px)_and_(orientation:landscape)]:w-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 rounded-md bg-gradient-to-br from-[#e7d7b6] via-[#d2be96] to-[#b59d72] border border-[#6e5632] shadow-md -rotate-6 group-hover:rotate-0 transition-transform flex flex-col px-1 py-0.5 shrink-0">
             <div className="text-[6.5px] font-black tracking-tighter text-[#2c2011] border-b border-[#5a4628]/60 leading-none pb-0.5 text-center font-serif">
               NEWS
             </div>
@@ -227,10 +235,10 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
             <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#e8c674] leading-none">
               {latestNewspaperYear ? `${latestNewspaperYear} BASKISI` : 'YILLIK BASIN'}
             </span>
-            <span className="text-[11px] font-bold text-[#faf1de] leading-tight truncate mt-0.5">
+            <span className="text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold text-[#faf1de] leading-tight truncate mt-0.5">
               Dünya & Yerel Basın
             </span>
-            <span className="text-[8.5px] text-[#bfa982] leading-none mt-0.5">
+            <span className="text-[8.5px] text-[#bfa982] leading-none mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
               Okumak için tıkla
             </span>
           </div>
@@ -238,7 +246,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
           {/* Unread edition counter badge */}
           <span
             data-testid="minimap-newspaper-unread-count"
-            className="min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-b from-rose-500 to-rose-700 border border-amber-200/80 text-[10px] font-black font-mono-num text-white flex items-center justify-center shadow-md shrink-0"
+            className="min-w-[20px] h-5 [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[17px] [@media(max-height:540px)_and_(orientation:landscape)]:h-[17px] px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-1 rounded-full bg-gradient-to-b from-rose-500 to-rose-700 border border-amber-200/80 text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-black font-mono-num text-white flex items-center justify-center shadow-md shrink-0"
           >
             {unreadNewspaperCount}
           </span>

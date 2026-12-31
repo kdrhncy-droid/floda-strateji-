@@ -2,12 +2,12 @@ import React, { useMemo } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { isNavalLandingMovement } from '../../engine/actions/redirectMarchingArmy';
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
-import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import {
   ActiveBattle,
   GameModeId,
   Nation,
   Territory,
+  UnitType,
 } from '../../types/game';
 import { getNationModernizedTier } from '../../data/world2026Data';
 import { computeArmyCombatQualityProfile } from '../../engine/core/combatAndNavalCalc';
@@ -40,7 +40,7 @@ interface SelectedArmyHudBarProps {
   onStartArmyOrder: (territoryId: string | null, stackId?: string | null) => void;
   onSplitProvinceArmy: (territoryId: string, stackId?: string | null) => void;
   onMergeProvinceArmies: (territoryId: string) => void;
-  onOpenProvinceBar: (territoryId: string) => void;
+  onOpenRecruitForUnit?: (territoryId: string | undefined, unitType: UnitType) => void;
   onInspectNation?: (nationId: string) => void;
   onFocusCoords: (coords: [number, number]) => void;
   onClear: () => void;
@@ -59,7 +59,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
   onStartArmyOrder,
   onSplitProvinceArmy,
   onMergeProvinceArmies,
-  onOpenProvinceBar,
+  onOpenRecruitForUnit,
   onInspectNation,
   onFocusCoords,
   onClear,
@@ -174,13 +174,26 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (!isPlayerOwned && onInspectNation) {
+              if (isPlayerOwned && onOpenRecruitForUnit) {
+                sound.playClick();
+                onOpenRecruitForUnit(armyView.territoryId ?? undefined, primaryUnit);
+              } else if (!isPlayerOwned && onInspectNation) {
                 sound.playClick();
                 onInspectNation(owner.id);
               }
             }}
-            title={!isPlayerOwned ? `${cleanNationName(owner.name)} diplomasisini aç` : armyView.title}
-            className={`relative shrink-0 ${!isPlayerOwned && onInspectNation ? 'cursor-pointer' : 'cursor-default'}`}
+            title={
+              isPlayerOwned && onOpenRecruitForUnit
+                ? 'Asker basma ekranını aç'
+                : !isPlayerOwned
+                ? `${cleanNationName(owner.name)} diplomasisini aç`
+                : armyView.title
+            }
+            className={`relative shrink-0 ${
+              (isPlayerOwned && onOpenRecruitForUnit) || (!isPlayerOwned && onInspectNation)
+                ? 'cursor-pointer'
+                : 'cursor-default'
+            }`}
           >
             <UnitEraArtworkThumb
               unitType={primaryUnit}
@@ -337,12 +350,18 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
         </div>
       </div>
 
-      {/* Illustrated 6-Slot Battlefield Unit Composition Deck */}
+      {/* Illustrated 6-Slot Battlefield Unit Composition Deck (tap any unit image to recruit) */}
       <ArmyMiniSixCardStrip
         units={armyView.units}
         totalTroops={armyView.troops}
         gameMode={gameMode}
         tier={tier}
+        ownerNation={owner}
+        onUnitCardClick={
+          isPlayerOwned && onOpenRecruitForUnit
+            ? (unitType) => onOpenRecruitForUnit(armyView.territoryId ?? undefined, unitType)
+            : undefined
+        }
       />
 
       {/* Clean Focused Actions */}
@@ -451,24 +470,6 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
           </button>
         )}
 
-        {armyView.territoryId && (
-          <button
-            type="button"
-            onClick={() => {
-              sound.playClick();
-              onOpenProvinceBar(armyView.territoryId!);
-            }}
-            className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#d8cbb5] hover:text-[#faf3e3] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <AoH3PaintedEmblem
-              id="nav_province"
-              size="2xs"
-              className="w-3.5 h-3.5"
-              fallback={<AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />}
-            />
-            <span>Eyalet</span>
-          </button>
-        )}
       </div>
     </div>
   );

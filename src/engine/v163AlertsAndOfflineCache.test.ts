@@ -392,14 +392,37 @@ test('OFFENSIVE_PACT incoming offer preview and acceptance establish 5-year OFFE
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         checkDir(full);
-      } else if (entry.name.endsWith('.jpg') || entry.name.endsWith('.jpeg')) {
+      } else if (/\.(jpe?g|webp|png)$/i.test(entry.name)) {
         const stat = fs.statSync(full);
         assert.ok(
           stat.size <= 260 * 1024,
-          `Oversized JPEG detected: ${entry.name} is ${Math.round(stat.size / 1024)} KB (must be <= 260 KB)`
+          `Oversized image detected: ${entry.name} is ${Math.round(stat.size / 1024)} KB (must be <= 260 KB)`
         );
       }
     }
   };
   checkDir(imgRoot);
+
+  const publicImgRoot = path.resolve(process.cwd(), 'public/assets/images');
+  let publicImgTotalBytes = 0;
+  for (const entry of fs.readdirSync(publicImgRoot, { withFileTypes: true })) {
+    const full = path.join(publicImgRoot, entry.name);
+    if (entry.isFile() && /\.(jpe?g|webp|png)$/i.test(entry.name)) {
+      const stat = fs.statSync(full);
+      publicImgTotalBytes += stat.size;
+      assert.ok(
+        stat.size <= 260 * 1024,
+        `Oversized public image detected: ${entry.name} is ${Math.round(stat.size / 1024)} KB (must be <= 260 KB)`
+      );
+    }
+  }
+  assert.ok(
+    publicImgTotalBytes <= 3 * 1024 * 1024,
+    `public/assets/images total exceeded 3 MB (${Math.round(publicImgTotalBytes / 1024)} KB)`
+  );
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), 'public/assets/aistudio')),
+    false,
+    'Unused public/assets/aistudio raw reference folder should stay removed'
+  );
 });

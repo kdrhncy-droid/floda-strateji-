@@ -165,6 +165,11 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
             <span className="text-[10px] font-bold text-[#f3ead7] bg-black/70 border border-white/10 px-2 py-0.5 rounded truncate max-w-[92px]">
               {primaryCategoryLabel}
             </span>
+            {item.kind === 'BUILDING' && item.requiresCoastal && (
+              <span className="text-[9.5px] font-bold text-sky-200 bg-sky-950/85 border border-sky-400/45 px-1.5 py-0.5 rounded truncate max-w-[96px]">
+                Sadece kıyı
+              </span>
+            )}
           </div>
 
           {/* Building title & concrete effects overlaid directly on top of the enlarged artwork */}
@@ -338,7 +343,7 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
                 {item.requiresCapital
                   ? 'Yalnızca başkentte kurulur.'
                   : item.requiresCoastal
-                  ? 'Yalnızca kıyı şehirlerinde kurulur.'
+                  ? 'Sadece kıyı eyaletlerine inşa edilebilir.'
                   : 'Tüm uygun şehirlerde kurulur.'}{' '}
                 {item.requiredTechId
                   ? `Teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. `

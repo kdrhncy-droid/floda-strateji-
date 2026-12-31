@@ -922,10 +922,11 @@ test('Unified Permanent Investments: Capital Development, Military Academy (Atta
 });
 
 test('v1.6.0: AoH3 24 Civilization Legacies (6 per branch), increased costs, and live modifier wiring', () => {
-  assert.equal(CIVILIZATION_LEGACIES.length, 24, 'Must define exactly 24 Civilization Legacies');
+  assert.equal(CIVILIZATION_LEGACIES.length, 25, 'Must define exactly 25 Civilization Legacies');
   for (const br of ['ADMINISTRATION', 'ECONOMY', 'MILITARY', 'DIPLOMACY'] as const) {
     const count = CIVILIZATION_LEGACIES.filter((l) => l.branch === br).length;
-    assert.equal(count, 6, `Branch ${br} must contain 6 legacies`);
+    const expected = br === 'ECONOMY' ? 7 : 6;
+    assert.equal(count, expected, `Branch ${br} must contain ${expected} legacies`);
   }
   for (const leg of CIVILIZATION_LEGACIES) {
     assert.ok(leg.tierCosts[0] >= 150 && leg.tierCosts[0] <= 200, `${leg.id} Sv.1 cost must be 150-200 (got ${leg.tierCosts[0]})`);
@@ -1316,8 +1317,8 @@ test('v1.6.4: computeWorldPowerRankings calculates legacies, tech advantages, 6 
   );
   const baseTur = baseRankings.find((r) => r.nation.id === turId)!;
   assert.ok(baseTur, 'Turkey must exist in WW2_1934 rankings');
-  assert.equal(baseTur.maxLegacyTiers, 120);
-  assert.equal(baseTur.maxTechAdvantageTiers, 88);
+  assert.equal(baseTur.maxLegacyTiers, 125);
+  assert.equal(baseTur.maxTechAdvantageTiers, 93);
   assert.ok(baseTur.regimentLimit >= 1, 'Regiment limit must be calculated');
   assert.ok(baseTur.monthlyResearch >= 0, 'Monthly research must be calculated');
 

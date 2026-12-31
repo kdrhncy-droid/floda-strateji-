@@ -64,6 +64,7 @@ import { NationFormablesTab } from './diplomacy/NationFormablesTab';
 import { computeMonthlyPopGrowthPct } from './diplomacy/nationModalHelpers';
 import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
 import { MilitaryAidModal } from './diplomacy/MilitaryAidModal';
+import { OilTradePanel } from './diplomacy/OilTradePanel';
 import {
   DiplomaticProposalActionKind,
   evaluateDiplomaticProposal,
@@ -904,6 +905,19 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 onOpenWarModal={onOpenWarModal}
                 onClose={onClose}
               />
+            )}
+
+            {!isPlayerNation && !isSpectatorMode && playerNation && (modalTab === 'OVERVIEW' || modalTab === 'ECONOMY') && (
+              <div className="mt-3">
+                <OilTradePanel
+                  buyerNation={playerNation}
+                  sellerNation={summary.nation}
+                  territories={territories}
+                  relations={relations}
+                  wars={wars}
+                  tick={tick}
+                />
+              </div>
             )}
 
             {modalTab === 'DIPLOMACY' && (

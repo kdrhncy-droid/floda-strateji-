@@ -16,6 +16,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useEconomyInvestUiStore } from '../store/useEconomyInvestUiStore';
 import type { ConstructionSelectionTarget } from '../components/drawers/drawerTypes';
 import type { ArmyInspectionSelection } from './useArmyInspection';
+import { OPEN_OIL_TRADE_SUPPLIER_EVENT } from '../components/drawers/military/ResourceBottleneckQuickFixBar';
 
 export interface FocusCoordsSignal {
   coords: [number, number];
@@ -127,6 +128,21 @@ export function useGameHudNavigation({
       setInspectedNationId(null);
     }
   }, [pendingWarDeclarationTargetId]);
+
+  // 1-tap "Petrol Satın Al" shortcut from recruitment bottleneck alerts
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOpenOilTrade = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ nationId?: string }>).detail;
+      if (detail?.nationId) {
+        actions.setActiveTab('NONE');
+        setInspectedNationInitialTab('OVERVIEW');
+        setInspectedNationId(detail.nationId);
+      }
+    };
+    window.addEventListener(OPEN_OIL_TRADE_SUPPLIER_EVENT, onOpenOilTrade);
+    return () => window.removeEventListener(OPEN_OIL_TRADE_SUPPLIER_EVENT, onOpenOilTrade);
+  }, [actions]);
 
   const handleMapZoom = useCallback(
     (factor: number) =>

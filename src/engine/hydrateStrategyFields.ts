@@ -5,12 +5,14 @@ import type {
   StraitNationAccessRule,
   StraitPolicyMode,
 } from '../types/economy';
+import { sanitizeStoredUnitTemplates } from './unitTemplates';
 
 /**
  * Sanitizes v1.8.0 / v1.8.1 optional strategy fields when hydrating a saved nation payload.
  */
 export function hydrateNationStrategyFields(
-  merged: Partial<Nation>
+  merged: Partial<Nation>,
+  gameMode?: string
 ): NationStrategyFields {
   let straitPolicies: Record<string, StraitPolicyMode> | undefined;
   if (merged.straitPolicies && typeof merged.straitPolicies === 'object') {
@@ -98,6 +100,25 @@ export function hydrateNationStrategyFields(
       Number.isFinite(merged.equipmentHeavy)
         ? Math.max(0, Math.round(merged.equipmentHeavy))
         : undefined,
+    oilStockpile:
+      typeof merged.oilStockpile === 'number' &&
+      Number.isFinite(merged.oilStockpile)
+        ? Math.max(0, Math.round(merged.oilStockpile))
+        : undefined,
+    tankPartsStockpile:
+      typeof merged.tankPartsStockpile === 'number' &&
+      Number.isFinite(merged.tankPartsStockpile)
+        ? Math.max(0, Math.round(merged.tankPartsStockpile))
+        : undefined,
+    navalPartsStockpile:
+      typeof merged.navalPartsStockpile === 'number' &&
+      Number.isFinite(merged.navalPartsStockpile)
+        ? Math.max(0, Math.round(merged.navalPartsStockpile))
+        : undefined,
+    unitTemplates: (() => {
+      const cleaned = sanitizeStoredUnitTemplates(merged.unitTemplates, gameMode);
+      return cleaned.length > 0 ? cleaned : undefined;
+    })(),
     activeNationalFocus:
       merged.activeNationalFocus &&
       typeof merged.activeNationalFocus === 'object' &&

@@ -24,6 +24,8 @@ import {
   RecruitTroopEmblem,
   SupplyCrateEmblem,
 } from './Hoi4TacticalIcons';
+import { useGameStore } from '../../../store/useGameStore';
+import { Wrench } from 'lucide-react';
 
 type Hoi4MilTab = 'RECRUIT' | 'NAVY' | 'LOGISTICS' | 'FORCES';
 
@@ -72,6 +74,7 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
   tick = 0,
   gameMode = 'EMPIRES_1440',
 }) => {
+  const openUnitDesignerModal = useGameStore((s) => s.openUnitDesignerModal);
   const [tab, setTab] = useState<Hoi4MilTab>(
     requestedMilitaryTab?.tab === 'INDUSTRY' ? 'LOGISTICS' : 'RECRUIT'
   );
@@ -248,6 +251,23 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Birim Tasarımcısı CTA */}
+      <button
+        type="button"
+        data-testid="open-unit-designer-btn"
+        onClick={() => {
+          sound.playClick();
+          openUnitDesignerModal(tab === 'NAVY' ? 'naval' : 'infantry');
+        }}
+        className="min-h-[44px] w-full px-3 py-2 rounded-lg border border-amber-400/50 bg-[#18202c] hover:bg-[#1f2938] text-xs sm:text-sm font-bold text-amber-100 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+      >
+        <span className="inline-flex items-center gap-2 min-w-0">
+          <Wrench className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+          <span className="truncate">Birim Tasarımcısı (Asker · Tank · Deniz)</span>
+        </span>
+        <span className="text-[11px] font-extrabold text-amber-300 shrink-0">Tasarla</span>
+      </button>
 
       {/* 4 Clean Sub-Tabs */}
       <div role="tablist" aria-label="HOI4 Askerî Komuta" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">

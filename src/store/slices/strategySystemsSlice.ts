@@ -4,7 +4,13 @@ import type {
   VassalAutonomyLevel,
   VassalTributeRate,
 } from '../../types/economy';
-import type { RefugeePolicy } from '../../types/game';
+import type { RefugeePolicy, UnitTemplateCategory } from '../../types/game';
+import {
+  createCustomUnitTemplate,
+  deleteUnitTemplateSafe,
+  setDefaultUnitTemplate,
+  upgradeUnitTemplateInPlace,
+} from '../../engine/unitTemplates';
 import { relocateCapitalDomain } from '../../engine/capitalRelocationEngine';
 import {
   pacifyVassalDomain,
@@ -31,12 +37,21 @@ import { REFUGEE_POLICY_META } from '../../engine/refugeeFlowEngine';
 import { formatGameDate } from '../../engine/simulationEngine';
 import { playEmpireSoundCue } from '../playDomainSoundCue';
 import { sound } from '../../utils/soundEngine';
+import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import type { GameStoreSlice, GameStoreState } from '../storeTypes';
 
 type StrategySystemsSliceKeys =
   | 'pendingStraitTransit'
   | 'showFocusTreeModal'
   | 'setShowFocusTreeModal'
+  | 'showUnitDesignerModal'
+  | 'unitDesignerInitialCategory'
+  | 'openUnitDesignerModal'
+  | 'closeUnitDesignerModal'
+  | 'createPlayerUnitTemplate'
+  | 'upgradePlayerUnitTemplate'
+  | 'setDefaultPlayerUnitTemplate'
+  | 'deletePlayerUnitTemplate'
   | 'relocateCapital'
   | 'setVassalPolicy'
   | 'pacifyVassal'
@@ -60,6 +75,208 @@ export const createStrategySystemsSlice: GameStoreSlice<
   pendingStraitTransit: null,
   showFocusTreeModal: false,
   setShowFocusTreeModal: (open) => set({ showFocusTreeModal: open }),
+  showUnitDesignerModal: false,
+  unitDesignerInitialCategory: 'infantry',
+  openUnitDesignerModal: (category?: UnitTemplateCategory) =>
+    set((s) => ({
+      showUnitDesignerModal: true,
+      unitDesignerInitialCategory: category ?? s.unitDesignerInitialCategory ?? 'infantry',
+    })),
+  closeUnitDesignerModal: () => set({ showUnitDesignerModal: false }),
+
+  createPlayerUnitTemplate: (params) => {
+    let outcome: { ok: boolean; errorMessage?: string; templateId?: string } = {
+      ok: false,
+      errorMessage: 'Aktif devlet bulunamadı.',
+    };
+    set((s) => {
+      const player = s.nations[s.playerNationId];
+      if (!player) return {};
+      const res = createCustomUnitTemplate({
+        nation: player,
+        category: params.category,
+        name: params.name,
+        slots: params.slots,
+        iconKey: params.iconKey,
+        setAsDefault: params.setAsDefault,
+        gameMode: s.gameMode,
+        tick: s.tick,
+      });
+      if (!res.ok || !res.template) {
+        sound.playDeny();
+        outcome = { ok: false, errorMessage: res.errorMessage };
+        return res.errorMessage ? { toastMessage: res.errorMessage } : {};
+      }
+      if (
+        tryDispatchOnlineAction({
+          type: 'CREATE_UNIT_TEMPLATE',
+          category: params.category,
+          name: params.name,
+          slots: params.slots,
+          iconKey: params.iconKey,
+          setAsDefault: params.setAsDefault,
+        })
+      ) {
+        playEmpireSoundCue('build');
+        outcome = { ok: true, templateId: res.template.id };
+        return {};
+      }
+      playEmpireSoundCue('build');
+      outcome = { ok: true, templateId: res.template.id };
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...player,
+            unitTemplates: res.templates,
+          },
+        },
+        toastMessage: `Yeni birim tasarımı oluşturuldu: ${res.template.name}`,
+      };
+    });
+    return outcome;
+  },
+
+  upgradePlayerUnitTemplate: (params) => {
+    let outcome: { ok: boolean; errorMessage?: string } = {
+      ok: false,
+      errorMessage: 'Aktif devlet bulunamadı.',
+    };
+    set((s) => {
+      const player = s.nations[s.playerNationId];
+      if (!player) return {};
+      const res = upgradeUnitTemplateInPlace({
+        nation: player,
+        templateId: params.templateId,
+        name: params.name,
+        slots: params.slots,
+        iconKey: params.iconKey,
+        setAsDefault: params.setAsDefault,
+        gameMode: s.gameMode,
+        tick: s.tick,
+      });
+      if (!res.ok || !res.template) {
+        sound.playDeny();
+        outcome = { ok: false, errorMessage: res.errorMessage };
+        return res.errorMessage ? { toastMessage: res.errorMessage } : {};
+      }
+      if (
+        tryDispatchOnlineAction({
+          type: 'UPGRADE_UNIT_TEMPLATE',
+          templateId: params.templateId,
+          name: params.name,
+          slots: params.slots,
+          iconKey: params.iconKey,
+          setAsDefault: params.setAsDefault,
+        })
+      ) {
+        playEmpireSoundCue('build');
+        outcome = { ok: true };
+        return {};
+      }
+      playEmpireSoundCue('build');
+      outcome = { ok: true };
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...player,
+            unitTemplates: res.templates,
+          },
+        },
+        toastMessage: `Birim tasarımı güncellendi: ${res.template.name} (v${res.template.version})`,
+      };
+    });
+    return outcome;
+  },
+
+  setDefaultPlayerUnitTemplate: (templateId) => {
+    let outcome: { ok: boolean; errorMessage?: string } = {
+      ok: false,
+      errorMessage: 'Aktif devlet bulunamadı.',
+    };
+    set((s) => {
+      const player = s.nations[s.playerNationId];
+      if (!player) return {};
+      const res = setDefaultUnitTemplate({
+        nation: player,
+        templateId,
+        gameMode: s.gameMode,
+      });
+      if (!res.ok || !res.template) {
+        sound.playDeny();
+        outcome = { ok: false, errorMessage: res.errorMessage };
+        return res.errorMessage ? { toastMessage: res.errorMessage } : {};
+      }
+      if (
+        tryDispatchOnlineAction({
+          type: 'SET_DEFAULT_UNIT_TEMPLATE',
+          templateId,
+        })
+      ) {
+        sound.playClick();
+        outcome = { ok: true };
+        return {};
+      }
+      sound.playClick();
+      outcome = { ok: true };
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...player,
+            unitTemplates: res.templates,
+          },
+        },
+        toastMessage: `Varsayılan birim güncellendi: ${res.template.name}`,
+      };
+    });
+    return outcome;
+  },
+
+  deletePlayerUnitTemplate: (templateId) => {
+    let outcome: { ok: boolean; errorMessage?: string } = {
+      ok: false,
+      errorMessage: 'Aktif devlet bulunamadı.',
+    };
+    set((s) => {
+      const player = s.nations[s.playerNationId];
+      if (!player) return {};
+      const res = deleteUnitTemplateSafe({
+        nation: player,
+        templateId,
+        gameMode: s.gameMode,
+      });
+      if (!res.ok) {
+        sound.playDeny();
+        outcome = { ok: false, errorMessage: res.errorMessage };
+        return res.errorMessage ? { toastMessage: res.errorMessage } : {};
+      }
+      if (
+        tryDispatchOnlineAction({
+          type: 'DELETE_UNIT_TEMPLATE',
+          templateId,
+        })
+      ) {
+        sound.playClick();
+        outcome = { ok: true };
+        return {};
+      }
+      sound.playClick();
+      outcome = { ok: true };
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...player,
+            unitTemplates: res.templates,
+          },
+        },
+        toastMessage: 'Birim tasarımı güvenli şekilde silindi.',
+      };
+    });
+    return outcome;
+  },
   relocateCapital: (territoryId) =>
     set((s) => {
       const res = relocateCapitalDomain({

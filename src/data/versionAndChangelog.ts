@@ -7,8 +7,8 @@ import {
 
 export type { RoadmapMilestone, VersionReleaseEntry };
 
-export const APP_VERSION = '1.14.0';
-export const APP_BUILD_DATE = '28 Aralık 2026';
+export const APP_VERSION = '1.18.5';
+export const APP_BUILD_DATE = '30 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 

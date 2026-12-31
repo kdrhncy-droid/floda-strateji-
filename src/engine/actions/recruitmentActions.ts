@@ -27,3 +27,9 @@ export {
   NUCLEAR_STRIKE_GOLD_COST,
   launchNuclearStrikeDomain,
 } from './recruitment/nuclearStrikeActions';
+export {
+  cancelQueuedArmyRecruitmentDomain,
+  cancelQueuedNavalConstructionDomain,
+  recruitFromTemplateDomain,
+} from './recruitment/templateRecruitmentActions';
+

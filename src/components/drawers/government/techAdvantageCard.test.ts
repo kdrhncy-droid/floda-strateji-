@@ -66,9 +66,9 @@ function renderNation(
 test('18 avantaj kartı ve 4 aile grubu render edilir', () => {
   const html = renderNation({});
 
-  assert.equal(TECH_ADVANTAGES.length, 18, 'Motor tanımında 18 medeniyet avantajı bulunmalı');
+  assert.equal(TECH_ADVANTAGES.length, 19, 'Motor tanımında 19 medeniyet avantajı bulunmalı');
   const cardCount = (html.match(/data-testid="tech-advantage-card-/g) || []).length;
-  assert.equal(cardCount, TECH_ADVANTAGES.length, 'Tüm 18 medeniyet avantajı kartı render edilmeli');
+  assert.equal(cardCount, TECH_ADVANTAGES.length, 'Tüm 19 medeniyet avantajı kartı render edilmeli');
   for (const adv of TECH_ADVANTAGES) {
     assert.ok(
       html.includes(`data-testid="tech-advantage-card-${adv.id}"`),

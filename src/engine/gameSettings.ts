@@ -14,6 +14,7 @@ export type GameplayRealismMode = 'CLASSIC' | 'ULTRA_REALISTIC';
 export type InspectedNationLandscapeLayout = 'HALF' | 'FULL';
 export type MapColorThemeOption =
   | 'CLASSIC_AOH3'
+  | 'CLEAN_MATTE_RELIEF'
   | 'VIBRANT_SOVEREIGN'
   | 'HISTORICAL_PARCHMENT'
   | 'IMPERIAL_DARK';
@@ -29,6 +30,12 @@ export const MAP_COLOR_THEME_OPTIONS: {
     label: 'Klasik Siyasi',
     desc: 'Yüksek okunabilirlikli, dengeli tarihsel atlas görünümü.',
     swatches: ['#D91C24', '#2F5C8F', '#C89D54', '#2E6B47'],
+  },
+  {
+    value: 'CLEAN_MATTE_RELIEF',
+    label: 'Mat Politik & Keskin Dağ',
+    desc: 'Parlamasız temiz mat ülke renkleri ve keskin kabartmalı dağ sırtları.',
+    swatches: ['#C9383E', '#3A6696', '#C9A45C', '#387A54'],
   },
   {
     value: 'VIBRANT_SOVEREIGN',
@@ -258,6 +265,19 @@ export interface GameSettings {
   map25DCapitalsEnabled?: boolean;
   /** Show compact 3-line live campaign event ticker directly above the minimap. */
   showLiveEventTicker?: boolean;
+  /** Toggle sculpted topographic mountain hillshade & close-zoom terrain details for FPS control. */
+  mountainReliefEnabled?: boolean;
+  /** Toggle physical stone fortification chains & Vauban star bastion markers on the map. */
+  fortificationChainsEnabled?: boolean;
+  /** Automatically step effective map quality down/up from measured frame draw times without exceeding user ceiling. */
+  autoQualityBalanceEnabled?: boolean;
+  /** Play stereo-panned battle SFX based on on-screen battle position and camera zoom. */
+  spatialCombatAudioEnabled?: boolean;
+  /** Granular notification filter categories (all enabled by default). */
+  notifWarEnabled?: boolean;
+  notifDiplomacyEnabled?: boolean;
+  notifConstructionEnabled?: boolean;
+  notifSuccessionEnabled?: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
   mapColorTheme?: MapColorThemeOption;
@@ -294,6 +314,14 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   map25DSoldiersEnabled: true,
   map25DCapitalsEnabled: true,
   showLiveEventTicker: true,
+  mountainReliefEnabled: true,
+  fortificationChainsEnabled: true,
+  autoQualityBalanceEnabled: true,
+  spatialCombatAudioEnabled: true,
+  notifWarEnabled: true,
+  notifDiplomacyEnabled: true,
+  notifConstructionEnabled: true,
+  notifSuccessionEnabled: true,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
   mapColorTheme: 'CLASSIC_AOH3',

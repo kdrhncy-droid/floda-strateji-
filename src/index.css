@@ -547,19 +547,21 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   }
   .hud-province-summary {
     flex: 1 1 auto !important;
-    min-width: 155px !important;
-    gap: 0.35rem !important;
+    min-width: 150px !important;
+    gap: 0.28rem !important;
   }
   .hud-province-actions {
     flex: 0 1 auto !important;
     min-width: 0 !important;
     max-width: 58% !important;
-    gap: 0.3rem !important;
+    gap: 0.24rem !important;
   }
   .hud-province-actions button {
-    min-height: 2rem !important;
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
+    min-height: 1.78rem !important;
+    padding-left: 0.44rem !important;
+    padding-right: 0.44rem !important;
+    font-size: 0.65rem !important;
+    border-radius: 0.55rem !important;
   }
   .hud-mapmode-shell,
   .hud-macro-bar {
@@ -587,13 +589,13 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   .hud-onboarding-card.is-top-docked {
     top: max(3.15rem, env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
-    left: calc(4.75rem + env(safe-area-inset-left, 0px)) !important;
+    left: calc(50% + 10px) !important;
     right: auto !important;
-    translate: none !important;
+    translate: -50% 0 !important;
     transform: none !important;
     margin: 0 !important;
     width: auto !important;
-    max-width: min(29rem, calc(100vw - 12.2rem)) !important;
+    max-width: min(24.5rem, calc(100vw - 24rem)) !important;
   }
   .hud-onboarding-card > div {
     padding: 0.3rem 0.55rem !important;
@@ -733,10 +735,25 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
 
   .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .hud-drawer-body,
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .hud-drawer-body {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
     padding: 0.45rem 0.55rem 0.5rem !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] [data-testid^="telemetry-item-"],
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] [data-testid="construction-telemetry-detail-close"] {
+    min-height: 26px !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] [data-testid="construction-catalog-list"],
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] [data-testid="construction-city-list"] {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab] .landscape-left-sticky-tabs {
@@ -889,19 +906,84 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   }
 }
 
-/* Age of History 3 UI Scale System (0: COMPACT, 1: STANDARD, 2: LARGE) */
+/* Full UI Scale System (COMPACT / STANDARD / LARGE) connected across all HUD panels & notifications */
 [data-ui-scale="COMPACT"] .hud-header,
-[data-ui-scale="COMPACT"] .hud-bottom-nav,
-[data-ui-scale="COMPACT"] .hud-province-quickbar,
 [data-ui-scale="COMPACT"] .hud-top-overlay {
   zoom: 0.88;
 }
 
 [data-ui-scale="LARGE"] .hud-header,
-[data-ui-scale="LARGE"] .hud-bottom-nav,
-[data-ui-scale="LARGE"] .hud-province-quickbar,
 [data-ui-scale="LARGE"] .hud-top-overlay {
   zoom: 1.08;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  [data-ui-scale="LARGE"] .hud-header {
+    zoom: 1;
+  }
+}
+
+/* Fixed corner/edge HUD panels use standalone `scale` + matching origin so anchors never drift */
+[data-ui-scale="COMPACT"] .hud-bottom-nav {
+  scale: 0.86;
+  transform-origin: left center;
+}
+[data-ui-scale="LARGE"] .hud-bottom-nav {
+  scale: 1.08;
+  transform-origin: left center;
+}
+
+[data-ui-scale="COMPACT"] .hud-province-quickbar {
+  scale: 0.86;
+  transform-origin: bottom left;
+}
+[data-ui-scale="LARGE"] .hud-province-quickbar {
+  scale: 1.08;
+  transform-origin: bottom left;
+}
+
+[data-ui-scale="COMPACT"] .hud-minimap-dock {
+  scale: 0.86;
+  transform-origin: bottom right;
+}
+[data-ui-scale="LARGE"] .hud-minimap-dock {
+  scale: 1.08;
+  transform-origin: bottom right;
+}
+
+[data-ui-scale="COMPACT"] .hud-right-alert-tray,
+[data-ui-scale="COMPACT"] .hud-achievement-banner,
+[data-ui-scale="COMPACT"] .hud-action-feedback-panel {
+  scale: 0.86;
+  transform-origin: top right;
+}
+[data-ui-scale="LARGE"] .hud-right-alert-tray,
+[data-ui-scale="LARGE"] .hud-achievement-banner,
+[data-ui-scale="LARGE"] .hud-action-feedback-panel {
+  scale: 1.1;
+  transform-origin: top right;
+}
+
+[data-ui-scale="COMPACT"] .hud-onboarding-card,
+[data-ui-scale="COMPACT"] .hud-notification-center {
+  scale: 0.86;
+  transform-origin: top center;
+}
+[data-ui-scale="LARGE"] .hud-onboarding-card,
+[data-ui-scale="LARGE"] .hud-notification-center {
+  scale: 1.08;
+  transform-origin: top center;
+}
+
+[data-ui-scale="COMPACT"] .hud-country-notification-stack,
+[data-ui-scale="COMPACT"] .hud-drawer-wrapper {
+  scale: 0.88;
+  transform-origin: top left;
+}
+[data-ui-scale="LARGE"] .hud-country-notification-stack,
+[data-ui-scale="LARGE"] .hud-drawer-wrapper {
+  scale: 1.06;
+  transform-origin: top left;
 }
 
 @media (min-width: 901px) {

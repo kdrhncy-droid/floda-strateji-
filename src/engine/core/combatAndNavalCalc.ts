@@ -4,6 +4,7 @@ import {
   getArmyGenerationInfo,
   getNationModernizedTier,
 } from "../../data/world2026Data";
+import { getScenarioStartYear } from "../../data/scenarioRegistry";
 import {
   ActiveWar,
   GameModeId,
@@ -25,6 +26,7 @@ import { computeWeightedProvinceTechMultiplier } from "./separateArmiesHelpers";
 import { computeAdvancedBuildingsCombatDelta } from "./techBuildingsCalc";
 import { computeExtendedLegacyBonuses } from "../civilizationLegacyExtended";
 import { computeCapitalDefenseBonuses } from "../capitalRelocationEngine";
+import { UNIT_EQUIPMENT_MODULE_BY_ID } from "../../data/unitEquipmentCatalog";
 
 export function resolveSeaRegionName(coords: [number, number]): string {
   const [lon, lat] = coords;
@@ -223,6 +225,31 @@ export function computeCombatStrength(
       medicShare * (isDefender ? 0.2 : 0.12) +
       commandoShare * (isCommandoTerrain ? 0.48 : !isDefender ? 0.36 : 0.24) +
       airDefShare * (isDefender ? 0.54 : 0.26);
+
+    // Custom Unit Designer equipment quality modifier (+0%..+32%) weighted by Infantry vs Tank/Armor share
+    const templates = nation?.unitTemplates;
+    if (Array.isArray(templates) && templates.length > 0) {
+      const pickTemplateScore = (cat: 'infantry' | 'tank'): number => {
+        const tpl =
+          templates.find((t) => t.category === cat && t.isDefault) ||
+          templates.find((t) => t.category === cat);
+        if (!tpl) return 0;
+        let statDelta = 0;
+        for (const modId of Object.values(tpl.slots || {})) {
+          const mod = UNIT_EQUIPMENT_MODULE_BY_ID[modId];
+          if (!mod) continue;
+          statDelta += isDefender
+            ? (mod.statMods.defense || 0) + (mod.statMods.armor || 0) * 0.4
+            : (mod.statMods.attack || 0) + (mod.statMods.armor || 0) * 0.25;
+        }
+        const denom = cat === 'tank' ? 32 : 16;
+        return Math.max(0, Math.min(0.32, (statDelta / denom) * 0.16));
+      };
+      const infScore = pickTemplateScore('infantry');
+      const tankScore = pickTemplateScore('tank');
+      const tankWeight = Math.min(1, armorShare + heavyCavShare * 0.5);
+      mult += infScore * (1 - tankWeight) + tankScore * tankWeight;
+    }
   }
 
   if (isDefender) {
@@ -549,18 +576,7 @@ export function formatGameDate(
   modeId?: string,
   hour?: number
 ): string {
-  const startYear =
-    modeId === 'EMPIRES_1440'
-      ? 1440
-      : modeId === 'EMPIRES_1512'
-      ? 1512
-      : modeId === 'EMPIRES_1683'
-      ? 1683
-      : modeId === 'SICK_MAN_1876'
-      ? 1876
-      : modeId === 'WW2_1934'
-      ? 1934
-      : 2026;
+  const startYear = modeId ? getScenarioStartYear(modeId) : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const start = new Date(Date.UTC(startYear, 0, 1));
   start.setUTCDate(start.getUTCDate() + safeTick);

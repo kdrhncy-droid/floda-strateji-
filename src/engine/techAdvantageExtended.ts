@@ -5,7 +5,8 @@ export type ExtendedTechAdvantageId =
   | 'ARMY_LOGISTICS_UPKEEP'
   | 'CONSTRUCTION_CAPACITY'
   | 'RESEARCH_ACCELERATION'
-  | 'MAX_CONSTRUCTION_OFFICE_LEVEL';
+  | 'MAX_CONSTRUCTION_OFFICE_LEVEL'
+  | 'OIL_STORAGE_LOGISTICS';
 
 /**
  * 5 additional Civilization Advantages (Economy, Military, Administration, Science)
@@ -67,6 +68,17 @@ export const EXTENDED_TECH_ADVANTAGES: TechAdvantageDefinition[] = [
       'Ulusal laboratuvarları ve akademi burslarını destekleyerek teknoloji araştırma hızını hızlandırır ve aylık Medeniyet Mirasına kalıcı katkı sağlar.',
     iconKey: 'sparkles',
   },
+  {
+    id: 'OIL_STORAGE_LOGISTICS',
+    name: 'Petrol Depolama ve Lojistiği',
+    shortLabel: 'Petrol Deposu',
+    category: 'ECONOMY',
+    maxTier: 5,
+    perTierSummary: '+%15..85 Petrol Kapasitesi · +40 Depo/Kademe',
+    description:
+      'Ulusal akaryakıt tanklarını, boru hatlarını ve lojistik depoları modernize ederek maksimum petrol saklama kapasitesini kalıcı olarak artırır.',
+    iconKey: 'truck',
+  },
 ];
 
 export interface ExtendedTechAdvantageBonuses {
@@ -79,6 +91,8 @@ export interface ExtendedTechAdvantageBonuses {
   adminGovernanceMult: number;
   researchSpeedMult: number;
   monthlyLegacyBonus: number;
+  oilCapacityFlatBonus: number;
+  oilCapacityPctBonus: number;
   extendedSpentTiers: number;
 }
 
@@ -100,6 +114,8 @@ export function computeExtendedTechAdvantageBonuses(
   const sitesTier = readAdvTier(nation, 'CONSTRUCTION_CAPACITY', 5);
   const officeMaxTier = readAdvTier(nation, 'MAX_CONSTRUCTION_OFFICE_LEVEL', 5);
   const researchTier = readAdvTier(nation, 'RESEARCH_ACCELERATION', 5);
+  const oilTier = readAdvTier(nation, 'OIL_STORAGE_LOGISTICS', 5);
+  const oilPctMap = [0, 0.15, 0.3, 0.45, 0.65, 0.85];
 
   return {
     energyOutputMult: Number((1 + energyTier * 0.08).toFixed(3)),
@@ -111,7 +127,9 @@ export function computeExtendedTechAdvantageBonuses(
     adminGovernanceMult: Number(Math.max(0.84, 1 - sitesTier * 0.04).toFixed(3)),
     researchSpeedMult: Number((1 + researchTier * 0.05).toFixed(3)),
     monthlyLegacyBonus: Number((researchTier * 0.4).toFixed(2)),
-    extendedSpentTiers: energyTier + upkeepTier + sitesTier + officeMaxTier + researchTier,
+    oilCapacityFlatBonus: oilTier * 40,
+    oilCapacityPctBonus: oilPctMap[oilTier] ?? 0,
+    extendedSpentTiers: energyTier + upkeepTier + sitesTier + officeMaxTier + researchTier + oilTier,
   };
 }
 
@@ -125,6 +143,7 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     CONSTRUCTION_CAPACITY: 58,
     MAX_CONSTRUCTION_OFFICE_LEVEL: 48,
     RESEARCH_ACCELERATION: 66,
+    OIL_STORAGE_LOGISTICS: 72,
   },
   MERCHANT: {
     ENERGY_GRID_MASTERY: 86,
@@ -132,6 +151,7 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     MAX_CONSTRUCTION_OFFICE_LEVEL: 64,
     RESEARCH_ACCELERATION: 82,
     ARMY_LOGISTICS_UPKEEP: 56,
+    OIL_STORAGE_LOGISTICS: 76,
   },
   DEFENDER: {
     ENERGY_GRID_MASTERY: 82,
@@ -139,6 +159,7 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     CONSTRUCTION_CAPACITY: 74,
     MAX_CONSTRUCTION_OFFICE_LEVEL: 56,
     RESEARCH_ACCELERATION: 72,
+    OIL_STORAGE_LOGISTICS: 66,
   },
   REVANCHIST: {
     ARMY_LOGISTICS_UPKEEP: 94,
@@ -146,5 +167,6 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     ENERGY_GRID_MASTERY: 60,
     CONSTRUCTION_CAPACITY: 56,
     MAX_CONSTRUCTION_OFFICE_LEVEL: 46,
+    OIL_STORAGE_LOGISTICS: 70,
   },
 };

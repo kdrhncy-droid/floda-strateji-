@@ -70,7 +70,14 @@ export function finalizeScenarioRelationAlliances(
   relations: Record<string, DiplomaticRelation>,
   modeId: GameModeId
 ): Record<string, DiplomaticRelation> {
-  if (modeId === 'WW2_1934') {
+  if (
+    modeId === 'WW2_1934' ||
+    modeId === 'VICTORIA_1836' ||
+    modeId === 'GREAT_WAR_1914' ||
+    modeId === 'WW2_1939' ||
+    modeId === 'COLD_WAR_1950' ||
+    modeId === 'POST_SOVIET_1991'
+  ) {
     return relations;
   }
 

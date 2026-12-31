@@ -393,21 +393,22 @@ export const ScenarioNationMapSelector: React.FC<
       ctx.stroke();
     }
 
-    // Highlight selected nation with bold gold border
+    // Highlight selected nation with bold sovereign gold border + dark ink halo
     if (selectedGeoms.length > 0) {
       ctx.beginPath();
       for (const geom of selectedGeoms) {
         for (const ring of geom.rings) {
           const pts = ring.points;
           ctx.moveTo(pts[0][0], pts[0][1]);
-          for (let i = 1; i < pts.length; i++) {
-            ctx.lineTo(pts[i][0], pts[i][1]);
-          }
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
           ctx.closePath();
         }
       }
+      ctx.lineWidth = 3.8 / zoom;
+      ctx.strokeStyle = 'rgba(18, 12, 5, 0.92)';
+      ctx.stroke();
       ctx.lineWidth = 2.2 / zoom;
-      ctx.strokeStyle = '#fff3c4';
+      ctx.strokeStyle = '#FDE047';
       ctx.stroke();
     }
 

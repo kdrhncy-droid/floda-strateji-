@@ -5,10 +5,20 @@ import { transformBundleTo1512Scenario } from '../scenario1512Builder';
 import { transformBundleTo1683Scenario } from '../scenario1683Builder';
 import { transformBundleTo1876Scenario } from '../scenario1876Builder';
 import { transformBundleTo1934Scenario } from '../scenario1934Builder';
+import {
+  transformBundleTo1836Scenario,
+  transformBundleTo1914Scenario,
+  transformBundleTo1939Scenario,
+} from '../scenarioModernErasBuilder';
+import {
+  transformBundleTo1950Scenario,
+  transformBundleTo1991Scenario,
+} from '../scenarioColdWarBuilder';
 import { ensureAllNationsHaveRulers } from '../dynastyAndSuccessionEngine';
 import { normalizeInitialScenarioDiplomacy } from '../diplomaticRealismEngine';
 import { assignHistoricalReligionsAndIdeologies } from '../../data/religionAndCultureData';
 import { assignStartingCoastalShipyards } from './coastalGeography';
+import { assignStartingMilitaryFactories } from '../militaryFactoryEconomy';
 import { applyScenarioColonizationFrontiers } from '../colonizationEngine';
 import {
   finalizeScenarioRelationAlliances,
@@ -32,7 +42,7 @@ const DEFAULT_2026_PIPELINE: ScenarioPipelineEntry = {
 
 /**
  * Data-driven scenario finalization registry.
- * Adding a new historical scenario (e.g. 1683, 1815, 1914, Cold War) only requires
+ * Adding a new historical scenario (e.g. 1683, 1836, 1914, 1939, Cold War, 1991) only requires
  * registering a single entry here without branching inside worldBuilder.ts.
  */
 export const SCENARIO_PIPELINE_REGISTRY: Partial<
@@ -53,15 +63,40 @@ export const SCENARIO_PIPELINE_REGISTRY: Partial<
     rulerSeed: 1683,
     religionMode: 'EMPIRES_1683',
   },
+  VICTORIA_1836: {
+    transform: transformBundleTo1836Scenario,
+    rulerSeed: 1836,
+    religionMode: 'SICK_MAN_1876',
+  },
   SICK_MAN_1876: {
     transform: transformBundleTo1876Scenario,
     rulerSeed: 1876,
+    religionMode: 'SICK_MAN_1876',
+  },
+  GREAT_WAR_1914: {
+    transform: transformBundleTo1914Scenario,
+    rulerSeed: 1914,
     religionMode: 'SICK_MAN_1876',
   },
   WW2_1934: {
     transform: transformBundleTo1934Scenario,
     rulerSeed: 1934,
     religionMode: 'WW2_1934',
+  },
+  WW2_1939: {
+    transform: transformBundleTo1939Scenario,
+    rulerSeed: 1939,
+    religionMode: 'WW2_1934',
+  },
+  COLD_WAR_1950: {
+    transform: transformBundleTo1950Scenario,
+    rulerSeed: 1950,
+    religionMode: 'COLD_WAR_1950',
+  },
+  POST_SOVIET_1991: {
+    transform: transformBundleTo1991Scenario,
+    rulerSeed: 1991,
+    religionMode: 'POST_SOVIET_1991',
   },
 };
 
@@ -110,6 +145,7 @@ export function finalizeWorldForScenario(
     transformed.territories
   );
   assignStartingCoastalShipyards(nationsWithRulers, transformed.territories);
+  assignStartingMilitaryFactories(nationsWithRulers, transformed.territories);
 
   const preparedRelations = prepareScenarioStartingRelations(transformed.relations, modeId);
   const normalizedRelations = softenStartingRelations(

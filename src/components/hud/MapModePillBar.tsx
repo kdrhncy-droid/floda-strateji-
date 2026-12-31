@@ -27,6 +27,8 @@ import {
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
 import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
 import { MapModeLegendCard } from './MapModeLegendCard';
+import { resolveBulkPresetsForNation } from '../../engine/customRecruitmentEngine';
+import { useGameStore } from '../../store/useGameStore';
 
 export type MapMacroMode =
   | 'NONE'
@@ -281,42 +283,58 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                   })}
                 </div>
 
-                {/* One-Click Batch Recruitment Buttons */}
+                {/* One-Click Batch Recruitment Buttons (Custom Template + Multi-Resource Aware) */}
                 {onBatchRecruitUnits && (
                   <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#caa15a]/25">
-                    <button
-                      type="button"
-                      data-testid="macro-batch-recruit-border"
-                      onClick={() =>
-                        onBatchRecruitUnits('BORDER', macroRecruitUnitMode, undefined, 1)
-                      }
-                      className="px-2 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#f3ead7] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
-                    >
-                      <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                      <span>Sınırlara Toplu</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="macro-batch-recruit-barracks"
-                      onClick={() =>
-                        onBatchRecruitUnits('BARRACKS', macroRecruitUnitMode, undefined, 1)
-                      }
-                      className="px-2 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d7b068] hover:to-[#ecc77e] text-[#14100c] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1 shadow"
-                    >
-                      <AoH3GlyphSvg name="fortress" className="w-3 h-3 shrink-0" />
-                      <span>Kışlalara Toplu</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="macro-batch-recruit-all"
-                      onClick={() =>
-                        onBatchRecruitUnits('ALL', macroRecruitUnitMode, undefined, 1)
-                      }
-                      className="px-2 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#e0b86e] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
-                    >
-                      <AoH3GlyphSvg name="globe" className="w-3 h-3 shrink-0" />
-                      <span>Tüm Ülkeye</span>
-                    </button>
+                    {(
+                      [
+                        { scope: 'BORDER' as const, label: 'Sınırlara Toplu', glyph: 'shield' as const, testId: 'macro-batch-recruit-border', accent: false },
+                        { scope: 'BARRACKS' as const, label: 'Kışlalara Toplu', glyph: 'fortress' as const, testId: 'macro-batch-recruit-barracks', accent: true },
+                        { scope: 'ALL' as const, label: 'Tüm Ülkeye', glyph: 'globe' as const, testId: 'macro-batch-recruit-all', accent: false },
+                      ] as const
+                    ).map((btn) => (
+                      <button
+                        key={btn.testId}
+                        type="button"
+                        data-testid={btn.testId}
+                        onClick={() => {
+                          if (playerNation) {
+                            const presets = resolveBulkPresetsForNation(playerNation, gameMode);
+                            const targetCat =
+                              macroRecruitUnitMode === 'armor'
+                                ? 'tank'
+                                : macroRecruitUnitMode === 'infantry'
+                                ? 'infantry'
+                                : 'mixed';
+                            const picked = presets.find((p) => p.category === targetCat) || presets[0];
+                            if (picked && Object.keys(picked.templateCountsPerCity).length > 0) {
+                              useGameStore.getState().recruitBatchTemplates({
+                                templateCounts: picked.templateCountsPerCity,
+                                scope: btn.scope,
+                                capToAffordable: true,
+                              });
+                              return;
+                            }
+                          }
+                          onBatchRecruitUnits(
+                            btn.testId === 'macro-batch-recruit-barracks' ? 'BARRACKS' : btn.scope,
+                            macroRecruitUnitMode,
+                            undefined,
+                            1
+                          );
+                        }}
+                        className={`px-2 py-1.5 rounded-lg text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1 ${
+                          btn.accent
+                            ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d7b068] hover:to-[#ecc77e] text-[#14100c] shadow'
+                            : btn.testId === 'macro-batch-recruit-all'
+                            ? 'bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#e0b86e]'
+                            : 'bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#f3ead7]'
+                        }`}
+                      >
+                        <AoH3GlyphSvg name={btn.glyph} className={`w-3 h-3 shrink-0 ${btn.accent ? '' : 'text-[#e0b86e]'}`} />
+                        <span>{btn.label}</span>
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>

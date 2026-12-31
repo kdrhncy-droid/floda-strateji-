@@ -13,7 +13,11 @@ function isMechanizedArmorEraPure(gameMode: GameModeId, tier: number): boolean {
   ) {
     return safeTier >= 6;
   }
-  if (gameMode === 'SICK_MAN_1876') {
+  if (
+    gameMode === 'VICTORIA_1836' ||
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'GREAT_WAR_1914'
+  ) {
     return safeTier >= 5;
   }
   return true;

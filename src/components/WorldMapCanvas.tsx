@@ -2,7 +2,9 @@ import { resolveMapGeometry } from '../map/resolveMapGeometry';
 import { GeoProjection } from 'd3-geo';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { stabilizeVisibleTerritorySet } from '../engine/fogOfWarEngine';
-import { getMapLabelScaleMultiplier } from '../engine/gameSettings';
+import { getBorderThicknessMultiplier, getMapLabelScaleMultiplier } from '../engine/gameSettings';
+import { useAdaptiveGraphicsQuality } from '../map/useAdaptiveGraphicsQuality';
+import { maybePlaySpatialBattleSound } from '../map/spatialBattleSoundTrigger';
 import {
   collectWartimeFrameCache, computeEffectiveMapDpr, computeMapAnimationFrameIntervalMs,
   PULSE_LABEL_REFRESH_INTERVAL_MS,
@@ -88,6 +90,7 @@ import { performanceTelemetry } from '../utils/performanceTelemetry';
 import { AoH3Minimap } from './hud/AoH3Minimap';
 import { MapOrderHints } from './hud/MapOrderHints';
 
+import { renderSelectedNationGoldBorderPass } from '../map/selectedNationGoldBorder';
 import type { WorldMapCanvasProps } from './WorldMapCanvasProps';
 
 const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
@@ -118,11 +121,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   mapLabelScale = 'NORMAL',
   mapZoomVisibility,
   borderThickness = 'NORMAL',
-  graphicsQuality = 'HIGH',
+  graphicsQuality: userGraphicsQuality = 'HIGH',
+  autoQualityBalanceEnabled = true, spatialCombatAudioEnabled = true,
   smoothArmyAnimations = true,
   seasonalSnowEnabled = true,
   borderGlowEnabled = true,
-  oceanSunGlintEnabled = true, map25DSoldiersEnabled = true, map25DCapitalsEnabled = true,
+  oceanSunGlintEnabled = true, map25DSoldiersEnabled = true, map25DCapitalsEnabled = true, fortificationChainsEnabled = true, highlightPlayerGoldBorder = false,
   fogOfWarEnabled = true,
   speed = 1,
   tick = 0,
@@ -152,6 +156,10 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   onDisembarkFromSea,
   onCancelArmyOrder,
 }) => {
+  const { effectiveQuality: graphicsQuality, recordFrameDraw } = useAdaptiveGraphicsQuality(
+    userGraphicsQuality,
+    autoQualityBalanceEnabled
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<MapGeometryCache | null>(null);
@@ -905,7 +913,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             labelThresholdsOverride: labelThresholds,
           });
         }
-        if (!timelapseMode) renderFortificationChainLayer({ ctx, width, height, transform: wt, territories, wars, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds, minFortZoom: frameArmyThresholds.playerArmyMinZoom });
+        if (highlightPlayerGoldBorder && !timelapseMode) renderSelectedNationGoldBorderPass({ ctx, transform: wt, nationId: playerNationId, classifiedBorders, territories, borderThicknessMultiplier: getBorderThicknessMultiplier(borderThickness) });
+        if (!timelapseMode && fortificationChainsEnabled) renderFortificationChainLayer({ ctx, width, height, transform: wt, territories, wars, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds, minFortZoom: frameArmyThresholds.playerArmyMinZoom });
         renderArmyMovementsLayer({ ctx, transform: wt, territories, nations, relations, wars, seaArmies, movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds, minArmyZoom: frameArmyThresholds.playerArmyMinZoom, interpolatedProgress, animPhaseOverride, theaterContext, classifiedBorders, gameMode: gameMode || 'EMPIRES_1440', nowMs: frameNowMs, speed, smoothArmyAnimations, show25DSoldiers: map25DSoldiersEnabled && !timelapseMode, onAssetReady: () => setViewportRevision((v) => v + 1) });
         renderSeaArmiesLayer({
           ctx, width, height, transform: wt, seaArmies, territories, nations, relations,
@@ -1011,8 +1020,13 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           speed, isMobileViewport, graphicsQuality, hasSmoothMarch, stillPulsing, hasActiveCombatVfx, hasActiveSnowfall,
         });
         if (!document.hidden && ts - lastDrawTs >= minFrameIntervalMs) {
+          const elapsedMs = ts - lastDrawTs;
           lastDrawTs = ts;
+          const drawStart = performance.now();
           drawCompositeFrame(transformRef.current, isInteractingRef.current, ts, stillPulsing);
+          const drawEnd = performance.now();
+          recordFrameDraw(drawEnd - drawStart, elapsedMs, drawEnd);
+          if (hasActiveCombatVfx) maybePlaySpatialBattleSound({ enabled: spatialCombatAudioEnabled, speed, battles, navalBattles, territories, width, height, transform: transformRef.current, project: projection, wrapOffsets: getVisibleWorldWrapOffsets(transformRef.current, width, width, height, 40) });
         }
         if (hasSmoothMarch || stillPulsing || hasActiveCombatVfx || hasActiveSnowfall || hasIdle25DSoldiers) {
           rafId = window.requestAnimationFrame(step);
@@ -1031,6 +1045,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     features,
     fogOfWarEnabled,
     graphicsQuality,
+    recordFrameDraw,
     mapLabelDensity,
     mapLabelScale,
     mapZoomVisibility,
@@ -1043,7 +1058,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     seaArmies,
     navalFleets,
     navalBattles,
-    oceanSunGlintEnabled, map25DSoldiersEnabled, map25DCapitalsEnabled,
+    oceanSunGlintEnabled, map25DSoldiersEnabled, map25DCapitalsEnabled, fortificationChainsEnabled, highlightPlayerGoldBorder, spatialCombatAudioEnabled,
     seasonalSnowEnabled,
     selectedArmyStackId,
     selectedMovementId,

@@ -1,32 +1,37 @@
-import React, { useMemo, useState } from 'react';
-import { BookmarkPlus, Check, Edit3, Globe2, MapPin, Minus, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import type { GameModeId, Nation, Territory, UnitType } from '../../../types/game';
-import type { BatchCustomUnitCounts, BatchRecruitScope, BatchRecruitUnitMode } from '../../../engine/empireAndArmyActions';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BookmarkPlus,
+  Check,
+  Edit3,
+  Globe2,
+  MapPin,
+  Minus,
+  Play,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
+import type { GameModeId, Nation, Territory } from '../../../types/game';
 import {
   ArmyTemplate,
   STARTER_ARMY_TEMPLATES,
-  computeArmyTemplateSummary,
-  createArmyTemplate,
+  createCustomArmyTemplate,
+  resolveArmyTemplateToCustomCounts,
 } from '../../../engine/armyTemplates';
+import {
+  computeBatchTemplatePlan,
+  getActiveLandTemplatesForNation,
+} from '../../../engine/customRecruitmentEngine';
+import { resolveUnitTemplateStats } from '../../../engine/unitTemplates';
 import {
   loadSavedArmyTemplates,
   saveArmyTemplates,
 } from '../../../services/armyTemplateStorage';
+import { useGameStore } from '../../../store/useGameStore';
 import { cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
-import { UnitEraArtworkThumb } from '../UnitEraArtworkThumb';
-import { computeRecruitEquipmentCost } from '../../../engine/industrialEquipmentEngine';
-import type { NationIndustrialEquipmentProfile } from '../../../engine/industrialEquipmentEngine';
-
-export interface BulkRecruitUnitOption {
-  unitType: UnitType;
-  title: string;
-  shortName: string;
-  atk: number;
-  def: number;
-  baseGold: number;
-  baseDays: number;
-}
+import { UnitVisualPaintingThumb } from '../../modals/unitDesigner/UnitVisualPaintingThumb';
 
 export interface BulkRecruitAndTemplatesPanelProps {
   mode: 'BULK' | 'TEMPLATES';
@@ -35,42 +40,40 @@ export interface BulkRecruitAndTemplatesPanelProps {
   activeRecruitCity: Territory;
   ownedProvinces: Territory[];
   setRecruitCityId: (id: string) => void;
-  unitOptions: BulkRecruitUnitOption[];
-  onRecruitUnit: (
-    territoryId: string,
-    unitType: UnitType,
-    amount: number,
-    goldCost: number
-  ) => void;
-  onBatchRecruitUnits?: (
-    scope: BatchRecruitScope,
-    unitMode?: BatchRecruitUnitMode,
-    territoryId?: string,
-    roundsPerCity?: number,
-    spawnTerritoryId?: string,
-    customUnitCounts?: BatchCustomUnitCounts
-  ) => void;
   onSwitchToBulkMode: () => void;
   nationalSupply?: { activeTroops: number; totalCapacity: number } | null;
-  equipmentProfile?: NationIndustrialEquipmentProfile;
 }
 
-export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanelProps> = ({
+function fmtShort(val: number): string {
+  if (val >= 10000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}B`;
+  return Math.round(val).toLocaleString('tr-TR');
+}
+
+export const BulkRecruitAndTemplatesPanel: React.FC<
+  BulkRecruitAndTemplatesPanelProps
+> = ({
   mode,
   playerNation,
   gameMode,
   activeRecruitCity,
   ownedProvinces,
   setRecruitCityId,
-  unitOptions,
-  onRecruitUnit,
-  onBatchRecruitUnits,
   onSwitchToBulkMode,
   nationalSupply,
-  equipmentProfile,
 }) => {
-  const [counts, setCounts] = useState<Partial<Record<UnitType, number>>>({
-    infantry: 3,
+  const territories = useGameStore((s) => s.territories);
+  const relations = useGameStore((s) => s.relations);
+  const wars = useGameStore((s) => s.wars);
+  const recruitBatchTemplates = useGameStore((s) => s.recruitBatchTemplates);
+
+  const activeTemplates = useMemo(
+    () => getActiveLandTemplatesForNation(playerNation, gameMode),
+    [playerNation, gameMode]
+  );
+
+  const [templateCounts, setTemplateCounts] = useState<Record<string, number>>(() => {
+    const firstId = activeTemplates[0]?.id;
+    return firstId ? { [firstId]: 3 } : {};
   });
   const [allCitiesParallel, setAllCitiesParallel] = useState<boolean>(true);
   const [savedTemplates, setSavedTemplates] = useState<ArmyTemplate[]>(() =>
@@ -79,90 +82,78 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
   const [templateName, setTemplateName] = useState<string>('');
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
-  const canParallelRally = Boolean(onBatchRecruitUnits) && ownedProvinces.length > 1;
+  // Clean deleted template IDs if templates change in Unit Designer
+  useEffect(() => {
+    const validIds = new Set(activeTemplates.map((t) => t.id));
+    setTemplateCounts((prev) => {
+      const next: Record<string, number> = {};
+      let changed = false;
+      for (const [id, cnt] of Object.entries(prev)) {
+        if (validIds.has(id) && cnt > 0) next[id] = cnt;
+        else changed = true;
+      }
+      if (Object.keys(next).length === 0 && activeTemplates[0]) {
+        next[activeTemplates[0].id] = 2;
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [activeTemplates]);
+
+  const canParallelRally = ownedProvinces.length > 1;
   const useParallelRally = canParallelRally && allCitiesParallel;
 
-  const adjustCount = (unitType: UnitType, delta: number) => {
+  const adjustCount = (templateId: string, delta: number) => {
     sound.playClick();
-    setCounts((prev) => {
-      const next = Math.max(0, Math.min(50, (prev[unitType] || 0) + delta));
+    setTemplateCounts((prev) => {
+      const next = Math.max(0, Math.min(50, (prev[templateId] || 0) + delta));
       const updated = { ...prev };
-      if (next <= 0) delete updated[unitType];
-      else updated[unitType] = next;
+      if (next <= 0) delete updated[templateId];
+      else updated[templateId] = next;
       return updated;
     });
   };
 
-  const bulkSummary = useMemo(
+  const bulkPlan = useMemo(
     () =>
-      computeArmyTemplateSummary({
-        counts,
+      computeBatchTemplatePlan({
+        templateCounts,
         nation: playerNation,
         territory: activeRecruitCity,
+        territories,
+        relations,
+        wars,
         gameMode,
       }),
-    [counts, playerNation, activeRecruitCity, gameMode]
+    [templateCounts, playerNation, activeRecruitCity, territories, relations, wars, gameMode]
   );
 
-  const canAffordBulk =
-    bulkSummary.totalRegiments > 0 &&
-    playerNation.treasury >= bulkSummary.totalGold &&
-    playerNation.manpower >= bulkSummary.totalTroops;
-
-  const bulkEquipment = useMemo(
-    () =>
-      bulkSummary.entries.reduce(
-        (acc, entry) => {
-          const cost = computeRecruitEquipmentCost(entry.unitType, entry.troops);
-          return { light: acc.light + cost.light, heavy: acc.heavy + cost.heavy };
-        },
-        { light: 0, heavy: 0 }
-      ),
-    [bulkSummary.entries]
-  );
-  const projectedSupplyLoad = nationalSupply
-    ? nationalSupply.activeTroops + bulkSummary.totalTroops
-    : null;
   const projectedSupplyOverage = nationalSupply
-    ? Math.max(0, projectedSupplyLoad! - nationalSupply.totalCapacity)
-    : 0;
-  const equipmentShortfall = equipmentProfile
-    ? Math.max(0, bulkEquipment.light - equipmentProfile.currentLight) +
-      Math.max(0, bulkEquipment.heavy - equipmentProfile.currentHeavy)
+    ? Math.max(0, nationalSupply.activeTroops + bulkPlan.totalTroops - nationalSupply.totalCapacity)
     : 0;
 
-  const deployCountsToCity = (targetCounts: Partial<Record<UnitType, number>>) => {
-    const summary = computeArmyTemplateSummary({
-      counts: targetCounts,
-      nation: playerNation,
-      territory: activeRecruitCity,
-      gameMode,
-    });
-    if (summary.entries.length === 0) return;
+  const deployTemplateCounts = (
+    targetCounts: Record<string, number>,
+    capToAffordable = false
+  ) => {
     sound.playClick();
-    if (useParallelRally && onBatchRecruitUnits) {
-      const customCounts: BatchCustomUnitCounts = {};
-      for (const entry of summary.entries) {
-        customCounts[entry.unitType] = (customCounts[entry.unitType] || 0) + entry.troops;
-      }
-      onBatchRecruitUnits(
-        'ALL',
-        'MIXED',
-        activeRecruitCity.id,
-        1,
-        activeRecruitCity.id,
-        customCounts
-      );
-      return;
-    }
-    for (const entry of summary.entries) {
-      onRecruitUnit(activeRecruitCity.id, entry.unitType, entry.troops, entry.goldCost);
-    }
+    recruitBatchTemplates({
+      templateCounts: targetCounts,
+      scope: useParallelRally ? 'ALL' : 'SINGLE_CITY',
+      targetTerritoryId: activeRecruitCity.id,
+      spawnTerritoryId: useParallelRally ? activeRecruitCity.id : undefined,
+      capToAffordable,
+    });
   };
 
   const handleSaveTemplate = () => {
     const fallbackName = `Ordu Şablonu ${savedTemplates.length + 1}`;
-    const created = createArmyTemplate(templateName.trim() || fallbackName, counts);
+    const created = createCustomArmyTemplate({
+      name: templateName.trim() || fallbackName,
+      templateCounts,
+      nation: playerNation,
+      gameMode,
+    });
     if (!created) return;
     sound.playClick();
     const updated = [created, ...savedTemplates];
@@ -182,11 +173,12 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
 
   const handleLoadIntoBuilder = (tpl: ArmyTemplate) => {
     sound.playClick();
-    setCounts({ ...tpl.counts });
+    const resolved = resolveArmyTemplateToCustomCounts(tpl, playerNation, gameMode);
+    setTemplateCounts(resolved);
     onSwitchToBulkMode();
   };
 
-  const allTemplates = useMemo(
+  const allArmyTemplates = useMemo(
     () => [...savedTemplates, ...STARTER_ARMY_TEMPLATES],
     [savedTemplates]
   );
@@ -205,7 +197,7 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
           aria-label="Şablon çıkış eyaleti"
           value={activeRecruitCity.id}
           onChange={(e) => setRecruitCityId(e.target.value)}
-          className="max-w-[145px] px-2 py-1 rounded-lg bg-[#1d1711] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#f3ead7]"
+          className="max-w-[145px] min-h-[32px] px-2 py-1 rounded-lg bg-[#1d1711] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#f3ead7]"
         >
           {ownedProvinces.map((p) => (
             <option key={p.id} value={p.id}>
@@ -222,7 +214,7 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
             sound.playClick();
             setAllCitiesParallel((v) => !v);
           }}
-          className={`w-full px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center justify-between gap-2 cursor-pointer ${
+          className={`w-full min-h-[32px] px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center justify-between gap-2 cursor-pointer ${
             allCitiesParallel
               ? 'bg-[#caa15a]/15 border-[#e0b86e]/55 text-[#f3d47c]'
               : 'bg-[#17120d] border-[#caa15a]/25 text-[#c5b79e]'
@@ -246,59 +238,66 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
 
   if (mode === 'TEMPLATES') {
     return (
-      <div data-testid="army-templates-panel" className="space-y-2">
+      <div data-testid="army-templates-panel" className="space-y-2.5">
         {rallyBanner}
 
-        <div className="space-y-2">
-          {allTemplates.map((tpl) => {
-            const summary = computeArmyTemplateSummary({
-              counts: tpl.counts,
+        <div className="space-y-2.5">
+          {allArmyTemplates.map((armyTpl) => {
+            const resolvedCounts = resolveArmyTemplateToCustomCounts(
+              armyTpl,
+              playerNation,
+              gameMode
+            );
+            const plan = computeBatchTemplatePlan({
+              templateCounts: resolvedCounts,
               nation: playerNation,
               territory: activeRecruitCity,
+              territories,
+              relations,
+              wars,
               gameMode,
             });
-            const affordable =
-              summary.totalRegiments > 0 &&
-              playerNation.treasury >= summary.totalGold &&
-              playerNation.manpower >= summary.totalTroops;
+            const affordable = plan.canAffordAll;
 
             return (
               <div
-                key={tpl.id}
-                data-testid={`army-template-card-${tpl.id}`}
-                className="rounded-xl bg-[#17120d] border border-[#caa15a]/35 p-2.5 space-y-2"
+                key={armyTpl.id}
+                data-testid={`army-template-card-${armyTpl.id}`}
+                className={`rounded-2xl bg-[#17120d] border p-2.5 space-y-2 shadow-lg ${
+                  affordable ? 'border-[#caa15a]/40' : 'border-rose-500/45'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-display text-xs font-bold text-[#faf2e0] truncate">
-                        {tpl.name}
+                      <span className="font-display text-xs font-extrabold text-[#faf2e0] truncate">
+                        {armyTpl.name}
                       </span>
-                      {tpl.isStarter && (
+                      {armyTpl.isStarter && (
                         <span className="px-1.5 py-[1px] rounded bg-[#caa15a]/15 border border-[#caa15a]/30 text-[9px] font-bold text-[#e0b86e]">
                           Hazır
                         </span>
                       )}
                     </div>
                     <div className="text-[10px] font-mono-num text-[#b8a98e]">
-                      {formatTroopsShort(summary.totalTroops)} Asker · {summary.totalGold.toLocaleString('tr-TR')} Altın · {useParallelRally ? 'Paralel' : `${summary.maxDays}g`}
+                      {formatTroopsShort(plan.totalTroops)} Asker · {useParallelRally ? 'Paralel' : `${plan.maxDays}g`}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleLoadIntoBuilder(tpl)}
+                      onClick={() => handleLoadIntoBuilder(armyTpl)}
                       title="Toplu basım düzenleyicide aç"
-                      className="p-1.5 rounded-lg bg-[#221b13] hover:bg-[#302519] border border-[#caa15a]/35 text-[#e6c580] cursor-pointer"
+                      className="min-w-[34px] min-h-[34px] rounded-lg bg-[#221b13] hover:bg-[#302519] border border-[#caa15a]/35 text-[#e6c580] flex items-center justify-center cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
-                    {!tpl.isStarter && (
+                    {!armyTpl.isStarter && (
                       <button
                         type="button"
-                        aria-label={`${tpl.name} şablonunu sil`}
-                        onClick={() => handleDeleteTemplate(tpl.id)}
-                        className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 cursor-pointer"
+                        aria-label={`${armyTpl.name} şablonunu sil`}
+                        onClick={() => handleDeleteTemplate(armyTpl.id)}
+                        className="min-w-[34px] min-h-[34px] rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -306,29 +305,66 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1">
-                  {summary.entries.map((e) => (
-                    <span
-                      key={e.unitType}
-                      className="px-1.5 py-0.5 rounded-md bg-[#0f0c08] border border-[#caa15a]/25 text-[10px] text-[#e8dcc2] font-mono-num"
+                {/* Custom Units Composition Badges with Oil-Painting Artwork */}
+                <div className="flex flex-wrap gap-1.5">
+                  {plan.entries.map((entry) => (
+                    <div
+                      key={entry.template.id}
+                      className="flex items-center gap-1.5 pr-2 pl-1 py-1 rounded-lg bg-[#100d09] border border-[#caa15a]/30 max-w-full"
                     >
-                      {e.regiments}× {e.label}
-                    </span>
+                      <UnitVisualPaintingThumb
+                        visualId={entry.template.iconKey}
+                        category={entry.template.category}
+                        gameMode={gameMode}
+                        alt={entry.template.name}
+                        className="w-6 h-6 rounded-md"
+                      />
+                      <span className="text-[10px] font-bold text-[#faf2e0] truncate">
+                        {entry.batches}× {entry.template.name}
+                      </span>
+                    </div>
                   ))}
                 </div>
 
+                {/* Combined Multi-Resource Cost Breakdown (Required vs Available) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                  {plan.resourceRows.map((row) => (
+                    <div
+                      key={row.key}
+                      data-insufficient={row.isSufficient ? 'false' : 'true'}
+                      className={`px-2 py-1 rounded-lg border text-[9.5px] font-mono-num tabular-nums flex items-center justify-between gap-1 ${
+                        row.isSufficient
+                          ? 'bg-[#120e0a] border-[#caa15a]/25 text-[#d8cbb5]'
+                          : 'bg-rose-950/75 border-rose-500/75 text-rose-200 font-extrabold'
+                      }`}
+                    >
+                      <span>{row.shortLabel}</span>
+                      <span>
+                        {fmtShort(row.required)}/{fmtShort(row.available)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {plan.bottleneck && (
+                  <div className="px-2 py-1 rounded-lg bg-rose-950/65 border border-rose-500/55 text-[10px] font-bold text-rose-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{plan.bottleneck.noteTr}</span>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  data-testid={`deploy-template-${tpl.id}`}
+                  data-testid={`deploy-template-${armyTpl.id}`}
                   disabled={!affordable}
-                  onClick={() => deployCountsToCity(tpl.counts)}
-                  className="w-full min-h-[34px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => deployTemplateCounts(resolvedCounts, false)}
+                  className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shadow"
                 >
-                  <Play className="w-3 h-3 fill-current" />
+                  <Play className="w-3.5 h-3.5 fill-current" />
                   <span className="truncate">
-                    {useParallelRally
-                      ? `Tüm Şehirlerde Bas → ${cleanProvinceName(activeRecruitCity.name)} (${formatTroopsShort(summary.totalTroops)})`
-                      : `${cleanProvinceName(activeRecruitCity.name)} Şehrinde Bas (${formatTroopsShort(summary.totalTroops)})`}
+                    {affordable
+                      ? `Orduyu Bas (+${formatTroopsShort(plan.totalTroops)})`
+                      : `Yetersiz ${plan.bottleneck?.limitingResourceLabel || 'Kaynak'}`}
                   </span>
                 </button>
               </div>
@@ -339,36 +375,50 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
     );
   }
 
+  // BULK RECRUITMENT & ARMY COMPOSER MODE
   return (
-    <div data-testid="army-bulk-recruit-panel" className="space-y-2">
+    <div data-testid="army-bulk-recruit-panel" className="space-y-2.5">
       {rallyBanner}
-      {/* Unit Steppers (- / +) */}
+
+      {/* Custom Template Unit Steppers (- / +) */}
       <div className="space-y-1.5">
-        {unitOptions.map((u) => {
-          const regCount = counts[u.unitType] || 0;
+        {activeTemplates.map((tpl) => {
+          const stats = resolveUnitTemplateStats(
+            tpl,
+            playerNation,
+            gameMode,
+            activeRecruitCity
+          );
+          const regCount = templateCounts[tpl.id] || 0;
+          const isTank = tpl.category === 'tank';
+
           return (
             <div
-              key={u.unitType}
-              data-testid={`bulk-unit-row-${u.unitType}`}
+              key={tpl.id}
+              data-testid={`bulk-unit-row-${tpl.id}`}
               className={`rounded-xl border p-2 flex items-center justify-between gap-2 transition-colors ${
                 regCount > 0
-                  ? 'bg-[#211a11] border-[#e0b86e]/60'
+                  ? 'bg-[#211a11] border-[#e0b86e]/65'
                   : 'bg-[#14100b] border-[#caa15a]/25'
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <UnitEraArtworkThumb
-                  unitType={u.unitType}
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <UnitVisualPaintingThumb
+                  visualId={tpl.iconKey}
+                  category={tpl.category}
                   gameMode={gameMode}
-                  tier={1}
-                  className="w-9 h-9 rounded-lg"
+                  alt={tpl.name}
+                  className="w-10 h-10 rounded-lg"
                 />
-                <div className="min-w-0">
-                  <div className="text-[11.5px] font-bold text-[#faf2e0] truncate">
-                    {u.title}
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11.5px] font-extrabold text-[#faf2e0] truncate">
+                    {tpl.name}
                   </div>
-                  <div className="text-[9.5px] font-mono-num text-[#b8a98e]">
-                    ⚔ {u.atk} · 🛡 {u.def} · {u.baseGold}A/1B
+                  <div className="text-[9.5px] font-mono-num text-[#b8a98e] truncate">
+                    ⚔ {Math.round(stats.attack)} · 🛡 {Math.round(stats.defense)} · {stats.unitCost.gold}A
+                    {isTank
+                      ? ` · ${stats.unitCost.oil}P · ${stats.unitCost.tankParts}TP`
+                      : ` · ${stats.unitCost.weapons}S`}
                   </div>
                 </div>
               </div>
@@ -376,33 +426,34 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  data-testid={`bulk-dec-${u.unitType}`}
-                  aria-label={`${u.title} azalt`}
+                  data-testid={`bulk-dec-${tpl.id}`}
+                  aria-label={`${tpl.name} azalt`}
                   disabled={regCount <= 0}
-                  onClick={() => adjustCount(u.unitType, -1)}
-                  className="w-8 h-8 rounded-lg bg-[#100d09] hover:bg-[#261d13] disabled:opacity-35 border border-[#caa15a]/40 flex items-center justify-center text-[#f3ead7] cursor-pointer"
+                  onClick={() => adjustCount(tpl.id, -1)}
+                  className="w-9 h-9 rounded-lg bg-[#100d09] hover:bg-[#261d13] disabled:opacity-35 border border-[#caa15a]/40 flex items-center justify-center text-[#f3ead7] cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <div
-                  data-testid={`bulk-count-${u.unitType}`}
-                  className="w-10 text-center font-mono-num text-xs font-extrabold text-[#f5d896]"
+                  data-testid={`bulk-count-${tpl.id}`}
+                  className="w-9 text-center font-mono-num text-xs font-extrabold text-[#f5d896]"
                 >
                   {regCount}
                 </div>
                 <button
                   type="button"
-                  data-testid={`bulk-inc-${u.unitType}`}
-                  aria-label={`${u.title} artır`}
-                  onClick={() => adjustCount(u.unitType, 1)}
-                  className="w-8 h-8 rounded-lg bg-[#2a2013] hover:bg-[#3a2c1a] border border-[#e0b86e]/55 flex items-center justify-center text-[#f5d896] cursor-pointer"
+                  data-testid={`bulk-inc-${tpl.id}`}
+                  aria-label={`${tpl.name} artır`}
+                  onClick={() => adjustCount(tpl.id, 1)}
+                  className="w-9 h-9 rounded-lg bg-[#2a2013] hover:bg-[#3a2c1a] border border-[#e0b86e]/55 flex items-center justify-center text-[#f5d896] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => adjustCount(u.unitType, 5)}
-                  className="h-8 px-1.5 rounded-lg bg-[#1b150e] hover:bg-[#2c2216] border border-[#caa15a]/35 font-mono-num text-[10px] font-bold text-[#e6c580] cursor-pointer"
+                  data-testid={`bulk-inc5-${tpl.id}`}
+                  onClick={() => adjustCount(tpl.id, 5)}
+                  className="h-9 px-2 rounded-lg bg-[#1b150e] hover:bg-[#2c2216] border border-[#caa15a]/35 font-mono-num text-[10px] font-bold text-[#e6c580] cursor-pointer"
                 >
                   +5
                 </button>
@@ -412,117 +463,131 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
         })}
       </div>
 
-      {/* Totals & Spawn Province Summary */}
-      <div className="rounded-xl bg-[#120e0a] border border-[#caa15a]/40 p-2.5 space-y-2">
+      {/* Multi-Resource Decision & Bottleneck Summary */}
+      <div
+        data-testid="bulk-recruit-decision-preview"
+        className="rounded-2xl bg-[#120e0a] border border-[#caa15a]/40 p-2.5 space-y-2"
+      >
         <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-num">
           <span className="text-[#cbb999]">
-            Toplam: <strong className="text-[#faf2e0]">{formatTroopsShort(bulkSummary.totalTroops)}</strong>
-          </span>
-          <span className={playerNation.treasury >= bulkSummary.totalGold ? 'text-[#f0cf88] font-bold' : 'text-rose-400 font-bold'}>
-            {bulkSummary.totalGold.toLocaleString('tr-TR')} Altın
+            Toplam:{' '}
+            <strong className="text-[#faf2e0]">
+              {bulkPlan.totalBatches} birlik ({formatTroopsShort(bulkPlan.totalTroops)})
+            </strong>
           </span>
           <span className="text-[#a89b84]">
-            {useParallelRally ? `${ownedProvinces.length} Şehir` : `${bulkSummary.maxDays || 0}g`}
+            {useParallelRally ? `${ownedProvinces.length} Şehir` : `${bulkPlan.maxDays}g`}
           </span>
         </div>
 
-        <div
-          data-testid="bulk-recruit-decision-preview"
-          className="rounded-xl bg-[#0d0a07] border border-[#e0b86e]/45 p-2 space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-[#e0b86e]">Karar özeti</span>
-            <span className="text-[9.5px] text-[#9e907a]">Basınca kuyruğa girer</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono-num tabular-nums">
-            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
-              <div className="text-[#9e907a]">İnsan gücü</div>
-              <strong className={playerNation.manpower >= bulkSummary.totalTroops ? 'text-emerald-300' : 'text-rose-300'}>
-                -{formatTroopsShort(bulkSummary.totalTroops)}
-              </strong>
-            </div>
-            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
-              <div className="text-[#9e907a]">Teçhizat</div>
-              <strong className={equipmentShortfall === 0 ? 'text-emerald-300' : 'text-amber-300'}>
-                -{bulkEquipment.light.toLocaleString('tr-TR')}H{bulkEquipment.heavy > 0 ? ` / -${bulkEquipment.heavy.toLocaleString('tr-TR')}A` : ''}
-              </strong>
-            </div>
-            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
-              <div className="text-[#9e907a]">Eğitim</div>
-              <strong className="text-amber-200">{bulkSummary.maxDays || 0} gün</strong>
-            </div>
-            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
-              <div className="text-[#9e907a]">İkmal sonrası</div>
-              <strong className={projectedSupplyOverage > 0 ? 'text-rose-300' : 'text-emerald-300'}>
-                {projectedSupplyLoad !== null
-                  ? `${formatTroopsShort(projectedSupplyLoad)}/${formatTroopsShort(nationalSupply!.totalCapacity)}`
-                  : 'Hazır'}
-              </strong>
-            </div>
-          </div>
-          <div className={`text-[10px] font-semibold ${projectedSupplyOverage > 0 || equipmentShortfall > 0 ? 'text-amber-200' : 'text-[#b8a98e]'}`}>
-            {projectedSupplyOverage > 0
-              ? `İkmal kapasitesi ${formatTroopsShort(projectedSupplyOverage)} aşılacak; bakım ve muharebe etkilenebilir.`
-              : equipmentShortfall > 0
-              ? 'Depo yetersiz: eksik teçhizat hazırlığı düşürebilir.'
-              : 'Bu karar mevcut hazine, insan gücü, teçhizat ve ikmal kapasitesiyle uyumlu.'}
-          </div>
-        </div>
-
-        {/* Save as Template row */}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="text"
-            data-testid="army-template-name-input"
-            value={templateName}
-            onChange={(e) => setTemplateName(e.target.value)}
-            placeholder="Şablon adı (ör. Balkan Ordusu)"
-            maxLength={36}
-            className="flex-1 min-w-0 min-h-[34px] px-2.5 py-1 rounded-lg bg-[#1c1610] border border-[#caa15a]/35 text-[11px] text-[#faf2e0] placeholder:text-[#7e7260] focus:outline-none focus:border-[#e0b86e]"
-          />
-          <button
-            type="button"
-            data-testid="army-save-template-btn"
-            disabled={bulkSummary.totalRegiments === 0}
-            onClick={handleSaveTemplate}
-            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#241c12] hover:bg-[#332718] disabled:opacity-40 border border-[#caa15a]/50 text-[10.5px] font-bold text-[#f0cf88] inline-flex items-center gap-1 shrink-0 cursor-pointer"
-          >
-            <BookmarkPlus className="w-3.5 h-3.5" />
-            <span>Kaydet</span>
-          </button>
-          {bulkSummary.totalRegiments > 0 && (
-            <button
-              type="button"
-              onClick={() => setCounts({})}
-              title="Sıfırla"
-              className="min-h-[34px] px-2 rounded-lg bg-[#1a140f] hover:bg-[#281f16] border border-[#caa15a]/30 text-[#c9b799] cursor-pointer"
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+          {bulkPlan.resourceRows.map((row) => (
+            <div
+              key={row.key}
+              data-testid={`bulk-resource-row-${row.key}`}
+              data-insufficient={row.isSufficient ? 'false' : 'true'}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-mono-num tabular-nums flex items-center justify-between gap-1 ${
+                row.isSufficient
+                  ? 'bg-[#18120c] border-[#caa15a]/25 text-[#d8cbb5]'
+                  : 'bg-rose-950/75 border-rose-500/75 text-rose-200 font-extrabold'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
+              <span>{row.shortLabel}</span>
+              <span>
+                {fmtShort(row.required)}/{fmtShort(row.available)}
+              </span>
+            </div>
+          ))}
         </div>
 
-        {saveFeedback && (
-          <div className="flex items-center gap-1 text-[10.5px] font-bold text-emerald-300">
-            <Check className="w-3.5 h-3.5" />
-            <span>{saveFeedback}</span>
+        {projectedSupplyOverage > 0 && (
+          <div className="text-[10px] text-amber-300 font-semibold">
+            İkmal uyarısı: ulusal kapasiteyi +{formatTroopsShort(projectedSupplyOverage)} aşacak.
           </div>
         )}
 
-        <button
-          type="button"
-          data-testid="bulk-recruit-execute-btn"
-          disabled={!canAffordBulk}
-          onClick={() => deployCountsToCity(counts)}
-          className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Play className="w-3.5 h-3.5 fill-current" />
-          <span className="truncate">
-            {useParallelRally
-              ? `Tüm Şehirlerde Bas → ${cleanProvinceName(activeRecruitCity.name)}'da Topla (${formatTroopsShort(bulkSummary.totalTroops)})`
-              : `${cleanProvinceName(activeRecruitCity.name)} Şehrinde Toplu Bas (${formatTroopsShort(bulkSummary.totalTroops)})`}
-          </span>
-        </button>
+        {bulkPlan.bottleneck && (
+          <div
+            data-testid="bulk-bottleneck-warning"
+            className="px-2.5 py-1.5 rounded-xl bg-rose-950/70 border border-rose-500/60 text-[10.5px] font-extrabold text-rose-200 flex items-center gap-1.5"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-300" />
+            <span>{bulkPlan.bottleneck.noteTr}</span>
+          </div>
+        )}
+
+        {/* Action Buttons: Deploy Full, Deploy Capped (if partial affordable), Reset */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="bulk-deploy-btn"
+            disabled={!bulkPlan.canAffordAll}
+            onClick={() => deployTemplateCounts(templateCounts, false)}
+            className="flex-1 min-h-[44px] px-3 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed text-[#14100c] font-extrabold text-[11.5px] flex items-center justify-center gap-1.5 cursor-pointer shadow"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span className="truncate">
+              Toplu Bas (+{formatTroopsShort(bulkPlan.totalTroops)})
+            </span>
+          </button>
+
+          {!bulkPlan.canAffordAll &&
+            bulkPlan.bottleneck &&
+            bulkPlan.bottleneck.maxAffordableBatches > 0 && (
+              <button
+                type="button"
+                data-testid="bulk-deploy-capped-btn"
+                onClick={() => deployTemplateCounts(templateCounts, true)}
+                className="min-h-[44px] px-2.5 rounded-xl bg-amber-950/80 hover:bg-amber-900/80 border border-amber-400/65 text-amber-200 font-extrabold text-[10.5px] whitespace-nowrap cursor-pointer"
+              >
+                Karşılananı Bas ({bulkPlan.bottleneck.maxAffordableBatches})
+              </button>
+            )}
+
+          <button
+            type="button"
+            aria-label="Seçimi sıfırla"
+            onClick={() => {
+              sound.playClick();
+              setTemplateCounts({});
+            }}
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1b150e] hover:bg-[#2a2015] border border-[#caa15a]/35 text-[#cbb999] flex items-center justify-center cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Save Current Custom Composition as Army Template */}
+        <div className="pt-2 border-t border-[#caa15a]/20 flex items-center gap-1.5">
+          <input
+            type="text"
+            maxLength={36}
+            value={templateName}
+            onChange={(e) => setTemplateName(e.target.value)}
+            placeholder="Ordu şablonu adı (örn: Zırhlı Kolordu)"
+            data-testid="save-army-template-input"
+            className="flex-1 min-w-0 min-h-[38px] px-2.5 rounded-lg bg-[#1a140e] border border-[#caa15a]/35 text-[11px] text-[#faf2e0] placeholder:text-[#7f725e] outline-none focus:border-[#e0b86e]"
+          />
+          <button
+            type="button"
+            data-testid="save-army-template-btn"
+            disabled={bulkPlan.totalBatches <= 0}
+            onClick={handleSaveTemplate}
+            className="min-h-[38px] px-3 rounded-lg bg-[#241c12] hover:bg-[#322618] disabled:opacity-40 border border-[#e0b86e]/55 text-[#f5d896] text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            {saveFeedback ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Kaydedildi</span>
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="w-3.5 h-3.5" />
+                <span>Şablon Kaydet</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

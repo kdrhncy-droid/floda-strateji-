@@ -10,6 +10,7 @@ import type {
   NavalFleet,
   SeaArmy,
   Territory,
+  UnitType,
 } from '../../types/game';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import type { GameStoreState } from '../../store/storeTypes';
@@ -18,6 +19,7 @@ import { SelectedArmyHudBar, type InspectedLandArmy } from './SelectedArmyHudBar
 import { SelectedProvinceBar } from './SelectedProvinceBar';
 import { SelectedSeaArmyBar } from './SelectedSeaArmyBar';
 import { SelectedNavalFleetBar } from './SelectedNavalFleetBar';
+import { getRecruitableTemplatesForCategory } from '../../engine/unitTemplates';
 
 export interface SelectionHudBarsProps {
   activeTab: BottomDrawerTab;
@@ -46,6 +48,7 @@ export interface SelectionHudBarsProps {
   onSetRedirectMovementId: Dispatch<SetStateAction<string | null>>;
   onClearInspectedArmy: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
+  onOpenRecruitForUnit?: (territoryId: string | undefined, unitType: UnitType) => void;
   onFocusCoords: (coords: [number, number]) => void;
   onInspectNation: (nationId: string) => void;
   actions: GameStoreState;
@@ -79,6 +82,7 @@ export function SelectionHudBars({
   onSetRedirectMovementId,
   onClearInspectedArmy,
   onSetActiveTab,
+  onOpenRecruitForUnit,
   onFocusCoords,
   onInspectNation,
   actions,
@@ -117,10 +121,7 @@ export function SelectionHudBars({
         }}
         onSplitProvinceArmy={actions.splitProvinceArmy}
         onMergeProvinceArmies={actions.mergeProvinceArmies}
-        onOpenProvinceBar={(tId) => {
-          onClearInspectedArmy();
-          actions.selectTerritoryOnMap(tId);
-        }}
+        onOpenRecruitForUnit={onOpenRecruitForUnit}
         onInspectNation={onInspectNation}
         onFocusCoords={onFocusCoords}
         onClear={() => {
@@ -152,9 +153,17 @@ export function SelectionHudBars({
         onSetMoveRatio={actions.setMoveRatio}
         onSelectArmyStack={actions.setSelectedArmyStackId}
         onStartArmyOrder={actions.setArmyOrderSourceId}
-        onQuickRecruitInfantry={(tId) =>
-          actions.recruitUnit(tId, 'infantry', 1000, 280)
-        }
+        onQuickRecruitInfantry={(tId) => {
+          const pNation = nations[playerNationId];
+          const infTpl = pNation
+            ? getRecruitableTemplatesForCategory(pNation, 'infantry', gameMode)[0]
+            : null;
+          if (infTpl) {
+            actions.recruitFromTemplate(tId, infTpl.id, 1);
+          } else {
+            actions.recruitUnit(tId, 'infantry', 1000, 280);
+          }
+        }}
         onRecruitUnit={actions.recruitUnit}
         onBatchRecruitUnits={actions.batchRecruitUnits}
         onAssimilateTerritory={actions.assimilateTerritory}
@@ -167,6 +176,7 @@ export function SelectionHudBars({
         onLaunchNuclearStrike={actions.launchNuclearStrike}
         onSelectTerritory={actions.selectTerritory}
         onOpenFullDrawer={() => onSetActiveTab('TERRITORY')}
+        onOpenRecruitForUnit={onOpenRecruitForUnit}
         onInspectNation={onInspectNation}
         onOpenBattleOverview={() =>
           actions.setActiveBattleOverviewTerritoryId(selectedTerritory.id)

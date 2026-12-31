@@ -7,6 +7,13 @@ import {
   isProvinceAdjacentToSelection,
 } from '../../engine/world/customNationBuilder';
 
+import {
+  applyCommunityScenarioToBundle,
+  type CommunityScenarioDefinition,
+} from '../../engine/customScenarioEditorEngine';
+import { getOrBuildWorldBundleSync } from '../../workers/worldWorkerClient';
+import { generateStartingNavalFleets } from '../../engine/navalFleetEngine';
+
 export const CUSTOM_NATION_DRAFT_STORAGE_KEY = 'floda_custom_nation_draft_v1';
 
 export type CustomNationSliceFields =
@@ -18,7 +25,10 @@ export type CustomNationSliceFields =
   | 'toggleCustomNationProvince'
   | 'setCustomNationCapital'
   | 'clearCustomNationProvinces'
-  | 'resetCustomNationDraft';
+  | 'resetCustomNationDraft'
+  | 'activeCommunityScenario'
+  | 'loadCommunityScenarioForSetup'
+  | 'clearCommunityScenario';
 
 export function formatCustomNationHighlightLabel(draft: CustomNationDraft): string {
   if (draft.provinceIds.length === 0) {
@@ -244,4 +254,38 @@ export const createCustomNationSlice: GameStoreSlice<
           : s.mapHighlightLabel,
       };
     }),
+
+  activeCommunityScenario: null,
+
+  loadCommunityScenarioForSetup: (scenario: CommunityScenarioDefinition) => {
+    const baseBundle = getOrBuildWorldBundleSync(scenario.baseModeId);
+    const applied = applyCommunityScenarioToBundle(baseBundle, scenario);
+    const nextNationId = applied.recommendedPlayerNationId;
+    set({
+      activeCommunityScenario: scenario,
+      gameMode: scenario.baseModeId,
+      features: applied.bundle.features,
+      nations: applied.bundle.nations,
+      territories: applied.bundle.territories,
+      relations: applied.bundle.relations,
+      playerNationId: nextNationId,
+      selectedTerritoryId: nextNationId,
+      wars: applied.startingWars,
+      seaArmies: [],
+      navalFleets: generateStartingNavalFleets(
+        applied.bundle.nations,
+        applied.bundle.territories,
+        scenario.baseModeId
+      ),
+      navalBattles: [],
+      selectedSeaArmyId: null,
+      selectedNavalFleetId: null,
+      isCustomNationPickerActive: false,
+      mapHighlightTerritoryIds: [],
+      mapHighlightLabel: null,
+      toastMessage: `Topluluk senaryosu yüklendi: ${scenario.name}`,
+    });
+  },
+
+  clearCommunityScenario: () => set({ activeCommunityScenario: null }),
 });

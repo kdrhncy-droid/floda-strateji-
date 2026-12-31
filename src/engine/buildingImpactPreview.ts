@@ -4,6 +4,7 @@ import {
   BUILDING_MAINTENANCE_GOLD_PER_LEVEL,
   getEffectiveMaintenanceLevelWeight,
 } from './simulationEngine';
+import { getFactoryNextLevelMonthlyDelta } from './militaryFactoryEconomy';
 
 /** Immediate hypothetical local development after completion, with all other inputs unchanged.
  * This is not national income: assimilation, taxes, maintenance, blockades and other effects
@@ -77,6 +78,26 @@ export function previewBuildingConcreteImpact(
 
   let summaryText = '';
   switch (building) {
+    case 'weaponsFactory': {
+      const gain = getFactoryNextLevelMonthlyDelta(curLvl);
+      summaryText = `+${gain}/ay Silah Teçhizatı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      break;
+    }
+    case 'tankFactory': {
+      const gain = getFactoryNextLevelMonthlyDelta(curLvl);
+      summaryText = `+${gain}/ay Tank Parçası · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      break;
+    }
+    case 'oilRefinery': {
+      const gain = getFactoryNextLevelMonthlyDelta(curLvl);
+      summaryText = `+${gain}/ay Petrol · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      break;
+    }
+    case 'shipyard': {
+      const gain = getFactoryNextLevelMonthlyDelta(curLvl);
+      summaryText = `+${gain}/ay Deniz Parçası · +%18 Deniz Ticareti · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
+      break;
+    }
     case 'airDefenseComplex': {
       summaryText = `+%22 Savunma · -%5 Savunma Zayiatı · Bakım -${fmtInt(monthlyMaintenanceGold)} A/ay`;
       break;
@@ -199,7 +220,7 @@ export const BUILDING_CLEAR_HIGHLIGHTS: Record<BuildingType, string[]> = {
   supplyDepot: ['+%18 İkmal Kapasitesi', '+%15 Kuşatma Dayanımı'],
   fortress: ['+%16 Şehir Savunması', '+%20 Kuşatma Direnci'],
   artilleryFoundry: ['+%14 Topçu & Kuşatma', '+%10 Şehir Üretimi'],
-  shipyard: ['+%18 Deniz Ticareti', '+%15 Donanma Gücü'],
+  shipyard: ['+10/+20/+35/ay Deniz Parçası', 'Sadece kıyı eyaletleri'],
   militaryAcademy: ['+%6 Muharebe Gücü', '+%20 Asker Havuzu', '-%6 Ordu Bakımı'],
   airDefenseComplex: ['+%22 Şehir Savunması', '-%5 Asker Kaybı'],
   school: ['+%10 Bilim Üretimi', '+%5 Eyalet Kalkınması'],
@@ -214,6 +235,9 @@ export const BUILDING_CLEAR_HIGHLIGHTS: Record<BuildingType, string[]> = {
   monument: ['+%10 Medeniyet Mirası'],
   nationalMuseum: ['+%22 Medeniyet Mirası', '+%10 Bilim Üretimi'],
   diplomaticEmbassy: ['+%14 Medeniyet Mirası', '-%10 İdare Gideri'],
+  weaponsFactory: ['+10/+20/+35/ay Silah Teçhizatı'],
+  tankFactory: ['+10/+20/+35/ay Tank Parçası'],
+  oilRefinery: ['+10/+20/+35/ay Petrol'],
 };
 
 const SPECIALTY_BOOST_PERCENT_HIGHLIGHT: Partial<Record<BuildingType, string>> = {
@@ -277,6 +301,9 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
   centralBankBranch: 'Vergi verimliliği ve ticaret',
   researchCenter: 'İleri Ar-Ge üretimi, bilim ve miras',
   diplomaticEmbassy: 'Diplomasi, medeniyet mirası ve idari verim',
+  weaponsFactory: 'Aylık Silah Teçhizatı üretimi',
+  tankFactory: 'Aylık Tank Parçası üretimi',
+  oilRefinery: 'Aylık Petrol üretimi',
 };
 
 /** Clear, jargon-free descriptions shown inside each building's (i) details panel. */
@@ -297,7 +324,7 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   nationalMuseum: 'Her ay yüksek Medeniyet Mirası puanı kazandırır ve günlük bilim üretimine destek olur.',
   tradeHub: 'Şehrin ticaret ve pazar gelirini artırır; ticaret yollarından gelen kazancı büyütür.',
   supplyDepot: 'Ordunun erzak/ikmal sınırını yükseltir ve ikmal kesildiğinde ordunun dayanma süresini uzatır.',
-  shipyard: 'Yalnızca kıyı şehirlerinde kurulur. Savaş gemisi üretmek için şarttır; ayrıca deniz ticaretini ve kıyı savunmasını güçlendirir.',
+  shipyard: 'Sadece kıyı eyaletlerine inşa edilebilir. Savaş gemisi üretmek için şarttır; ayrıca her ay Deniz Parçası (Sv.1: +10, Sv.2: +20, Sv.3: +35/ay) üretir ve deniz ticaretini güçlendirir.',
   mint: 'Şehrin vergi gelirini ve hazine verimliliğini artırır.',
   granary: 'Şehirdeki doğal nüfus artışını hızlandırır, insan gücü havuzunu büyütür ve yerel üretime katkı sağlar.',
   powerPlant: 'Bu yapı sistemden kaldırılmıştır.',
@@ -310,5 +337,8 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   centralBankBranch: 'Şehirdeki vergi ve ticaret gelirini ciddi oranda artırır.',
   researchCenter: 'Ülkenin en yüksek günlük bilim puanını üretir ve aylık Medeniyet Mirası kazandırır.',
   diplomaticEmbassy: 'Aylık Medeniyet Mirası üretimini artırır ve yönetim giderlerini düşürür.',
+  weaponsFactory: 'Piyade birlikleri için her ay düzenli Silah Teçhizatı üretir (Sv.1: +10, Sv.2: +20, Sv.3: +35, Sv.4: +50, Sv.5: +70/ay).',
+  tankFactory: 'Tank ve zırhlı birlikler için her ay düzenli Tank Parçası üretir (Sv.1: +10, Sv.2: +20, Sv.3: +35, Sv.4: +50, Sv.5: +70/ay).',
+  oilRefinery: 'Tank ve donanma birlikleri için her ay düzenli Petrol üretir (Sv.1: +10, Sv.2: +20, Sv.3: +35, Sv.4: +50, Sv.5: +70/ay).',
 };
 

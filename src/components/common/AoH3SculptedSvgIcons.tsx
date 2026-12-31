@@ -4,6 +4,7 @@ export type CrispHudBadgeId =
   | 'gold'
   | 'tech'
   | 'legacy'
+  | 'oil'
   | 'army'
   | 'war'
   | 'improve_relations'
@@ -213,6 +214,87 @@ export const AoH3SculptedSvgIcon: React.FC<SculptedIconProps> = ({
           />
           {/* Subtle brow & nose shadow */}
           <path d="M13.8 9.2h4.4M16 9.3v2.4M14.7 13h2.6" stroke="#7d7669" strokeWidth="0.75" strokeLinecap="round" />
+        </svg>
+      );
+
+    // 3.5 PETROL — AoH3 3D Isometric Gilded-Bronze Oil Barrel & Luminous Black-Gold Droplet
+    case 'oil':
+      return (
+        <svg viewBox="0 0 32 32" className={`${className} shrink-0`} aria-hidden="true">
+          <defs>
+            <linearGradient id={g('drumBody')} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#1b1917" />
+              <stop offset="28%" stopColor="#4f4841" />
+              <stop offset="52%" stopColor="#7a7065" />
+              <stop offset="78%" stopColor="#322d28" />
+              <stop offset="100%" stopColor="#12100e" />
+            </linearGradient>
+            <linearGradient id={g('drumTop')} x1="0.1" y1="0" x2="0.9" y2="1">
+              <stop offset="0%" stopColor="#cfc4b4" />
+              <stop offset="48%" stopColor="#6a6056" />
+              <stop offset="100%" stopColor="#26211d" />
+            </linearGradient>
+            <linearGradient id={g('brassHoop')} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#7a4e0c" />
+              <stop offset="35%" stopColor="#e5b343" />
+              <stop offset="60%" stopColor="#fff1b8" />
+              <stop offset="85%" stopColor="#b98020" />
+              <stop offset="100%" stopColor="#5c3807" />
+            </linearGradient>
+            <radialGradient id={g('oilDrop')} cx="36%" cy="32%" r="72%">
+              <stop offset="0%" stopColor="#fff4b8" />
+              <stop offset="34%" stopColor="#eca026" />
+              <stop offset="74%" stopColor="#6d3507" />
+              <stop offset="100%" stopColor="#1b0d04" />
+            </radialGradient>
+          </defs>
+          {/* Ground shadow subtle oval */}
+          <ellipse cx="14.5" cy="27.2" rx="9" ry="2.2" fill="#090705" fillOpacity="0.55" />
+          {/* 3D Barrel Cylindrical Body */}
+          <path
+            d="M5.5 8.8v15.4c0 2 3.8 3.5 8.5 3.5s8.5-1.5 8.5-3.5V8.8H5.5z"
+            fill={`url(#${g('drumBody')})`}
+            stroke="#15120f"
+            strokeWidth="0.9"
+          />
+          {/* Lower Gilded Brass Structural Hoop */}
+          <path
+            d="M5.1 19.6v2.3c0 1.9 4 3.4 8.9 3.4s8.9-1.5 8.9-3.4v-2.3c0 1.9-4 3.4-8.9 3.4s-8.9-1.5-8.9-3.4z"
+            fill={`url(#${g('brassHoop')})`}
+            stroke="#3d2405"
+            strokeWidth="0.65"
+          />
+          {/* Upper Gilded Brass Structural Hoop */}
+          <path
+            d="M5.1 13.4v2.3c0 1.9 4 3.4 8.9 3.4s8.9-1.5 8.9-3.4v-2.3c0 1.9-4 3.4-8.9 3.4s-8.9-1.5-8.9-3.4z"
+            fill={`url(#${g('brassHoop')})`}
+            stroke="#3d2405"
+            strokeWidth="0.65"
+          />
+          {/* Vertical metallic specular sheen on drum */}
+          <path d="M11.6 11.4v14.8" stroke="#f5ebd6" strokeOpacity="0.22" strokeWidth="1.35" strokeLinecap="round" />
+          {/* 3D Top Rim & Recessed Lid */}
+          <ellipse cx="14" cy="8.8" rx="8.5" ry="3.3" fill={`url(#${g('brassHoop')})`} stroke="#3c2405" strokeWidth="0.8" />
+          <ellipse cx="14" cy="8.8" rx="6.9" ry="2.4" fill={`url(#${g('drumTop')})`} stroke="#211d19" strokeWidth="0.65" />
+          {/* Raised Brass Bung Cap on Lid */}
+          <ellipse cx="16.4" cy="8.3" rx="2.1" ry="1.05" fill={`url(#${g('brassHoop')})`} stroke="#452905" strokeWidth="0.55" />
+          <ellipse cx="16.4" cy="8.1" rx="1.1" ry="0.45" fill="#fff5c8" fillOpacity="0.7" />
+          {/* Front-Right Sculpted 3D Golden-Obsidian Oil Droplet */}
+          <path
+            d="M23.1 12.2c0 0-5.4 6.2-5.4 10.1 0 3.2 2.4 5.7 5.4 5.7s5.4-2.5 5.4-5.7c0-3.9-5.4-10.1-5.4-10.1z"
+            fill={`url(#${g('oilDrop')})`}
+            stroke="#2b1404"
+            strokeWidth="0.95"
+            strokeLinejoin="round"
+          />
+          {/* Glossy Liquid Crescent Highlight */}
+          <path
+            d="M20.3 21.8c-0.1-2.1 1.1-4.5 2.4-6.4-0.6 2.1-0.9 4.2-0.5 6.3 0.2 1.1 0.8 2 1.6 2.5-2.1 0.1-3.4-0.9-3.5-2.4z"
+            fill="#fff7cc"
+            fillOpacity="0.72"
+          />
+          {/* Golden inner droplet shimmer dot */}
+          <circle cx="24.6" cy="24.4" r="1.1" fill="#f7c95c" fillOpacity="0.6" />
         </svg>
       );
 

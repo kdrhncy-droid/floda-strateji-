@@ -10,6 +10,7 @@ import {
   Territory,
 } from '../types/game';
 import { IDEOLOGIES } from '../data/world2026Data';
+import { getScenarioStartYear } from '../data/scenarioRegistry';
 import { getRulerModifiers } from './dynastyAndSuccessionEngine';
 import {
   computeCompletedRiseEraBonuses,
@@ -353,7 +354,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
 
 export function pickAiTechAdvantageUpgrade(
   nation: Nation,
-  options?: { isResearchCapped?: boolean }
+  options?: { isResearchCapped?: boolean; prioritizeOilCap?: boolean }
 ): TechAdvantageId | null {
   if ((nation.techAdvantagePoints ?? 0) < 1) return null;
   const personality: AiPersonality = nation.aiPersonality || 'DEFENDER';
@@ -373,6 +374,9 @@ export function pickAiTechAdvantageUpgrade(
     if (def.id === 'RESEARCH_CAP' && options?.isResearchCapped) {
       score += 38;
     }
+    if (def.id === 'OIL_STORAGE_LOGISTICS' && options?.prioritizeOilCap) {
+      score += 48;
+    }
     if (score > bestScore) {
       bestScore = score;
       bestId = def.id;
@@ -384,7 +388,7 @@ export function pickAiTechAdvantageUpgrade(
 
 export function applyAiTechAdvantageSpending(
   nation: Nation,
-  options?: { isResearchCapped?: boolean }
+  options?: { isResearchCapped?: boolean; prioritizeOilCap?: boolean }
 ): { nation: Nation; spentIds: TechAdvantageId[] } {
   let current = nation;
   const spentIds: TechAdvantageId[] = [];
@@ -545,8 +549,13 @@ export function calculateAheadOfTimePenalty(params: {
   const isEarlyEmpire = is1440 || is1512 || is1683;
   const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
-  const startYear = is1440 ? 1440 : is1512 ? 1512 : is1683 ? 1683 : is1876 ? 1876 : is1934 ? 1934 : 2026;
+  const startYear = gameMode ? getScenarioStartYear(gameMode) : 2026;
   const currentYear = startYear + Math.max(0, tick) / 365;
+  const is1836 = gameMode === 'VICTORIA_1836';
+  const is1914 = gameMode === 'GREAT_WAR_1914';
+  const is1939 = gameMode === 'WW2_1939';
+  const is1950 = gameMode === 'COLD_WAR_1950';
+  const is1991 = gameMode === 'POST_SOVIET_1991';
   const yearTable = is1683
     ? EXPECTED_TIER_YEARS_1683
     : isEarlyEmpire
@@ -555,21 +564,31 @@ export function calculateAheadOfTimePenalty(params: {
     ? EXPECTED_TIER_YEARS_1876
     : is1934
     ? EXPECTED_TIER_YEARS_1934
+    : is1836 || is1914 || is1939 || is1950 || is1991
+    ? null
     : EXPECTED_TIER_YEARS_2026;
   const expectedYear =
-    yearTable[tech.tier] ??
+    yearTable?.[tech.tier] ??
     (isEarlyEmpire
       ? startYear + (tech.tier - 1) * 52
+      : is1836
+      ? 1836 + (tech.tier - 1) * 8
       : is1876
       ? 1876 + (tech.tier - 1) * 5.5
-      : is1934
-      ? 1934 + (tech.tier - 1) * 1.4
+      : is1914
+      ? 1914 + (tech.tier - 1) * 3.0
+      : is1934 || is1939
+      ? startYear + (tech.tier - 1) * 1.4
+      : is1950
+      ? 1950 + (tech.tier - 1) * 4.5
+      : is1991
+      ? 1991 + (tech.tier - 1) * 3.5
       : 2026 + (tech.tier - 1) * 7);
 
   const rawAhead = expectedYear - currentYear;
-  const graceYears = isEarlyEmpire ? 4 : is1876 ? 2 : 1;
+  const graceYears = isEarlyEmpire ? 4 : is1836 || is1876 ? 2 : 1;
   const effectiveAhead = Math.max(0, rawAhead - graceYears);
-  const perYearRate = isEarlyEmpire ? 0.032 : is1876 ? 0.075 : 0.12;
+  const perYearRate = isEarlyEmpire ? 0.032 : is1836 || is1876 ? 0.075 : 0.12;
   const maxPenalty = isEarlyEmpire ? 3.8 : 3.2;
 
   const penaltyRatio =

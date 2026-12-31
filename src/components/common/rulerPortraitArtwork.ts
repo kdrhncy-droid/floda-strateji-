@@ -508,13 +508,12 @@ export function getRulerPortraitAsset(
     gameMode,
   } = params;
 
-  // 1a. 1876 Late-Imperial / Tanzimat / Industrial Scenario
-  if (gameMode === 'SICK_MAN_1876') {
+  // 1a. 1836, 1876 & 1914 Late-Imperial / Tanzimat / Great War Scenarios
+  if (gameMode === 'VICTORIA_1836' || gameMode === 'SICK_MAN_1876' || gameMode === 'GREAT_WAR_1914') {
     return resolve1876RulerPortrait(params);
   }
-
-  // 1b. 1934 Interwar Scenario — period-authentic 1930s oil-painting portraits (never 2026 or 1440 attire)
-  if (gameMode === 'WW2_1934') {
+  // 1b. 1934, 1939 & 1950 Mid-Century Scenarios — period-authentic 1930s-1950s oil-painting portraits
+  if (gameMode === 'WW2_1934' || gameMode === 'WW2_1939' || gameMode === 'COLD_WAR_1950') {
     return resolve1934RulerPortrait(params);
   }
 

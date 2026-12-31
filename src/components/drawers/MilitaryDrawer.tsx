@@ -29,6 +29,8 @@ import { HOI4_HYBRID_PROFILE_ID, MODERN_UI_PROFILE_ID } from "../../data/modProf
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { useModernModPrefs } from "../../hooks/useModernModPrefs";
 import { Hoi4MilitaryPanel } from "../hud/hoi4/Hoi4MilitaryPanel";
+import { useGameStore } from "../../store/useGameStore";
+import { Wrench } from "lucide-react";
 
 type MilitaryTab = "RECRUIT" | "INDUSTRY" | "FORCES" | "NAVY" | "COMMANDERS";
 
@@ -36,6 +38,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
   const { onSetActiveTab, playerNation, playerEconomy, selectedTerritory, territories, nations, relations, wars, battles = [], movements, seaArmies = [], selectedSeaArmyId = null, navalFleets = [], selectedNavalFleetId = null, aiCommanderEnabled = false, aiCommanderStance = "BALANCED", aiCommanderScope = "BOTH", onRecruitUnit, onBatchRecruitUnits, onHireMercenary, onHireForeignMercenary, onRecruitOrAssignGeneral, onModernizeNationalArmy, onBuildNavalShip, onModernizeNationalNavy, onSelectTerritory, onSelectSeaArmy, onSelectNavalFleet, onStartArmyOrderMode, onStartSeaArmyOrder, onStartNavalFleetOrder, onStartBatchMarch, onGatherAllArmies, onToggleAiCommander, onSetAiCommanderStance, onSetAiCommanderScope, onOpenPlayerInvestments, onUpdateMilitaryFactoryShare, requestedMilitaryTab, onClose, tick = 0, gameMode = "EMPIRES_1440" } = props;
   const { activeProfile } = useModProfiles();
   const { prefs: modernPrefs } = useModernModPrefs();
+  const openUnitDesignerModal = useGameStore((s) => s.openUnitDesignerModal);
   const hideEquipment =
     activeProfile.id === MODERN_UI_PROFILE_ID && modernPrefs.streamlinedMilitary;
 
@@ -85,8 +88,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
 
   const [recruitCityId, setRecruitCityId] = useState<string>(preferredCityId);
 
-  // Sync recruitment target city immediately when the player clicks one of their provinces on the open map
+  // Sync recruitment target city immediately when the player clicks one of their provinces on the open map or unit card
   useEffect(() => {
+    const reqTid = requestedMilitaryTab?.territoryId;
+    if (reqTid && territories[reqTid]?.ownerId === playerNation.id && !territories[reqTid]?.isOccupied) {
+      setRecruitCityId(reqTid);
+      return;
+    }
     if (
       selectedTerritory &&
       selectedTerritory.ownerId === playerNation.id &&
@@ -94,7 +102,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
     ) {
       setRecruitCityId(selectedTerritory.id);
     }
-  }, [selectedTerritory?.id, selectedTerritory?.ownerId, selectedTerritory?.isOccupied, playerNation.id]);
+  }, [selectedTerritory?.id, selectedTerritory?.ownerId, selectedTerritory?.isOccupied, requestedMilitaryTab?.territoryId, requestedMilitaryTab?.seq, playerNation.id, territories]);
 
   useEffect(() => {
     if (
@@ -339,7 +347,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
               {equipmentProfile.status === "CRITICAL" ? "Teçhizat kritik" : equipmentProfile.status === "LOW" ? "Stok düşük" : "Teçhizat yeterli"}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-mono-num">
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
             <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Hazırlık</div><strong className={equipmentProfile.readinessPct < 60 ? "text-rose-300" : "text-emerald-300"}>%{equipmentProfile.readinessPct}</strong></div>
             <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">İkmal</div><strong className={nationalSupply?.status === "CRITICAL" ? "text-rose-300" : nationalSupply?.status === "WARNING" ? "text-amber-300" : "text-emerald-300"}>{nationalSupply ? `${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}` : "Hazır"}</strong></div>
             <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Hafif Teçhizat</div><strong className="text-[#f3ead7]">{equipmentProfile.currentLight.toLocaleString("tr-TR")}/{equipmentProfile.targetLightReserve.toLocaleString("tr-TR")}</strong></div>
@@ -352,8 +360,25 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
         </section>
       )}
 
-      {/* 5-Tab Switcher (4 clean tabs when Teçhizat is streamlined in Modern Mod) */}
+      {/* 5-Tab Switcher + Unit Designer CTA */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
+        <button
+          type="button"
+          data-testid="open-unit-designer-btn"
+          onClick={() => {
+            sound.playClick();
+            openUnitDesignerModal(militaryTab === "NAVY" ? "naval" : "infantry");
+          }}
+          className="min-h-[44px] w-full px-3 py-2 rounded-xl border border-[#e0b86e]/55 bg-gradient-to-r from-[#241b11] via-[#2f2314] to-[#241b11] hover:brightness-110 text-xs sm:text-sm font-bold text-[#f6ecd7] flex items-center justify-between gap-2 cursor-pointer transition-all"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Wrench className="w-4 h-4 text-[#e0b86e] shrink-0" aria-hidden="true" />
+            <span className="truncate">Birim Tasarımcısı (Asker · Tank · Deniz)</span>
+          </span>
+          <span className="text-[11px] font-extrabold text-[#e0b86e] shrink-0 whitespace-nowrap">
+            Tasarla
+          </span>
+        </button>
         <div
           role="tablist"
           aria-label="Askerî Komuta Sekmeleri"
@@ -588,6 +613,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
           onRecruitUnit={onRecruitUnit} onBatchRecruitUnits={onBatchRecruitUnits}
           onHireMercenary={onHireMercenary} onHireForeignMercenary={onHireForeignMercenary}
           onModernizeNationalArmy={onModernizeNationalArmy}
+          focusedUnitRequest={requestedMilitaryTab?.tab === "RECRUIT" && requestedMilitaryTab.unitType ? { unitType: requestedMilitaryTab.unitType, seq: requestedMilitaryTab.seq } : null}
         />
       )}
 

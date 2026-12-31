@@ -45,7 +45,7 @@ export default defineConfig({
         // Precache only the app shell. Large art/audio files are cached on demand below,
         // so a small UI update does not force an iPhone to download the whole library again.
         globPatterns: ['**/*.{js,css,html,ico,svg,json,woff2}'],
-        globIgnores: ['assets/aistudio/**/*', 'assets/images/**/*', 'assets/audio/**/*'],
+        globIgnores: ['assets/images/**/*', 'assets/audio/**/*'],
         navigateFallbackDenylist: [/^\/api\//, /^\/ws\b/],
         runtimeCaching: [
           {
@@ -53,7 +53,7 @@ export default defineConfig({
               request.destination === 'image' || request.destination === 'audio',
             handler: 'CacheFirst',
             options: {
-              cacheName: 'floda-media-v1',
+              cacheName: 'floda-media-v2',
               cacheableResponse: { statuses: [0, 200] },
               expiration: {
                 maxEntries: 220,

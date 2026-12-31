@@ -50,7 +50,11 @@ export function resolveSoldier25dSpriteKey(params: {
 
   const isMechanizedEra =
     gameMode === 'STANDARD_2026' ||
+    gameMode === 'POST_SOVIET_1991' ||
+    gameMode === 'COLD_WAR_1950' ||
+    gameMode === 'WW2_1939' ||
     gameMode === 'WW2_1934' ||
+    (gameMode === 'GREAT_WAR_1914' && safeTier >= 4) ||
     (gameMode === 'SICK_MAN_1876' && safeTier >= 5) ||
     safeTier >= 6;
 
@@ -73,9 +77,15 @@ export function resolveSoldier25dSpriteKey(params: {
     }
   }
 
-  if (gameMode === 'STANDARD_2026' || safeTier >= 7) return 'modern_2026';
-  if (gameMode === 'WW2_1934' || safeTier >= 6) return 'ww2_1934';
-  if (gameMode === 'SICK_MAN_1876' || safeTier >= 4) return 'line_1876';
+  if (gameMode === 'STANDARD_2026' || gameMode === 'POST_SOVIET_1991' || safeTier >= 7) {
+    return 'modern_2026';
+  }
+  if (gameMode === 'WW2_1934' || gameMode === 'WW2_1939' || gameMode === 'COLD_WAR_1950' || safeTier >= 6) {
+    return 'ww2_1934';
+  }
+  if (gameMode === 'VICTORIA_1836' || gameMode === 'SICK_MAN_1876' || gameMode === 'GREAT_WAR_1914' || safeTier >= 4) {
+    return 'line_1876';
+  }
   if (gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683' || safeTier >= 2) {
     return 'musket_1683';
   }

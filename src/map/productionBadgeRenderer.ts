@@ -189,6 +189,9 @@ const BUILDING_URL_MAP: Record<BuildingType, string> = {
   centralBankBranch: PRODUCTION_ART_URLS.mint,
   researchCenter: PRODUCTION_ART_URLS.observatory,
   diplomaticEmbassy: PRODUCTION_ART_URLS.courthouse,
+  weaponsFactory: PRODUCTION_ART_URLS.artilleryFoundry,
+  tankFactory: PRODUCTION_ART_URLS.foundry,
+  oilRefinery: PRODUCTION_ART_URLS.engineering,
 };
 
 export function resolveBuildingProductionImageUrl(

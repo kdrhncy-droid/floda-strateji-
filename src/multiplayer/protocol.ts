@@ -22,6 +22,7 @@ import type {
   SpeedLevel,
   TechAdvantageId,
   Territory,
+  UnitTemplateCategory,
   UnitType,
   WarJustification,
   WorldNewsEvent,
@@ -31,6 +32,7 @@ import type {
   BatchCustomUnitCounts,
   BatchRecruitScope,
 } from '../engine/actions/recruitmentActions';
+import type { CustomBatchRecruitScope } from '../engine/actions/recruitment/batchTemplateRecruitmentActions';
 import type { SpecialtyProductionId } from '../engine/actions/provinceDevelopmentActions';
 
 export type MultiplayerSeat = 'HOST' | 'GUEST';
@@ -327,6 +329,62 @@ export type OnlineGameAction =
       type: 'APPLY_TACTICAL_ORDER';
       territoryId: string;
       tactic: 'TURAN' | 'BOMBARD' | 'RETREAT';
+    }
+  | {
+      type: 'CREATE_UNIT_TEMPLATE';
+      category: UnitTemplateCategory;
+      name: string;
+      slots: Record<string, string>;
+      iconKey?: string;
+      setAsDefault?: boolean;
+    }
+  | {
+      type: 'UPGRADE_UNIT_TEMPLATE';
+      templateId: string;
+      name?: string;
+      slots: Record<string, string>;
+      iconKey?: string;
+      setAsDefault?: boolean;
+    }
+  | { type: 'SET_DEFAULT_UNIT_TEMPLATE'; templateId: string }
+  | { type: 'DELETE_UNIT_TEMPLATE'; templateId: string }
+  | {
+      type: 'RECRUIT_FROM_TEMPLATE';
+      territoryId: string;
+      templateId: string;
+      batches?: number;
+    }
+  | {
+      type: 'RECRUIT_BATCH_TEMPLATES';
+      templateCounts: Record<string, number>;
+      scope: CustomBatchRecruitScope;
+      targetTerritoryId?: string;
+      spawnTerritoryId?: string;
+      capToAffordable?: boolean;
+    }
+  | {
+      type: 'CANCEL_QUEUED_ARMY_RECRUITMENT';
+      territoryId: string;
+      queueItemId: string;
+    }
+  | {
+      type: 'CANCEL_QUEUED_NAVAL_CONSTRUCTION';
+      territoryId: string;
+      queueItemId: string;
+    }
+  | {
+      type: 'OIL_BULK_TRADE';
+      sellerNationId: string;
+      requestedAmount: number;
+    }
+  | {
+      type: 'OIL_MONTHLY_DEAL';
+      sellerNationId: string;
+      monthlyAmount: number;
+    }
+  | {
+      type: 'OIL_CANCEL_DEAL';
+      counterpartyNationId: string;
     };
 
 export type ClientToServerMessage =
@@ -444,6 +502,7 @@ export const VALID_GAME_MODES: readonly GameModeId[] = [
   'EMPIRES_1683',
   'SICK_MAN_1876',
   'WW2_1934',
+  'WW2_1939',
   'STANDARD_2026',
 ] as const;
 

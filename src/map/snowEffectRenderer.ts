@@ -433,13 +433,13 @@ export function renderTopographicWinterBlanket(params: {
 export function computeWinterBlanketLayerAlpha(zoomK: number): number {
   const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : 1;
   if (safeK > 9.0) return 0;
-  if (safeK <= 2.4) return 0.64;
+  if (safeK <= 2.4) return 0.34;
   if (safeK <= 5.5) {
     const t = (safeK - 2.4) / 3.1;
-    return Number((0.64 - t * 0.24).toFixed(3));
+    return Number((0.34 - t * 0.14).toFixed(3));
   }
   const t = Math.min(1, (safeK - 5.5) / 3.5);
-  return Number(Math.max(0.18, 0.4 - t * 0.22).toFixed(3));
+  return Number(Math.max(0.09, 0.2 - t * 0.11).toFixed(3));
 }
 
 /**

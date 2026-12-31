@@ -58,6 +58,7 @@ import {
   harmonizePoliticalColor,
   renderCloseZoomTerrainDetails,
   renderCoastalElevationShadow,
+  isMountainReliefEnabled,
   renderTopographicReliefOverlay,
 } from './terrainCartographyRenderer';
 import { REBEL_TERRITORY_COLOR } from '../engine/core/rebelHelpers';
@@ -549,10 +550,12 @@ export function renderOceanAndPolygons(params: {
     ctx, dimsKey: cache.dimsKey, landUnionPath: cache.landUnionPath, paths: cache.paths,
     projection, mapMode, zoomK: effectiveLodK,
   });
-  renderCloseZoomTerrainDetails({
-    ctx, visibleFeatures, territories, projection, zoomK: effectiveLodK,
-    mapMode, fogOfWarEnabled, visibleTerritoryIds,
-  });
+  if (isMountainReliefEnabled() || mapMode === 'TERRAIN') {
+    renderCloseZoomTerrainDetails({
+      ctx, visibleFeatures, territories, projection, zoomK: effectiveLodK,
+      mapMode, fogOfWarEnabled, visibleTerritoryIds,
+    });
+  }
   if ((borderGlowEnabled || seasonalSnowActive) && classifiedBorders) {
     renderCountryInnerBorderGlowPass({
       ctx, visibleFeatures, classifiedBorders, territories, nations, relations, wars, cache,

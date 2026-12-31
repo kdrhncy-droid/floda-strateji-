@@ -54,6 +54,7 @@ export class SoundEngine {
   private masterVolume = 80;
   private sfxVolume = 80;
   private lastPlayedAt = new Map<SfxKey, number>();
+  private lastSpatialPlayedAt = new Map<SfxKey, number>();
   private audioCache = new Map<SfxKey, HTMLAudioElement>();
   private activeInstances = new Set<HTMLAudioElement>();
   private audioCtx: AudioContext | null = null;
@@ -472,6 +473,85 @@ export class SoundEngine {
     if (unique.has('WAR_DRUM')) {
       this.playWarDrum();
     }
+  }
+
+  /** Plays a throttled battle SFX panned left/right relative to the viewport camera. */
+  playSpatialBattleCue(
+    kind: 'CLASH' | 'SIEGE' | 'ARTILLERY',
+    pan: number,
+    gainScale: number
+  ): void {
+    if (!this._enabled || typeof window === 'undefined' || gainScale < 0.08) return;
+    const key: SfxKey =
+      kind === 'SIEGE' ? 'siegeFall' : kind === 'ARTILLERY' ? 'artillery' : 'battleClash';
+    const now = Date.now();
+    const prev = this.lastSpatialPlayedAt.get(key) ?? 0;
+    if (now - prev < 2400) return;
+
+    const effectiveVol = Math.max(
+      0,
+      Math.min(
+        1,
+        (this.masterVolume / 100) *
+          (this.sfxVolume / 100) *
+          this.busVolumes.MILITARY *
+          gainScale
+      )
+    );
+    if (effectiveVol <= 0.01) return;
+    this.lastSpatialPlayedAt.set(key, now);
+
+    const ctx = this.getOrCreateAudioContext();
+    const buffer = ctx ? this.bufferCache.get(key) : undefined;
+    if (ctx && !buffer) {
+      this.preloadKeyBuffer(key);
+    }
+    if (ctx && buffer) {
+      try {
+        if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = effectiveVol;
+        source.connect(gain);
+        const clampedPan = Math.max(-0.85, Math.min(0.85, pan));
+        if (typeof ctx.createStereoPanner === 'function') {
+          const panner = ctx.createStereoPanner();
+          panner.pan.value = clampedPan;
+          gain.connect(panner);
+          panner.connect(ctx.destination);
+          source.onended = () => {
+            this.activeBufferSources.delete(source);
+            try {
+              source.disconnect();
+              gain.disconnect();
+              panner.disconnect();
+            } catch {
+              // ignore disconnect errors
+            }
+          };
+        } else {
+          gain.connect(ctx.destination);
+          source.onended = () => {
+            this.activeBufferSources.delete(source);
+            try {
+              source.disconnect();
+              gain.disconnect();
+            } catch {
+              // ignore disconnect errors
+            }
+          };
+        }
+        this.activeBufferSources.add(source);
+        source.start(0);
+        return;
+      } catch {
+        // fall through to non-spatial buffer playback
+      }
+    }
+    this.playKey(key, 2400, gainScale, false);
   }
 }
 

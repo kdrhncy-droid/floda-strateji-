@@ -367,7 +367,9 @@ export interface FleetCombatStats {
 }
 
 export function computeFleetStats(
-  fleet: Pick<NavalFleet, 'eraTier' | 'ships' | 'morale' | 'hpPct'>,
+  fleet: Pick<NavalFleet, 'eraTier' | 'ships' | 'morale' | 'hpPct'> & {
+    templateSnapshot?: NavalFleet['templateSnapshot'];
+  },
   navalBonusMult: number = 1.0,
   admiralBonuses?: { attackMult?: number; defenseMult?: number; speedMult?: number }
 ): FleetCombatStats {
@@ -397,16 +399,22 @@ export function computeFleetStats(
   const moraleMult = 0.65 + (Math.max(15, Math.min(100, fleet.morale ?? 100)) / 100) * 0.35;
   const hpMult = 0.6 + (Math.max(20, Math.min(100, fleet.hpPct ?? 100)) / 100) * 0.4;
   const { attackMult: admAtk = 1, defenseMult: admDef = 1, speedMult: admSpd = 1 } = admiralBonuses || {};
+  const snap = fleet.templateSnapshot;
+  const tplAtkMult = snap ? Math.max(0.9, Math.min(1.35, 1 + Math.max(0, (snap.attack - 24) / 140))) : 1;
+  const tplDefMult = snap ? Math.max(0.9, Math.min(1.35, 1 + Math.max(0, (snap.defense - 24) / 140))) : 1;
+  const tplHpMult = snap ? Math.max(0.9, Math.min(1.35, 1 + Math.max(0, (snap.hullHp - 120) / 500))) : 1;
+  const tplSpdMult = snap ? Math.max(0.9, Math.min(1.25, 1 + Math.max(0, (snap.speed - 3) / 16))) : 1;
   const rawAttack = heavyCount * heavyDef.attack + rangedCount * rangedDef.attack + fastCount * fastDef.attack;
   const rawDefense = heavyCount * heavyDef.defense + rangedCount * rangedDef.defense + fastCount * fastDef.defense;
-  const totalHullHp = heavyCount * heavyDef.hullHp + rangedCount * rangedDef.hullHp + fastCount * fastDef.hullHp;
-  const attackPower = Math.round(rawAttack * navalBonusMult * admAtk * moraleMult * hpMult);
-  const defensePower = Math.round(rawDefense * navalBonusMult * admDef * moraleMult * hpMult);
+  const totalHullHp = Math.round((heavyCount * heavyDef.hullHp + rangedCount * rangedDef.hullHp + fastCount * fastDef.hullHp) * tplHpMult);
+  const attackPower = Math.round(rawAttack * navalBonusMult * admAtk * tplAtkMult * moraleMult * hpMult);
+  const defensePower = Math.round(rawDefense * navalBonusMult * admDef * tplDefMult * moraleMult * hpMult);
   const combatPower = Math.round(attackPower * 0.56 + defensePower * 0.44);
   const weightedSpeed =
     ((heavyCount * heavyDef.speedMult + rangedCount * rangedDef.speedMult + fastCount * fastDef.speedMult) /
       totalShips) *
-    admSpd;
+    admSpd *
+    tplSpdMult;
 
   // Dynamic blockade boundary: determined by the longest-range warship class present + modest fleet size projection
   let maxClassRadius = 0;

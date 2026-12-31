@@ -175,7 +175,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
       : '';
   const horizontalAnchorClass = isLeftDockedDrawerOpen
     ? 'right-3 lg:right-4 left-auto translate-x-0 w-[min(calc(100vw-30rem),520px)]'
-    : 'left-1/2 -translate-x-1/2 w-[min(calc(100vw-6rem),560px)]';
+    : 'left-1/2 -translate-x-1/2 w-[min(calc(100vw-6rem),560px)] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(calc(100vw-27rem),390px)] [@media(max-height:540px)_and_(orientation:landscape)]:left-[calc(50%+10px)]';
   const positionClass = isTopDocked
     ? `hud-onboarding-card is-top-docked fixed top-[60px] lg:top-[66px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[50px] ${horizontalAnchorClass} z-30 pointer-events-none${hideInShortLandscapeWithDrawer}`
     : `hud-onboarding-card fixed top-[60px] lg:top-[66px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[50px] ${horizontalAnchorClass} z-30 pointer-events-none${hideInShortLandscapeWithDrawer}`;
@@ -355,20 +355,20 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
       data-onboarding-expanded={detailsOpen ? 'true' : 'false'}
       className={positionClass}
     >
-      <div className="pointer-events-auto rounded-xl bg-[#14100c]/94 border border-[#caa15a]/50 shadow-xl px-2.5 py-1.5 text-[#f3ead7] backdrop-blur-md">
+      <div className="pointer-events-auto rounded-xl bg-[#14100c]/94 border border-[#caa15a]/50 shadow-xl px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 text-[#f3ead7] backdrop-blur-md">
         {/* Slim 1-row landscape onboarding strip */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-md bg-[#caa15a]/18 border border-[#caa15a]/45 flex items-center justify-center shrink-0">
-              <Icon className="w-3.5 h-3.5 text-[#e0b86e]" />
+        <div className="flex items-center justify-between gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5">
+          <div className="flex items-center gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 min-w-0">
+            <div className="w-6 h-6 [@media(max-height:540px)_and_(orientation:landscape)]:w-5 [@media(max-height:540px)_and_(orientation:landscape)]:h-5 rounded-md bg-[#caa15a]/18 border border-[#caa15a]/45 flex items-center justify-center shrink-0">
+              <Icon className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3 text-[#e0b86e]" />
             </div>
             <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e] whitespace-nowrap shrink-0">
               Adım {tutorial.stepIndex + 1}/{GUIDED_TUTORIAL_STEPS.length}
             </span>
-            <span aria-hidden="true" className="text-[#786852] text-xs shrink-0">
+            <span aria-hidden="true" className="text-[#786852] text-xs shrink-0 [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
               ·
             </span>
-            <h3 className="font-display font-bold text-[11.5px] sm:text-xs text-[#f5ecda] truncate">
+            <h3 className="font-display font-bold text-[11.5px] sm:text-xs text-[#f5ecda] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
               {step.title}
             </h3>
           </div>
@@ -377,7 +377,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
             <button
               type="button"
               onClick={handlePrimaryAction}
-              className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+              className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[25px] px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>{primaryLabel}</span>
               <ArrowRight className="w-3 h-3 shrink-0" />
@@ -392,7 +392,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
                 sound.playClick();
                 setDetailsOpen((prev) => !prev);
               }}
-              className="min-h-[30px] px-2 py-1 rounded-lg bg-[#1d1711] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[10.5px] font-semibold text-[#d9ccb4] hover:text-[#f8f0df] flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[25px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#1d1711] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[10.5px] font-semibold text-[#d9ccb4] hover:text-[#f8f0df] flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <span className="hidden sm:inline">{detailsOpen ? 'Gizle' : 'Detay'}</span>
               {detailsOpen ? (
@@ -409,9 +409,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
               }}
               aria-label="Rehberi küçült"
               title="Şeridi küçült"
-              className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 [@media(max-height:540px)_and_(orientation:landscape)]:w-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-6 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
             >
-              <ChevronUp className="w-3.5 h-3.5" />
+              <ChevronUp className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3" />
             </button>
             <button
               type="button"
@@ -422,9 +422,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
               }}
               aria-label="Rehberi kapat"
               title="Rehberi kapat"
-              className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 [@media(max-height:540px)_and_(orientation:landscape)]:w-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-6 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3" />
             </button>
           </div>
         </div>

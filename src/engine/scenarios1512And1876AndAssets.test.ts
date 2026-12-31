@@ -111,16 +111,20 @@ function createMockFlagCanvasContext() {
   };
 }
 
-test('GAME_MODES and scenarioRegistry register all 6 scenarios including 1512, 1683, and 1876', () => {
-  const modeIds = GAME_MODES.slice(0, 6).map((m) => m.id);
-  assert.deepEqual(modeIds, [
+test('GAME_MODES and scenarioRegistry register all classic scenarios including 1512, 1683, and 1876', () => {
+  const modeIds = GAME_MODES.map((m) => m.id);
+  const classicOrder = [
     'EMPIRES_1440',
     'EMPIRES_1512',
     'EMPIRES_1683',
     'SICK_MAN_1876',
     'WW2_1934',
     'STANDARD_2026',
-  ]);
+  ];
+  assert.deepEqual(
+    modeIds.filter((id) => classicOrder.includes(id)),
+    classicOrder
+  );
 
   const cfg1512 = getScenarioConfig('EMPIRES_1512');
   assert.equal(cfg1512.startYear, 1512);

@@ -13,6 +13,8 @@ import {
   TopHudHoldPopover,
   type HoldStatPopoverId,
 } from './TopHudHoldPopover';
+import { OilHudSlot } from './OilHudSlot';
+import { useGameStore } from '../../store/useGameStore';
 
 const HudMetricIcon: React.FC<{
   badgeId: CrispHudBadgeId;
@@ -102,6 +104,8 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
   onOpenManpowerModal: _onOpenManpowerModal,
 }) => {
   const [activeHoldStat, setActiveHoldStat] = useState<HoldStatPopoverId | null>(null);
+  const storeTerritories = useGameStore((s) => s.territories);
+  const storeRelations = useGameStore((s) => s.relations);
   const monthlyManpowerTotal = Math.round((playerEconomy.dailyManpower || 0) * 30);
   const popoverSupplyStatus: 'HEALTHY' | 'WARNING' | 'CRITICAL' = isSupplyCritical
     ? 'CRITICAL'
@@ -121,7 +125,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
     <>
       <div
         data-testid="hud-metrics-dock"
-        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-4 items-stretch rounded-xl border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
+        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-5 items-stretch rounded-xl border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
       >
         {/* 1. HAZİNE */}
         <button
@@ -138,12 +142,12 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
           title={treasuryTitle}
-          className={`modern-hud-metric group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
+          className={`modern-hud-metric group px-1.5 py-1 sm:px-2 sm:py-1.5 flex items-center gap-1.5 text-left transition-colors cursor-pointer ${
             activeTab === 'ECONOMY' ? metricActiveCls : metricHoverCls
           }`}
         >
           <HudMetricIcon badgeId="gold" active={activeTab === 'ECONOMY'} />
-          <span className="min-w-0 flex flex-col leading-none">
+          <span className="min-w-0 flex flex-col leading-[1.15]">
             <span
               className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
@@ -155,7 +159,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
               {treasuryLabel}
             </span>
             <span
-              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-bold mt-0.5 truncate ${
+              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] leading-[1.2] pb-[1px] font-bold mt-0.5 truncate ${
                 !dailyGoldSigned.startsWith('-') ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -191,14 +195,14 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
           title={researchTitle}
-          className={`modern-hud-metric relative group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
+          className={`modern-hud-metric relative group px-1.5 py-1 sm:px-2 sm:py-1.5 flex items-center gap-1.5 text-left transition-colors cursor-pointer ${
             unspentTechPoints > 0
               ? 'bg-amber-950/45 ring-1 ring-inset ring-amber-400/70 hover:bg-amber-900/50'
               : metricHoverCls
           }`}
         >
           <HudMetricIcon badgeId="tech" active={unspentTechPoints > 0} />
-          <span className="min-w-0 flex-1 flex flex-col leading-none">
+          <span className="min-w-0 flex-1 flex flex-col leading-[1.15]">
             <span
               className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${
                 unspentTechPoints > 0 ? 'text-amber-200' : metricLabelCls
@@ -215,7 +219,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             </span>
             <span
               data-testid="hud-research-monthly-rate"
-              className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold text-[#c9bca3] mt-0.5 truncate"
+              className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] leading-[1.2] pb-[1px] font-semibold text-[#c9bca3] mt-0.5 truncate"
             >
               {researchMonthlyLabel}
             </span>
@@ -246,10 +250,10 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
           title={legacyTitle}
-          className={`modern-hud-metric group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
+          className={`modern-hud-metric group px-1.5 py-1 sm:px-2 sm:py-1.5 flex items-center gap-1.5 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
         >
           <HudMetricIcon badgeId="legacy" />
-          <span className="min-w-0 flex flex-col leading-none">
+          <span className="min-w-0 flex flex-col leading-[1.15]">
             <span
               className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
@@ -260,13 +264,26 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             >
               {Math.floor(playerNation.legacyPoints ?? 0)}
             </span>
-            <span className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold text-[#d7be85] mt-0.5 truncate">
+            <span className="modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] leading-[1.2] pb-[1px] font-semibold text-[#d7be85] mt-0.5 truncate">
               {legacyMonthlyLabel}
             </span>
           </span>
         </button>
 
-        {/* 4. ORDU */}
+        {/* 4. PETROL */}
+        <OilHudSlot
+          playerNation={playerNation}
+          territories={storeTerritories}
+          relations={storeRelations}
+          topBorderCellCls={topBorderCellCls}
+          metricLabelCls={metricLabelCls}
+          metricValueCls={metricValueCls}
+          metricActiveCls={metricActiveCls}
+          metricHoverCls={metricHoverCls}
+          intlLocale={intlLocale}
+        />
+
+        {/* 5. ORDU */}
         <button
           type="button"
           data-testid="hud-army-btn"
@@ -285,12 +302,12 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
           }}
           title={armyTitle}
-          className={`modern-hud-metric relative group px-2.5 py-1.5 sm:px-3 sm:py-1.5 flex items-center gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${
+          className={`modern-hud-metric relative group col-span-2 sm:col-span-1 px-1.5 py-1 sm:px-2 sm:py-1.5 flex items-center gap-1.5 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${
             activeTab === 'MILITARY' ? metricActiveCls : metricHoverCls
           }`}
         >
           <HudMetricIcon badgeId="army" active={activeTab === 'MILITARY'} />
-          <span className="min-w-0 flex-1 flex flex-col leading-none">
+          <span className="min-w-0 flex-1 flex flex-col leading-[1.15]">
             <span
               className={`modern-hud-metric-lbl text-[8.5px] font-semibold tracking-[0.04em] ${metricLabelCls}`}
             >
@@ -309,7 +326,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             </span>
             <span
               data-testid="hud-manpower-growth"
-              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] font-semibold mt-0.5 truncate ${
+              className={`modern-hud-metric-sub font-mono-num tabular-nums text-[9.5px] leading-[1.2] pb-[1px] font-semibold mt-0.5 truncate ${
                 isSupplyCritical
                   ? 'text-rose-300'
                   : isSupplyStrained
@@ -321,7 +338,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
                 ? `İkmal! · İG ${manpowerLabel}`
                 : isSupplyStrained
                 ? `İkmal · İG ${manpowerLabel}`
-                : `İG ${manpowerLabel} · +${manpowerGrowthLabel}`}
+                : <>İG {manpowerLabel}<span className="hidden lg:inline"> · +{manpowerGrowthLabel}</span></>}
             </span>
           </span>
           {recentRecruitFeedback && (

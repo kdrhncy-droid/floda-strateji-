@@ -1,6 +1,17 @@
 import { GameModeId } from '../types/game';
 
-export type ScenarioEraBucket = '1440' | '1512' | '1683' | '1876' | '1934' | '2026';
+export type ScenarioEraBucket =
+  | '1440'
+  | '1512'
+  | '1683'
+  | '1836'
+  | '1876'
+  | '1914'
+  | '1934'
+  | '1939'
+  | '1950'
+  | '1991'
+  | '2026';
 
 export interface ScenarioConfig {
   id: GameModeId;
@@ -36,6 +47,14 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     rankingsTitle: '1683 Cihan Devletleri Güç Sıralaması',
     campaignBadge: '1683: II. Viyana Kuşatması',
   },
+  VICTORIA_1836: {
+    id: 'VICTORIA_1836',
+    eraBucket: '1836',
+    startYear: 1836,
+    title: '1836: Viktorya & Tanzimat Çağı',
+    rankingsTitle: '1836 Büyük Güçler Sıralaması',
+    campaignBadge: '1836: Viktorya & Tanzimat',
+  },
   SICK_MAN_1876: {
     id: 'SICK_MAN_1876',
     eraBucket: '1876',
@@ -44,6 +63,14 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     rankingsTitle: '1876 Büyük Güçler Sıralaması',
     campaignBadge: '1876: Osmanlı’nın Hasta Adamı Yılları',
   },
+  GREAT_WAR_1914: {
+    id: 'GREAT_WAR_1914',
+    eraBucket: '1914',
+    startYear: 1914,
+    title: '1914: Büyük Savaşın Eşiğinde',
+    rankingsTitle: '1914 I. Dünya Savaşı Güç Sıralaması',
+    campaignBadge: '1914: Büyük Savaş',
+  },
   WW2_1934: {
     id: 'WW2_1934',
     eraBucket: '1934',
@@ -51,6 +78,30 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     title: '1934: Fırtına Öncesi Sessizlik',
     rankingsTitle: '1934 Küresel Güç Sıralaması',
     campaignBadge: '1934: Fırtına Öncesi Sessizlik',
+  },
+  WW2_1939: {
+    id: 'WW2_1939',
+    eraBucket: '1939',
+    startYear: 1939,
+    title: '1939: II. Dünya Savaşı Şafağı',
+    rankingsTitle: '1939 Küresel Güç Sıralaması',
+    campaignBadge: '1939: II. Dünya Savaşı',
+  },
+  COLD_WAR_1950: {
+    id: 'COLD_WAR_1950',
+    eraBucket: '1950',
+    startYear: 1950,
+    title: '1950: Soğuk Savaş & Demir Perde',
+    rankingsTitle: '1950 Soğuk Savaş Güç Sıralaması',
+    campaignBadge: '1950: Soğuk Savaş',
+  },
+  POST_SOVIET_1991: {
+    id: 'POST_SOVIET_1991',
+    eraBucket: '1991',
+    startYear: 1991,
+    title: '1991: Yeni Dünya Düzeni',
+    rankingsTitle: '1991 Küresel Güç Sıralaması',
+    campaignBadge: '1991: Yeni Dünya Düzeni',
   },
   STANDARD_2026: {
     id: 'STANDARD_2026',
@@ -71,7 +122,11 @@ export function isEarlyEmpireMode(gameMode?: GameModeId | string): boolean {
 }
 
 export function is1876Mode(gameMode?: GameModeId | string): boolean {
-  return gameMode === 'SICK_MAN_1876';
+  return (
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'VICTORIA_1836' ||
+    gameMode === 'GREAT_WAR_1914'
+  );
 }
 
 export function isOttomanHeritageMode(gameMode?: GameModeId | string): boolean {
@@ -79,7 +134,9 @@ export function isOttomanHeritageMode(gameMode?: GameModeId | string): boolean {
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
     gameMode === 'EMPIRES_1683' ||
-    gameMode === 'SICK_MAN_1876'
+    gameMode === 'VICTORIA_1836' ||
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'GREAT_WAR_1914'
   );
 }
 
@@ -88,8 +145,13 @@ export function isHistoricalScenarioMode(gameMode?: GameModeId | string): boolea
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
     gameMode === 'EMPIRES_1683' ||
+    gameMode === 'VICTORIA_1836' ||
     gameMode === 'SICK_MAN_1876' ||
-    gameMode === 'WW2_1934'
+    gameMode === 'GREAT_WAR_1914' ||
+    gameMode === 'WW2_1934' ||
+    gameMode === 'WW2_1939' ||
+    gameMode === 'COLD_WAR_1950' ||
+    gameMode === 'POST_SOVIET_1991'
   );
 }
 

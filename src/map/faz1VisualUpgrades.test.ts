@@ -70,9 +70,9 @@ test('winter snow blanket alpha fades smoothly from macro overview to tactical c
   const close = computeWinterBlanketLayerAlpha(7.5);
   const deep = computeWinterBlanketLayerAlpha(9.5);
 
-  assert.equal(overview, 0.64);
-  assert.ok(regional < overview && regional > 0.4);
-  assert.ok(close < regional && close >= 0.18);
+  assert.equal(overview, 0.34);
+  assert.ok(regional < overview && regional > 0.2);
+  assert.ok(close < regional && close >= 0.09);
   assert.equal(deep, 0);
 });
 

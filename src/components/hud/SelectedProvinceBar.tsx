@@ -112,6 +112,7 @@ interface SelectedProvinceBarProps {
   onLaunchNuclearStrike?: (territoryId: string) => void;
   onSelectTerritory: (territoryId: string) => void;
   onOpenFullDrawer: () => void;
+  onOpenRecruitForUnit?: (territoryId: string | undefined, unitType: UnitType) => void;
   onInspectNation?: (nationId: string) => void;
   onOpenBattleOverview?: () => void;
   onClear: () => void;
@@ -148,6 +149,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   onLaunchNuclearStrike,
   onSelectTerritory,
   onOpenFullDrawer,
+  onOpenRecruitForUnit,
   onInspectNation,
   onOpenBattleOverview,
   onClear,
@@ -448,14 +450,9 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
           pNation={nations[playerNationId] || owner}
           cleanName={cleanName}
           gameMode={gameMode}
-          armyGen={armyGen}
           nationalSupply={nationalSupply}
           provSupplyContrib={provSupplyContrib}
-          quickUnitType={quickUnitType}
           onSelectUnitType={setQuickUnitType}
-          onQuickRecruitInfantry={onQuickRecruitInfantry}
-          onRecruitUnit={onRecruitUnit}
-          onBatchRecruitUnits={onBatchRecruitUnits}
           onClose={() => setRecruitOpen(false)}
         />
       )}
@@ -694,8 +691,14 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               totalTroops={activeTotalTroops}
               gameMode={gameMode}
               tier={activeModTier}
+              ownerNation={activeArmyOwner}
               containerTestId="province-army-composition-strip"
               testIdPrefix="province-unit-card"
+              onUnitCardClick={
+                isPlayerOwned && !territory.isOccupied && onOpenRecruitForUnit
+                  ? (unitType) => onOpenRecruitForUnit(territory.id, unitType)
+                  : undefined
+              }
             />
           );
         })()}

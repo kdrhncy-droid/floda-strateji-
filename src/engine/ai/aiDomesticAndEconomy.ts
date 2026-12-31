@@ -1,5 +1,6 @@
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
 import { computeAiPeacetimeMaxQueues } from './aiMobilizationScale';
+import { recruitAiCustomLandTemplate } from './aiUnitDesignEngine';
 import { computeAiArmySpendableTreasury } from './aiInvestmentPriority';
 import {
   BUILDINGS,
@@ -31,6 +32,7 @@ import {
   calculateRecruitGoldCost,
   calculateRecruitmentDurationDays,
 } from '../actions/recruitmentActions';
+import { getAiPriorityMilitaryFactory } from '../militaryFactoryEconomy';
 import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
@@ -245,9 +247,13 @@ export function evaluateAiTechAndModernization(params: {
     legacyOrderByPersonality[actorPersonality] ||
     legacyOrderByPersonality.DEFENDER!;
   const allLegacyIds = CIVILIZATION_LEGACIES.map((l) => l.id);
+  const needsOilCapLegacy =
+    (actorNation.oilStockpile ?? 0) >= 150 &&
+    getCivilizationLegacyTier(actorNation, 'STRATEGIC_OIL_RESERVES') < 3;
   const preferredLegacies: CivilizationLegacyId[] = [
+    ...(needsOilCapLegacy ? (['STRATEGIC_OIL_RESERVES'] as CivilizationLegacyId[]) : []),
     ...basePreferred,
-    ...allLegacyIds.filter((id) => !basePreferred.includes(id)),
+    ...allLegacyIds.filter((id) => !basePreferred.includes(id) && (!needsOilCapLegacy || id !== 'STRATEGIC_OIL_RESERVES')),
   ];
 
   for (let pass = 0; pass < 2; pass++) {
@@ -731,6 +737,16 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'mint', 'granary', 'barracks', 'armyHearth', 'roadNetwork', 'fortress',
               ];
 
+        const priorityMilFactory = getAiPriorityMilitaryFactory({
+          nationId: actorId,
+          ownedTerritories: preferredFirst,
+          hasCoastal: preferredFirst.some((p) => isTerritoryCoastal(p)),
+        });
+        if (priorityMilFactory) {
+          candidateBuildings.unshift(priorityMilFactory);
+        }
+        candidateBuildings.push('weaponsFactory', 'tankFactory', 'oilRefinery');
+
         const primaryScanLimit = Math.max(
           24,
           Math.min(96, Math.ceil(preferredFirst.length * 0.45))
@@ -950,51 +966,32 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           aiPersonality: actorPersonality,
         }) - 220
       );
-      const maxAffordableTroops =
-        Math.floor(((spendableTreasury / Math.max(100, peaceMinUnitCost)) * 1000) / 500) *
-        500;
-      const addTroops = Math.min(desiredTroops, maxAffordableTroops);
-      const levyCost =
-        addTroops >= 1000
-          ? calculateRecruitGoldCost('MIXED', addTroops, actorNation)
-          : Infinity;
-
-      if (addTroops >= 1000 && actorNation.treasury >= levyCost) {
-        actorNation = {
-          ...actorNation,
-          treasury: Math.max(0, actorNation.treasury - levyCost),
-          manpower: Math.max(0, actorNation.manpower - addTroops),
-        };
+      const desiredBatches = Math.max(1, Math.min(5, Math.floor(desiredTroops / 1000)));
+      const preferTank =
+        (actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST') &&
+        (nextTick + actorId.charCodeAt(0)) % 3 === 0;
+      const customRec = recruitAiCustomLandTemplate({
+        nation: actorNation,
+        targetProvince: targetProv,
+        desiredBatches,
+        preferTank,
+        spendableTreasuryLimit: spendableTreasury,
+        territories,
+        relations,
+        wars,
+        gameMode,
+        tick: nextTick,
+        queueIdPrefix: 'ai_dom_rec',
+      });
+      if (customRec.ok && customRec.queuedItem) {
+        actorNation = customRec.nextNation;
         updatedNations = {
           ...(updatedNations || nations),
           [actorId]: actorNation,
         };
-        const infCount = Math.round(addTroops * 0.66);
-        const armCount = Math.round(addTroops * 0.23);
-        const airCount = Math.max(0, addTroops - infCount - armCount);
-        const totalDays = calculateRecruitmentDurationDays(
-          addTroops,
-          'MIXED',
-          targetProv,
-          actorNation
-        );
-        const queuedItem: QueuedArmyRecruitment = {
-          id: `ai_dom_rec_${nextTick}_${targetProv.id}`,
-          unitType: 'MIXED',
-          label: 'Sınır Garnizonu Eğitimi',
-          troops: addTroops,
-          units: {
-            infantry: infCount,
-            armor: armCount,
-            airDrone: airCount,
-          },
-          progressDays: 0,
-          totalDays,
-          goldCost: levyCost,
-        };
         recordTerr({
           ...targetProv,
-          recruitmentQueue: [...(targetProv.recruitmentQueue || []), queuedItem],
+          recruitmentQueue: [...(targetProv.recruitmentQueue || []), customRec.queuedItem],
         });
       }
     }

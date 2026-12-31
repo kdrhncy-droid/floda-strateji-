@@ -16,6 +16,13 @@ export interface NotificationRelevanceContext {
   relevantNationNames: Set<string>;
 }
 
+export interface NotificationFilterPrefs {
+  war?: boolean;
+  diplomacy?: boolean;
+  construction?: boolean;
+  succession?: boolean;
+}
+
 export interface NotificationBadgeState {
   unreadNewsCount: number;
   parchmentAlertCount: number;
@@ -130,13 +137,21 @@ function mentionsRelevantNation(
 
 export function isWorldNewsToastRelevant(
   event: WorldNewsEvent,
-  context?: NotificationRelevanceContext
+  context?: NotificationRelevanceContext,
+  prefs?: NotificationFilterPrefs
 ): boolean {
   if (!context) return true;
 
   // Duplicate tech advantage / research unlock ribbons are shown via dedicated UI banners
   if (event.id.startsWith('tech-adv-')) {
     return false;
+  }
+
+  if (prefs) {
+    if (prefs.war === false && (event.type === 'WAR' || event.type === 'PEACE')) return false;
+    if (prefs.diplomacy === false && (event.type === 'COALITION' || Boolean(event.diplomaticIncident))) return false;
+    if (prefs.construction === false && Boolean(event.buildingCompletion)) return false;
+    if (prefs.succession === false && SUCCESSION_PATTERN.test(`${event.title} ${event.description}`)) return false;
   }
 
   const text = `${event.title} ${event.description}`;
@@ -220,8 +235,9 @@ export function selectImportantTickToast(params: {
   toasts: string[];
   currentToast: string | null;
   context: NotificationRelevanceContext;
+  prefs?: NotificationFilterPrefs;
 }): string | null {
-  const { toasts, currentToast, context } = params;
+  const { toasts, currentToast, context, prefs } = params;
   if (!toasts || toasts.length === 0) return null;
 
   const filtered: string[] = [];
@@ -230,6 +246,26 @@ export function selectImportantTickToast(params: {
   for (const rawMsg of toasts) {
     const msg = rawMsg?.trim();
     if (!msg || msg === currentToast) continue;
+
+    if (prefs) {
+      const lowerMsg = msg.toLocaleLowerCase('tr-TR');
+      if (prefs.construction === false && CONSTRUCTION_COMPLETE_PATTERN.test(msg)) continue;
+      if (prefs.succession === false && SUCCESSION_PATTERN.test(msg)) continue;
+      const isDiplomaticPactMsg = /(saldırmazlık paktı|savunma paktı|ittifak antlaşması|ticaret antlaşması|ültimatom|elçilik)/i.test(lowerMsg);
+      if (
+        prefs.war === false &&
+        !isDiplomaticPactMsg &&
+        /(savaş ilan|savaşa girdi|kuşatma|kuşatması|meydan muharebesi|muharebe|saldırı altında|fethedildi|bozguna uğra)/i.test(lowerMsg)
+      ) {
+        continue;
+      }
+      if (
+        prefs.diplomacy === false &&
+        /(ittifak|antlaşma|elçilik|elçi görevi|savunma paktı|saldırmazlık paktı|koalisyon paktı|ültimatom|ilişki geliştirme|ilişkileri düşürme)/i.test(lowerMsg)
+      ) {
+        continue;
+      }
+    }
 
     // Suppress routine low-signal movement/diplomacy/reminder chatter on mobile (AoH3 parity)
     if (

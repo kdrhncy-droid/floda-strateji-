@@ -663,7 +663,7 @@ test('computeNationRealmTypography scales country names proportionally to realm 
     ctx: spyCtx, typography: small!, x: 200, y: 200, angleRad: 0, alpha: 1, isPlayer: false, isAtWarWithPlayer: true,
   });
   assert.equal(drawnFills.length, 2);
-  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.7[0-9]\)$/.test(drawnFills[0]), `Expected semi-transparent blackish fill for player, got ${drawnFills[0]}`);
-  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.7[0-9]\)$/.test(drawnFills[1]), `Expected semi-transparent blackish fill for non-player, got ${drawnFills[1]}`);
+  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.[789][0-9]\)$/.test(drawnFills[0]), `Expected high-contrast blackish fill for player, got ${drawnFills[0]}`);
+  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.[789][0-9]\)$/.test(drawnFills[1]), `Expected high-contrast blackish fill for non-player, got ${drawnFills[1]}`);
 });
 

@@ -180,6 +180,54 @@ test('selectImportantTickToast blocks distant foreign successions, prioritizes c
     }),
     null
   );
+
+  // Granular category preferences suppress only disabled categories
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['Bursa: Kışla (Sv. 2/5) inşası tamamlandı!'],
+      currentToast: null,
+      context: ctx,
+      prefs: { construction: false },
+    }),
+    null
+  );
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['DİKKAT: Venedik savaş ilan etti!'],
+      currentToast: null,
+      context: ctx,
+      prefs: { war: false },
+    }),
+    null
+  );
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['Fransa ile yeni ittifak antlaşması imzalandı!'],
+      currentToast: null,
+      context: ctx,
+      prefs: { diplomacy: false },
+    }),
+    null
+  );
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['Osmanlı İmparatorluğu hükümdarı vefat etti!'],
+      currentToast: null,
+      context: ctx,
+      prefs: { succession: false },
+    }),
+    null
+  );
+  // Disabling war alerts must not swallow diplomatic pacts mentioning "saldırı"
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['Macaristan ile Saldırmazlık Paktı imzalandı!'],
+      currentToast: null,
+      context: ctx,
+      prefs: { war: false, diplomacy: true },
+    }),
+    'Macaristan ile Saldırmazlık Paktı imzalandı!'
+  );
 });
 
 test('computeNotificationBadgeState handles 0, 1, >9 (9+), negative inputs, panel clear, and save-load recalculation without false +9', async () => {

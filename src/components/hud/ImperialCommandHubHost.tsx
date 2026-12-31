@@ -123,38 +123,37 @@ export const ImperialCommandHubHost: React.FC<ImperialCommandHubHostProps> = ({
       {chronicles.recentUnlocked && (
         <div
           data-testid="achievement-unlocked-banner"
-          className="fixed top-[calc(env(safe-area-inset-top,0px)+4.5rem)] left-1/2 -translate-x-1/2 z-[84] pointer-events-auto px-3 max-w-[92vw]"
+          className="hud-achievement-banner fixed top-[calc(env(safe-area-inset-top,0px)+4.5rem)] left-1/2 -translate-x-1/2 [@media(max-height:540px)_and_(orientation:landscape)]:top-[82px] [@media(max-height:540px)_and_(orientation:landscape)]:left-auto [@media(max-height:540px)_and_(orientation:landscape)]:right-2 [@media(max-height:540px)_and_(orientation:landscape)]:translate-x-0 [@media(max-height:540px)_and_(orientation:landscape)]:max-w-[238px] [@media(max-height:540px)_and_(orientation:landscape)]:px-0 z-[84] pointer-events-auto px-3 max-w-[92vw]"
         >
-          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#19140d] border border-[#e0b86e]/75 shadow-2xl">
-            <div className="w-8 h-8 rounded-md bg-[#2b2112] border border-[#e0b86e]/50 flex items-center justify-center text-[#e8c67a] shrink-0">
-              <Award className="w-4 h-4" />
+          <div className="flex items-center gap-2 px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-lg bg-[#19140d]/95 border border-[#e0b86e]/70 shadow-xl backdrop-blur-sm">
+            <div className="w-6 h-6 [@media(max-height:540px)_and_(orientation:landscape)]:w-5 [@media(max-height:540px)_and_(orientation:landscape)]:h-5 rounded bg-[#2b2112] border border-[#e0b86e]/50 flex items-center justify-center text-[#e8c67a] shrink-0">
+              <Award className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3" />
             </div>
             <button
               type="button"
+              title={`${chronicles.recentUnlocked.title} — ${chronicles.recentUnlocked.description}`}
               onClick={() => {
                 chronicles.dismissRecentUnlocked();
                 setTab('ACHIEVEMENTS');
                 setOpen(true);
               }}
-              className="text-left min-w-0 cursor-pointer"
+              className="text-left min-w-0 cursor-pointer flex items-center gap-1.5"
             >
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#e0b86e]">
-                Başarım Açıldı
-              </div>
-              <div className="text-xs font-extrabold text-[#faf1de] truncate">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#e0b86e] shrink-0">
+                Başarım
+              </span>
+              <span className="text-[#7c6a4a] text-[10px] shrink-0">·</span>
+              <span className="text-[11px] font-bold text-[#faf1de] truncate">
                 {chronicles.recentUnlocked.title}
-              </div>
-              <div className="text-[11px] text-[#b3a48b] truncate">
-                {chronicles.recentUnlocked.description}
-              </div>
+              </span>
             </button>
             <button
               type="button"
               onClick={chronicles.dismissRecentUnlocked}
               aria-label="Bildirimi kapat"
-              className="w-6 h-6 rounded bg-[#251d13] hover:bg-[#34291b] text-[#c5b496] flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-5 h-5 rounded bg-[#251d13] hover:bg-[#34291b] text-[#c5b496] flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           </div>
         </div>

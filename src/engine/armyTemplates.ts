@@ -9,12 +9,18 @@ import {
   calculateRecruitGoldCost,
   calculateRecruitmentDurationDays,
 } from './actions/recruitmentActions';
+import {
+  ensureNationUnitTemplates,
+  getRecruitableTemplatesForCategory,
+} from './unitTemplates';
 
 export interface ArmyTemplate {
   id: string;
   name: string;
-  /** Number of 1,000-troop regiments per unit type */
+  /** Legacy number of 1,000-troop regiments per unit type (kept for backward compatibility) */
   counts: Partial<Record<UnitType, number>>;
+  /** Custom UnitTemplate ID -> number of 1,000-troop battalions */
+  templateCounts?: Record<string, number>;
   isStarter?: boolean;
   createdAt: number;
 }
@@ -74,6 +80,69 @@ export function normalizeArmyTemplateCounts(
     clean[unitType] = regiments;
   }
   return clean;
+}
+
+export function normalizeCustomTemplateCounts(
+  templateCounts: Record<string, number> | undefined | null
+): Record<string, number> {
+  if (!templateCounts || typeof templateCounts !== 'object') return {};
+  const clean: Record<string, number> = {};
+  for (const [id, raw] of Object.entries(templateCounts)) {
+    if (typeof id !== 'string' || !id.trim()) continue;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+    const count = Math.max(0, Math.min(50, Math.floor(raw)));
+    if (count > 0) clean[id] = count;
+  }
+  return clean;
+}
+
+/**
+ * Resolves any ArmyTemplate (custom templateCounts OR legacy starter/saved counts)
+ * into active UnitTemplate IDs for the given nation.
+ */
+export function resolveArmyTemplateToCustomCounts(
+  armyTemplate: ArmyTemplate,
+  nation: Pick<Nation, 'unlockedTechs' | 'unitTemplates'>,
+  gameMode: GameModeId = 'EMPIRES_1440'
+): Record<string, number> {
+  const allTemplates = ensureNationUnitTemplates(nation, gameMode);
+  const byId = new Map(allTemplates.map((t) => [t.id, t]));
+  const infTemplates = getRecruitableTemplatesForCategory(nation, 'infantry', gameMode);
+  const tankTemplates = getRecruitableTemplatesForCategory(nation, 'tank', gameMode);
+  const defaultInfId = infTemplates[0]?.id;
+  const defaultTankId = tankTemplates[0]?.id;
+
+  const resolved: Record<string, number> = {};
+
+  if (armyTemplate.templateCounts && Object.keys(armyTemplate.templateCounts).length > 0) {
+    for (const [tplId, rawCount] of Object.entries(armyTemplate.templateCounts)) {
+      const count = Math.max(0, Math.min(50, Math.floor(Number(rawCount) || 0)));
+      if (count <= 0) continue;
+      const found = byId.get(tplId);
+      if (found && found.category !== 'naval') {
+        resolved[found.id] = (resolved[found.id] || 0) + count;
+      } else {
+        const fallbackId = tplId.includes('tank') ? defaultTankId : defaultInfId;
+        if (fallbackId) {
+          resolved[fallbackId] = (resolved[fallbackId] || 0) + count;
+        }
+      }
+    }
+    if (Object.keys(resolved).length > 0) return resolved;
+  }
+
+  // Fallback / Starter conversion: map legacy unit types to active custom templates
+  for (const [unitType, rawCount] of Object.entries(armyTemplate.counts || {})) {
+    const count = Math.max(0, Math.min(50, Math.floor(Number(rawCount) || 0)));
+    if (count <= 0) continue;
+    const isTankBucket = unitType === 'armor' || unitType === 'heavyTank' || unitType === 'cavalry';
+    const targetId = isTankBucket ? defaultTankId || defaultInfId : defaultInfId || defaultTankId;
+    if (targetId) {
+      resolved[targetId] = (resolved[targetId] || 0) + count;
+    }
+  }
+
+  return resolved;
 }
 
 export function computeArmyTemplateSummary(params: {
@@ -141,6 +210,49 @@ export function createArmyTemplate(
   };
 }
 
+/**
+ * Creates a custom Army Composition referencing exact custom UnitTemplate IDs
+ * while also storing derived legacy `counts` for backward compatibility.
+ */
+export function createCustomArmyTemplate(params: {
+  name: string;
+  templateCounts: Record<string, number>;
+  nation: Pick<Nation, 'unlockedTechs' | 'unitTemplates'>;
+  gameMode?: GameModeId;
+  nowMs?: number;
+}): ArmyTemplate | null {
+  const { name, templateCounts, nation, gameMode = 'EMPIRES_1440', nowMs = Date.now() } = params;
+  const trimmed = name.trim().slice(0, 36);
+  if (!trimmed) return null;
+
+  const cleanTemplateCounts = normalizeCustomTemplateCounts(templateCounts);
+  const allTemplates = ensureNationUnitTemplates(nation, gameMode);
+  const byId = new Map(allTemplates.map((t) => [t.id, t]));
+
+  const derivedCounts: Partial<Record<UnitType, number>> = {};
+  const validTemplateCounts: Record<string, number> = {};
+
+  for (const [tplId, count] of Object.entries(cleanTemplateCounts)) {
+    const tpl = byId.get(tplId);
+    if (!tpl || tpl.category === 'naval') continue;
+    validTemplateCounts[tpl.id] = count;
+    const legacyKey: UnitType =
+      tpl.legacyUnitType || (tpl.category === 'tank' ? 'armor' : 'infantry');
+    derivedCounts[legacyKey] = (derivedCounts[legacyKey] || 0) + count;
+  }
+
+  if (Object.keys(validTemplateCounts).length === 0) return null;
+
+  return {
+    id: `tpl_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+    name: trimmed,
+    counts: derivedCounts,
+    templateCounts: validTemplateCounts,
+    isStarter: false,
+    createdAt: nowMs,
+  };
+}
+
 export function sanitizeStoredArmyTemplates(raw: unknown): ArmyTemplate[] {
   if (!Array.isArray(raw)) return [];
   const valid: ArmyTemplate[] = [];
@@ -154,11 +266,17 @@ export function sanitizeStoredArmyTemplates(raw: unknown): ArmyTemplate[] {
       rec.counts && typeof rec.counts === 'object'
         ? normalizeArmyTemplateCounts(rec.counts as Partial<Record<UnitType, number>>)
         : {};
-    if (Object.keys(counts).length === 0) continue;
+    const templateCounts =
+      rec.templateCounts && typeof rec.templateCounts === 'object'
+        ? normalizeCustomTemplateCounts(rec.templateCounts as Record<string, number>)
+        : undefined;
+    const hasTemplateCounts = Boolean(templateCounts && Object.keys(templateCounts).length > 0);
+    if (Object.keys(counts).length === 0 && !hasTemplateCounts) continue;
     valid.push({
       id: rec.id,
       name,
       counts,
+      ...(hasTemplateCounts ? { templateCounts } : {}),
       isStarter: false,
       createdAt: typeof rec.createdAt === 'number' ? rec.createdAt : Date.now(),
     });

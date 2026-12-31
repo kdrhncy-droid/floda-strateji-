@@ -11,8 +11,13 @@ const SCENARIO_MAP_PREVIEWS: Record<GameModeId, string> = {
   EMPIRES_1440: scenarioMap1440,
   EMPIRES_1512: scenarioMap1512,
   EMPIRES_1683: scenarioMap1683,
+  VICTORIA_1836: scenarioMap1876,
   SICK_MAN_1876: scenarioMap1876,
+  GREAT_WAR_1914: scenarioMap1876,
   WW2_1934: scenarioMap1934,
+  WW2_1939: scenarioMap1934,
+  COLD_WAR_1950: scenarioMap1934,
+  POST_SOVIET_1991: scenarioMap2026,
   STANDARD_2026: scenarioMap2026,
 };
 

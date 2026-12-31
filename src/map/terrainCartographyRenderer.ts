@@ -192,44 +192,36 @@ export const WORLD_RIVERS: readonly WorldRiverDef[] = [
 ];
 
 let activeMapColorTheme: MapColorThemeOption = 'CLASSIC_AOH3';
+let activeMountainReliefEnabled = true;
 const mapColorThemeListeners = new Set<() => void>();
 
-export function normalizeMapColorTheme(
-  theme: MapColorThemeOption | string | undefined
-): MapColorThemeOption {
-  if (
-    theme === 'VIBRANT_SOVEREIGN' ||
-    theme === 'HISTORICAL_PARCHMENT' ||
-    theme === 'IMPERIAL_DARK' ||
-    theme === 'CLASSIC_AOH3'
-  ) {
+export function normalizeMapColorTheme(theme: MapColorThemeOption | string | undefined): MapColorThemeOption {
+  if (theme === 'CLEAN_MATTE_RELIEF' || theme === 'VIBRANT_SOVEREIGN' || theme === 'HISTORICAL_PARCHMENT' || theme === 'IMPERIAL_DARK' || theme === 'CLASSIC_AOH3') {
     return theme;
   }
   return 'CLASSIC_AOH3';
 }
 
-export function setActiveMapColorTheme(
-  theme: MapColorThemeOption | string | undefined
-): void {
+export function setActiveMapColorTheme(theme: MapColorThemeOption | string | undefined): void {
   const next = normalizeMapColorTheme(theme);
   if (activeMapColorTheme === next) return;
   activeMapColorTheme = next;
   mapColorThemeListeners.forEach((cb) => cb());
 }
 
-export function getActiveMapColorTheme(): MapColorThemeOption {
-  return activeMapColorTheme;
+export function getActiveMapColorTheme(): MapColorThemeOption { return activeMapColorTheme; }
+export function isMountainReliefEnabled(): boolean { return activeMountainReliefEnabled; }
+export function setMountainReliefEnabled(enabled: boolean): void {
+  const next = Boolean(enabled);
+  if (activeMountainReliefEnabled === next) return;
+  activeMountainReliefEnabled = next;
+  mapColorThemeListeners.forEach((cb) => cb());
 }
-
-export function isDetailedTerrainModeActive(): boolean {
-  return false;
-}
+export function isDetailedTerrainModeActive(): boolean { return false; }
 
 export function subscribeMapColorThemeChange(cb: () => void): () => void {
   mapColorThemeListeners.add(cb);
-  return () => {
-    mapColorThemeListeners.delete(cb);
-  };
+  return () => { mapColorThemeListeners.delete(cb); };
 }
 subscribeHoi4HybridMapChange(() => mapColorThemeListeners.forEach((cb) => cb()));
 
@@ -279,12 +271,13 @@ export function harmonizePoliticalColor(
     ? maxCh < 85 ? 1.12 : 0.9
     : maxCh < 95 ? 1.32 : maxCh < 135 ? 1.2 : 1.03;
 
-  const desat = isHoi4 ? 0.24 : theme === 'VIBRANT_SOVEREIGN' ? 0.02 : theme === 'HISTORICAL_PARCHMENT' ? 0.22 : theme === 'IMPERIAL_DARK' ? 0.06 : 0.08;
-  const satBoost = isHoi4 ? 0.96 : theme === 'VIBRANT_SOVEREIGN' ? 1.18 : theme === 'HISTORICAL_PARCHMENT' ? 0.92 : theme === 'IMPERIAL_DARK' ? 1.08 : 1.05;
+  const isMatte = theme === 'CLEAN_MATTE_RELIEF';
+  const desat = isHoi4 ? 0.24 : isMatte ? 0.14 : theme === 'VIBRANT_SOVEREIGN' ? 0.02 : theme === 'HISTORICAL_PARCHMENT' ? 0.22 : theme === 'IMPERIAL_DARK' ? 0.06 : 0.08;
+  const satBoost = isHoi4 ? 0.96 : isMatte ? 1.02 : theme === 'VIBRANT_SOVEREIGN' ? 1.18 : theme === 'HISTORICAL_PARCHMENT' ? 0.92 : theme === 'IMPERIAL_DARK' ? 1.08 : 1.05;
 
-  const warmR = isHoi4 ? Math.min(255, lum * 0.98 + 8) : Math.min(255, lum * 1.06 + (theme === 'HISTORICAL_PARCHMENT' ? 20 : 12));
-  const warmG = isHoi4 ? Math.min(255, lum * 0.98 + 9) : Math.min(255, lum * 1.03 + (theme === 'HISTORICAL_PARCHMENT' ? 15 : 9));
-  const warmB = isHoi4 ? Math.min(255, lum * 1.0 + 11) : Math.max(0, lum * 0.97 + (theme === 'HISTORICAL_PARCHMENT' ? 6 : 4));
+  const warmR = isHoi4 ? Math.min(255, lum * 0.98 + 8) : isMatte ? Math.min(255, lum * 1.02 + 10) : Math.min(255, lum * 1.06 + (theme === 'HISTORICAL_PARCHMENT' ? 20 : 12));
+  const warmG = isHoi4 ? Math.min(255, lum * 0.98 + 9) : isMatte ? Math.min(255, lum * 1.02 + 10) : Math.min(255, lum * 1.03 + (theme === 'HISTORICAL_PARCHMENT' ? 15 : 9));
+  const warmB = isHoi4 ? Math.min(255, lum * 1.0 + 11) : isMatte ? Math.min(255, lum * 1.03 + 11) : Math.max(0, lum * 0.97 + (theme === 'HISTORICAL_PARCHMENT' ? 6 : 4));
 
   r = lum + (r - lum) * satBoost;
   g = lum + (g - lum) * satBoost;
@@ -361,6 +354,7 @@ export function getBiomeOverlayOpacityForZoom(
   const isHoi4 = isHoi4HybridMapActive();
   const isDetailed = isDetailedTerrainModeActive() || isHoi4;
   if (mapMode === 'TERRAIN') return isHoi4 ? 0.88 : 0.56;
+  if (activeMapColorTheme === 'CLEAN_MATTE_RELIEF') return mapMode === 'POLITICAL' ? 0.02 : 0.01;
   if (mapMode !== 'POLITICAL') return isDetailed ? 0.1 : 0.04;
   const zoomBoost = Math.min(1, Math.max(0, (zoomK - 1.2) / 3.0));
   if (isDetailed) {
@@ -374,6 +368,7 @@ export function getReliefMultiplyOpacityForZoom(
   zoomK: number
 ): number {
   const isHoi4 = isHoi4HybridMapActive();
+  const isMatteRelief = activeMapColorTheme === 'CLEAN_MATTE_RELIEF';
   const isDetailed = isDetailedTerrainModeActive() || isHoi4;
   const base =
     mapMode === 'TERRAIN'
@@ -381,13 +376,17 @@ export function getReliefMultiplyOpacityForZoom(
         ? 0.88
         : 0.8
       : mapMode === 'POLITICAL'
-      ? isDetailed
+      ? isMatteRelief
+        ? 0.64
+        : isDetailed
         ? 0.62
         : 0.48
+      : isMatteRelief
+      ? 0.42
       : 0.32;
   if (zoomK <= 2.6) return base;
   const fadeT = Math.min(1, (zoomK - 2.6) / 3.8);
-  const closeMult = mapMode === 'TERRAIN' ? 0.74 : isDetailed ? 0.62 : 0.56;
+  const closeMult = mapMode === 'TERRAIN' ? 0.74 : isMatteRelief ? 0.72 : isDetailed ? 0.62 : 0.56;
   return Number((base * (1 - fadeT * (1 - closeMult))).toFixed(3));
 }
 
@@ -525,6 +524,7 @@ export function renderTopographicReliefOverlay(params: {
   skipClip?: boolean;
 }): void {
   const { ctx, dimsKey, landUnionPath, paths, projection, mapMode, zoomK, skipClip } = params;
+  if (!activeMountainReliefEnabled && mapMode !== 'TERRAIN') return;
   const relief = getOrBuildTerrainRelief(dimsKey, projection, paths);
   if (!relief) return;
 
@@ -533,7 +533,8 @@ export function renderTopographicReliefOverlay(params: {
   const isDetailed = isDetailedTerrainModeActive();
   const biomeAlpha = getBiomeOverlayOpacityForZoom(mapMode, zoomK);
   const multAlpha = getReliefMultiplyOpacityForZoom(mapMode, zoomK);
-  const hiAlpha = isTerrainMode ? 0.52 : isPolitical ? (isDetailed ? 0.28 : 0.22) : 0.18;
+  const isMatteRelief = activeMapColorTheme === 'CLEAN_MATTE_RELIEF';
+  const hiAlpha = isTerrainMode ? 0.52 : isPolitical ? (isMatteRelief ? 0.34 : isDetailed ? 0.28 : 0.22) : 0.18;
 
   ctx.save();
   if (!skipClip && !relief.landMasked && landUnionPath) {

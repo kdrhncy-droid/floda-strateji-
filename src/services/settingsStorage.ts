@@ -61,6 +61,38 @@ export function loadGameSettings(): GameSettings {
         typeof parsed.showLiveEventTicker === 'boolean'
           ? parsed.showLiveEventTicker
           : DEFAULT_GAME_SETTINGS.showLiveEventTicker,
+      mountainReliefEnabled:
+        typeof parsed.mountainReliefEnabled === 'boolean'
+          ? parsed.mountainReliefEnabled
+          : DEFAULT_GAME_SETTINGS.mountainReliefEnabled,
+      fortificationChainsEnabled:
+        typeof parsed.fortificationChainsEnabled === 'boolean'
+          ? parsed.fortificationChainsEnabled
+          : DEFAULT_GAME_SETTINGS.fortificationChainsEnabled,
+      autoQualityBalanceEnabled:
+        typeof parsed.autoQualityBalanceEnabled === 'boolean'
+          ? parsed.autoQualityBalanceEnabled
+          : DEFAULT_GAME_SETTINGS.autoQualityBalanceEnabled,
+      spatialCombatAudioEnabled:
+        typeof parsed.spatialCombatAudioEnabled === 'boolean'
+          ? parsed.spatialCombatAudioEnabled
+          : DEFAULT_GAME_SETTINGS.spatialCombatAudioEnabled,
+      notifWarEnabled:
+        typeof parsed.notifWarEnabled === 'boolean'
+          ? parsed.notifWarEnabled
+          : DEFAULT_GAME_SETTINGS.notifWarEnabled,
+      notifDiplomacyEnabled:
+        typeof parsed.notifDiplomacyEnabled === 'boolean'
+          ? parsed.notifDiplomacyEnabled
+          : DEFAULT_GAME_SETTINGS.notifDiplomacyEnabled,
+      notifConstructionEnabled:
+        typeof parsed.notifConstructionEnabled === 'boolean'
+          ? parsed.notifConstructionEnabled
+          : DEFAULT_GAME_SETTINGS.notifConstructionEnabled,
+      notifSuccessionEnabled:
+        typeof parsed.notifSuccessionEnabled === 'boolean'
+          ? parsed.notifSuccessionEnabled
+          : DEFAULT_GAME_SETTINGS.notifSuccessionEnabled,
     };
   } catch {
     return DEFAULT_GAME_SETTINGS;

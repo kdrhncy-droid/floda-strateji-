@@ -273,8 +273,9 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       isPlayerTerritory || isTerritoryInLocalTheater(t.id, playerTheater);
     const ownerNation = nations[t.ownerId];
     const isCapital = Boolean(
-      t.isCapital ||
-        (ownerNation ? ownerNation.capitalTerritoryId === t.id : t.id === t.ownerId)
+      ownerNation?.capitalTerritoryId
+        ? ownerNation.capitalTerritoryId === t.id
+        : t.isCapital || t.id === t.ownerId
     );
     const isDistrictTier = Boolean(t.isDistrict) && !isCapital;
     const hasIntel =

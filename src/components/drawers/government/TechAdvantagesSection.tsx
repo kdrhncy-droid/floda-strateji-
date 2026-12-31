@@ -55,6 +55,7 @@ const ADVANTAGE_ICONS: Record<
   ARMY_LOGISTICS_UPKEEP: Truck,
   CONSTRUCTION_CAPACITY: Hammer,
   RESEARCH_ACCELERATION: Sparkles,
+  OIL_STORAGE_LOGISTICS: Truck,
 };
 
 const INVEST_ART_CAPITAL: TechArtworkAsset = {
@@ -205,6 +206,13 @@ const ADVANTAGE_TIER_ARTWORKS: Record<TechAdvantageId, TechArtworkAsset[]> = {
     BUILDING_ARTWORK_MAP.researchCenter,
     TECH_ARTWORK_MAP.ENGINEERING,
     BUILDING_ARTWORK_MAP.researchCenter,
+  ],
+  OIL_STORAGE_LOGISTICS: [
+    INVEST_ART_LOGISTICS,
+    BUILDING_ARTWORK_MAP.oilRefinery,
+    BUILDING_ARTWORK_MAP.industrialComplex,
+    BUILDING_ARTWORK_MAP.shipyard,
+    BUILDING_ARTWORK_MAP.oilRefinery,
   ],
 };
 

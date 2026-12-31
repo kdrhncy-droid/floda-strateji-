@@ -14,6 +14,7 @@ import type {
   NavalFleet,
   SeaArmy,
   Territory,
+  UnitType,
 } from '../../types/game';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import type { GameStoreState } from '../../store/storeTypes';
@@ -64,6 +65,12 @@ export interface CampaignDrawersHostProps {
   onOpenLegacyModal: () => void;
   onOpenTechTreeModal: () => void;
   onOpenPlayerInvestments: () => void;
+  requestedMilitaryTab?: {
+    tab: 'RECRUIT' | 'INDUSTRY';
+    seq: number;
+    unitType?: UnitType;
+    territoryId?: string;
+  } | null;
   actions: GameStoreState;
 }
 
@@ -106,6 +113,7 @@ export function CampaignDrawersHost({
   onOpenLegacyModal,
   onOpenTechTreeModal,
   onOpenPlayerInvestments,
+  requestedMilitaryTab,
   actions,
 }: CampaignDrawersHostProps) {
   return (
@@ -274,6 +282,7 @@ export function CampaignDrawersHost({
           tick={tick}
           gameMode={gameMode}
           campaignDifficulty={campaignDifficulty}
+          requestedMilitaryTab={requestedMilitaryTab}
         />
       )}
     </Suspense>

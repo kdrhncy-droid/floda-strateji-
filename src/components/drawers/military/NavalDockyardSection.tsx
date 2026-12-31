@@ -15,15 +15,15 @@ import {
   getNationModernizedNavalTier,
   getNationUnlockedNavalTier,
   getNavalEraLabel,
-  getNavalEraShips,
   getNavalShipDefinition,
   getTotalShipCount,
 } from '../../../engine/navalFleetEngine';
 import { isTerritoryCoastal } from '../../../engine/worldBuilder';
-import { getFleetFlagshipArtworkUrl, getNavalShipArtworkUrl } from '../navalArtwork';
+import { getFleetFlagshipArtworkUrl } from '../navalArtwork';
 import { sound } from '../../../utils/soundEngine';
 import { computeAdmiralFleetBonuses } from '../../../engine/admiralEngine';
 import { AdmiralCommandPanel } from './AdmiralCommandPanel';
+import { CustomNavalTemplateList } from './CustomNavalTemplateList';
 
 interface NavalDockyardSectionProps {
   playerNation: Nation;
@@ -42,34 +42,12 @@ interface NavalDockyardSectionProps {
   onClose: () => void;
 }
 
-const CLASS_META: Record<
-  NavalShipClass,
-  { badge: string; accent: string; roleShort: string }
-> = {
-  heavy: {
-    badge: 'AĞIR SINIF',
-    accent: 'text-amber-300 border-amber-500/45 bg-amber-950/55',
-    roleShort: 'Yüksek zırh & ateş gücü · Uzun deniz savaşlarının belkemiği',
-  },
-  ranged: {
-    badge: 'MENZİLLİ SINIF',
-    accent: 'text-sky-300 border-sky-500/45 bg-sky-950/55',
-    roleShort: 'En geniş kıyı ablukası menzili & uzak topçu/füze desteği',
-  },
-  fast: {
-    badge: 'SERİ SINIF',
-    accent: 'text-emerald-300 border-emerald-500/45 bg-emerald-950/55',
-    roleShort: 'En yüksek seyir hızı · Hızlı devriye ve akın filoları',
-  },
-};
-
 export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
   playerNation,
   territories,
   navalFleets,
   selectedNavalFleetId,
   gameMode,
-  onBuildNavalShip,
   onModernizeNationalNavy,
   onSelectNavalFleet,
   onStartNavalFleetOrder,
@@ -103,10 +81,6 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
 
   const modernizedNavalTier = getNationModernizedNavalTier(playerNation, gameMode);
   const unlockedNavalTier = getNationUnlockedNavalTier(playerNation, gameMode);
-  const eraShips = useMemo(
-    () => getNavalEraShips(modernizedNavalTier),
-    [modernizedNavalTier]
-  );
   const modInfo = useMemo(
     () => calculateNavyModernizationCost(playerNation, navalFleets, gameMode),
     [playerNation, navalFleets, gameMode]
@@ -234,136 +208,15 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
             )}
           </div>
 
-          {/* 3 Warship Class Cards (Heavy / Ranged / Fast) — Drawer-native single-column horizontal layout */}
-          <div className="grid grid-cols-1 gap-2.5">
-            {eraShips.map((ship) => {
-              const meta = CLASS_META[ship.shipClass];
-              const artUrl = getNavalShipArtworkUrl(ship.eraTier, ship.shipClass);
-              const cost1 = Math.round(ship.goldCost * discountMult);
-              const cost2 = cost1 * 2;
-              const canAfford1 = playerNation.treasury >= cost1;
-              const canAfford2 = playerNation.treasury >= cost2;
-
-              return (
-                <div
-                  key={ship.id}
-                  data-testid={`naval-ship-card-${ship.shipClass}`}
-                  className="rounded-2xl bg-[#17120d] border border-[#caa15a]/35 p-2.5 flex flex-col gap-2 shadow-lg"
-                >
-                  {/* Top Row: Oil-Painted Portrait + Class Header */}
-                  <div className="flex items-start gap-2.5">
-                    <div className="relative w-24 h-[74px] rounded-xl overflow-hidden border border-[#caa15a]/45 bg-[#0c141d] shrink-0">
-                      <img
-                        src={artUrl}
-                        alt={ship.name}
-                        className="w-full h-full object-cover object-center"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`px-1.5 py-0.5 rounded border text-[9px] font-extrabold tracking-wide ${meta.accent}`}
-                        >
-                          {meta.badge}
-                        </span>
-                        <span className="text-[10px] font-mono-num text-rose-300/90 font-semibold whitespace-nowrap">
-                          -{ship.dailyUpkeepGold} A/g
-                        </span>
-                      </div>
-                      <h3 className="font-display text-sm font-bold text-[#faf3e3] mt-1 leading-tight">
-                        {ship.name}
-                      </h3>
-                      <p className="text-[10px] text-[#c5b79e] leading-snug mt-0.5">
-                        {meta.roleShort}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Compact 4-Stat Strip */}
-                  <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num">
-                    <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                      <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                        <AoH3PaintedEmblem id="stat_attack" size="2xs" />
-                        Saldırı
-                      </span>
-                      <strong className="text-[#f3ead7] text-[11px]">{ship.attack}</strong>
-                    </div>
-                    <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                      <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                        <AoH3PaintedEmblem id="stat_defense" size="2xs" />
-                        Zırh
-                      </span>
-                      <strong className="text-[#f3ead7] text-[11px]">{ship.defense}</strong>
-                    </div>
-                    <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                      <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                        <AoH3PaintedEmblem id="stat_speed" size="2xs" />
-                        Hız
-                      </span>
-                      <strong className="text-emerald-300 text-[11px]">
-                        {ship.speedMult.toFixed(2)}x
-                      </strong>
-                    </div>
-                    <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
-                      <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
-                        <AoH3PaintedEmblem id="stat_blockade" size="2xs" />
-                        Abluka
-                      </span>
-                      <strong className="text-amber-200 text-[11px]">
-                        {ship.blockadeRadiusDeg.toFixed(1)}°
-                      </strong>
-                    </div>
-                  </div>
-
-                  {/* Cost & Build Buttons */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] font-mono-num text-[#e0b86e] font-bold flex items-center gap-1 whitespace-nowrap">
-                      <AoH3PaintedEmblem id="gold" size="2xs" />
-                      {cost1.toLocaleString('tr-TR')} Altın
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid={`build-ship-${ship.shipClass}-btn`}
-                        disabled={!activePort || shipyardLvl < 1 || !canAfford1}
-                        onClick={() => {
-                          if (!activePort) return;
-                          onBuildNavalShip?.(activePort.id, ship.shipClass, 1);
-                        }}
-                        className={`min-h-[34px] px-3 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
-                          activePort && shipyardLvl >= 1 && canAfford1
-                            ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] hover:brightness-105'
-                            : 'bg-[#211a13] text-[#7a6d59] border border-[#342a1e] cursor-not-allowed'
-                        }`}
-                      >
-                        +1 İnşa Et
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!activePort || shipyardLvl < 1 || !canAfford2}
-                        onClick={() => {
-                          if (!activePort) return;
-                          onBuildNavalShip?.(activePort.id, ship.shipClass, 2);
-                        }}
-                        className={`min-h-[34px] px-2.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
-                          activePort && shipyardLvl >= 1 && canAfford2
-                            ? 'bg-[#1d1711] hover:bg-[#2a2117] border-[#caa15a]/45 text-[#e0b86e]'
-                            : 'bg-[#1a140f] text-[#6d6150] border-[#2e251a] cursor-not-allowed'
-                        }`}
-                        title={
-                          shipyardLvl < 1
-                            ? 'Önce Tersane (Liman) inşa edin'
-                            : `2x ${ship.name} (${cost2.toLocaleString('tr-TR')} Altın)`
-                        }
-                      >
-                        +2
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* Active Custom Naval Templates with Multi-Resource Validation */}
+          {activePort && (
+            <CustomNavalTemplateList
+              playerNation={playerNation}
+              territories={territories}
+              activePort={activePort}
+              gameMode={gameMode}
+            />
+          )}
         </>
       )}
 

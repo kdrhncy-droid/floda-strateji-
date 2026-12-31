@@ -31,7 +31,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 8,
     manpowerPenaltyPct: 10,
     historicalNote: 'Tifüs, 20. yüzyılın ilk yarısında savaş, göç ve kötü sağlık koşullarıyla hızla yayılan gerçek bir salgın hastalıktı.',
-    artworkSrc: '/assets/images/epidemic_typhus_1934.jpg',
+    artworkSrc: '/assets/images/epidemic_typhus_1934.webp',
   },
   {
     id: 'polio_1938',
@@ -43,7 +43,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 5,
     manpowerPenaltyPct: 7,
     historicalNote: 'Polio salgınları 1930’lu ve 1940’lı yıllarda birçok ülkede çocuk sağlığı ve kamu hizmetlerini zorladı.',
-    artworkSrc: '/assets/images/epidemic_polio_1938.jpg',
+    artworkSrc: '/assets/images/epidemic_polio_1938.webp',
   },
   {
     id: 'cholera_1934',
@@ -55,7 +55,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 9,
     manpowerPenaltyPct: 12,
     historicalNote: 'Kolera, temiz su ve kanalizasyon altyapısının yetersiz olduğu dönemlerde büyük halk sağlığı krizlerine yol açan gerçek bir hastalıktır.',
-    artworkSrc: '/assets/images/epidemic_cholera_1934.jpg',
+    artworkSrc: '/assets/images/epidemic_cholera_1934.webp',
   },
   {
     id: 'tuberculosis_1934',
@@ -67,7 +67,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 7,
     manpowerPenaltyPct: 9,
     historicalNote: 'Verem, 20. yüzyılın ilk yarısında sanatoryumlar ve uzun süreli tedavi gerektiren gerçek bir salgın hastalık yüküydü.',
-    artworkSrc: '/assets/images/epidemic_tuberculosis_1934.jpg',
+    artworkSrc: '/assets/images/epidemic_tuberculosis_1934.webp',
   },
   {
     id: 'malaria_1934',
@@ -79,7 +79,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 6,
     manpowerPenaltyPct: 11,
     historicalNote: 'Sıtma, özellikle sıcak ve sulak bölgelerde sivrisineklerle taşınan, gerçek ve tarihsel olarak yaygın bir hastalıktır.',
-    artworkSrc: '/assets/images/epidemic_malaria_1934.jpg',
+    artworkSrc: '/assets/images/epidemic_malaria_1934.webp',
   },
   {
     id: 'dysentery_1934',
@@ -91,7 +91,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 8,
     manpowerPenaltyPct: 10,
     historicalNote: 'Dizanteri, savaş ve göç dönemlerinde hijyen koşullarının bozulmasıyla yayılan gerçek bir bağırsak enfeksiyonudur.',
-    artworkSrc: '/assets/images/epidemic_dysentery_1934.jpg',
+    artworkSrc: '/assets/images/epidemic_dysentery_1934.webp',
   },
   {
     id: 'smallpox_1938',
@@ -103,7 +103,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 10,
     manpowerPenaltyPct: 13,
     historicalNote: 'Çiçek hastalığı, aşılama programları yaygınlaşmadan önce ağır kayıplara yol açan gerçek bir salgın hastalıktı.',
-    artworkSrc: '/assets/images/epidemic_smallpox_1938.jpg',
+    artworkSrc: '/assets/images/epidemic_smallpox_1938.webp',
   },
   {
     id: 'measles_1938',
@@ -115,7 +115,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 4,
     manpowerPenaltyPct: 6,
     historicalNote: 'Kızamık, aşı öncesi dönemde çocuklar arasında yaygın görülen gerçek bir bulaşıcı hastalıktı.',
-    artworkSrc: '/assets/images/epidemic_measles_1938.jpg',
+    artworkSrc: '/assets/images/epidemic_measles_1938.webp',
   },
   {
     id: 'influenza_2026',
@@ -127,7 +127,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 6,
     manpowerPenaltyPct: 8,
     historicalNote: 'İnfluenza salgınları modern ulaşım ağları üzerinden yayılabilen, gerçek ve tekrarlayan küresel sağlık krizleridir.',
-    artworkSrc: '/assets/images/epidemic_influenza_2026.jpg',
+    artworkSrc: '/assets/images/epidemic_influenza_2026.webp',
   },
   {
     id: 'covid_2026',
@@ -139,7 +139,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 4,
     manpowerPenaltyPct: 5,
     historicalNote: 'COVID-19, 2020’lerde sağlık kapasitesi ve ekonomik hareketlilik üzerinde küresel etkiler oluşturan gerçek bir salgındı.',
-    artworkSrc: '/assets/images/epidemic_covid_2026.jpg',
+    artworkSrc: '/assets/images/epidemic_covid_2026.webp',
   },
 ];
 

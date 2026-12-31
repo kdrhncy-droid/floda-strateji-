@@ -27,6 +27,7 @@ import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 import { generateStartingNavalFleets } from './navalFleetEngine';
 import { TECH_ADVANTAGES } from './researchAndAdvantagesEngine';
 import type { SaveGamePayload } from './saveRecordCodec';
+import { assignStartingMilitaryFactories } from './militaryFactoryEconomy';
 import { validateCampaignTimelapse } from './timelapseEngine';
 // Safely merges a saved payload with the current world baseline so new cities/provinces or corrupted fields never break older saves
 export function hydrateSavedPayload(
@@ -277,7 +278,7 @@ export function hydrateSavedPayload(
         Number.isFinite(merged.modernizedNavalTier)
           ? (Math.max(0, Math.min(3, Math.floor(merged.modernizedNavalTier))) as NavalEraTier)
           : baseN?.modernizedNavalTier,
-      ...hydrateNationStrategyFields(merged),
+      ...hydrateNationStrategyFields(merged, rawPayload.gameMode),
     };
   });
 
@@ -484,6 +485,7 @@ export function hydrateSavedPayload(
       };
     }
   });
+  assignStartingMilitaryFactories(mergedNations, mergedTerritories);
 
   const safeTick =
     typeof rawPayload.tick === 'number' && Number.isFinite(rawPayload.tick)

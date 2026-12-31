@@ -14,6 +14,7 @@ import {
 import { cleanNationName, formatTroopsShort } from '../utils/formatters';
 import { getOrCreateRelation, isAtWar } from './core/diplomacyHelpers';
 import { formatGameDate } from './simulationEngine';
+import { getScenarioStartYear } from '../data/scenarioRegistry';
 import { isTerritoryCoastal } from './worldBuilder';
 import { computeWorldPowerRankings } from './worldRankings';
 import {
@@ -31,18 +32,7 @@ export function getGameCalendarParts(
   tick: number,
   gameMode: GameModeId = 'EMPIRES_1440'
 ): CalendarDateParts {
-  const startYear =
-    gameMode === 'EMPIRES_1440'
-      ? 1440
-      : gameMode === 'EMPIRES_1512'
-      ? 1512
-      : gameMode === 'EMPIRES_1683'
-      ? 1683
-      : gameMode === 'SICK_MAN_1876'
-      ? 1876
-      : gameMode === 'WW2_1934'
-      ? 1934
-      : 2026;
+  const startYear = gameMode ? getScenarioStartYear(gameMode) : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const d = new Date(Date.UTC(startYear, 0, 1));
   d.setUTCDate(d.getUTCDate() + safeTick);

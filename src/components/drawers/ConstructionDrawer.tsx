@@ -39,6 +39,7 @@ import {
   getEffectiveBuildingMaxLevel,
   REMOVED_ENERGY_BUILDING_TYPES,
 } from '../../engine/energyAndConstructionEngine';
+import { computeNationStrategicStockpileProfile } from '../../engine/strategicEquipmentEconomy';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
 import {
   computeBuildingLegacyCost,
@@ -144,6 +145,16 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const nationConstructionCap = useMemo(
     () => computeNationConstructionCapacity(playerNation, territories),
     [playerNation, territories]
+  );
+
+  const strategicStockpileProfile = useMemo(
+    () =>
+      computeNationStrategicStockpileProfile({
+        nation: playerNation,
+        territories,
+        gameMode,
+      }),
+    [playerNation, territories, gameMode]
   );
 
   const getBuildingCostAndDays = (
@@ -667,19 +678,24 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
   return (
     <div
-      className="flex flex-col gap-1.5 h-full min-h-0"
+      className="flex flex-col flex-1 gap-1.5 h-full max-h-full min-h-0 overflow-hidden"
       data-testid="construction-drawer"
       data-construction-view={viewMode}
     >
-      {/* Top Telemetry Bar: Construction Sites & Energy */}
-      <div className="shrink-0">
-        <ConstructionTelemetryStrip cap={nationConstructionCap} energy={nationEnergyProfile} gameMode={gameMode} />
-      </div>
+      {/* Unified Sticky Top HUD: Şantiye Capacity + Monthly Resource Strip (+ Category Tabs in CATALOG mode) */}
+      <div
+        data-testid="construction-sticky-header"
+        className="sticky top-0 z-40 shrink-0 flex flex-col gap-1.5 bg-[#0f0d0a]/98 pb-1 border-b border-[#caa15a]/20"
+      >
+        <ConstructionTelemetryStrip
+          cap={nationConstructionCap}
+          energy={nationEnergyProfile}
+          stockpiles={strategicStockpileProfile}
+          gameMode={gameMode}
+        />
 
-      {viewMode === 'CATALOG' ? (
-        <>
-          {/* Sticky Category Filter Bar + Clean Hold-to-Build Hint */}
-          <div className="landscape-left-sticky-tabs space-y-1 shrink-0">
+        {viewMode === 'CATALOG' && (
+          <div className="space-y-1 shrink-0">
             <div
               role="tablist"
               aria-label="İnşaat kategorileri"
@@ -719,7 +735,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         setSelectedItemId(nextList[0].id);
                       }
                     }}
-                    className={`landscape-construction-category-tab min-h-[30px] sm:min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
+                    className={`landscape-construction-category-tab min-h-[40px] sm:min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow'
                         : 'text-[#d8cbb5] hover:text-white'
@@ -731,17 +747,21 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 px-1 text-[10.5px] leading-tight text-[#d6c8b0]">
+            <div className="flex items-center justify-between gap-2 px-1 text-[10px] leading-tight text-[#d6c8b0]">
               <span className="truncate">
-                Dokun: Şehir seç · Toplu veya basılı tut: Çoklu inşa
+                Dokun: Şehir seç · Basılı tut: Çoklu inşa
               </span>
               <span className="font-mono-num tabular-nums text-[#e0b86e] font-bold shrink-0">
                 {filteredItems.length} Yapı
               </span>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Compact Illustrated Oil-Painting Building Cards */}
+      {viewMode === 'CATALOG' ? (
+        <>
+          {/* Compact Illustrated Oil-Painting Building Cards (Only this region scrolls) */}
           <div
             ref={catalogScrollRef}
             data-testid="construction-catalog-list"

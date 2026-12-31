@@ -50,6 +50,9 @@ export const BUILDING_ENERGY_CONSUMPTION_PER_LEVEL: Record<BuildingType, number>
   centralBankBranch: 0,
   researchCenter: 0,
   diplomaticEmbassy: 0,
+  weaponsFactory: 0,
+  tankFactory: 0,
+  oilRefinery: 0,
 };
 
 export const POWER_PLANT_RESOURCE_MULT: Partial<Record<ResourceType, number>> = {};
@@ -370,6 +373,9 @@ const BUILDING_GATE_FAMILY: Record<BuildingType, BuildingGateFamily> = {
   centralBankBranch: 'ECO',
   researchCenter: 'SCI',
   diplomaticEmbassy: 'ADM',
+  weaponsFactory: 'MIL',
+  tankFactory: 'MIL',
+  oilRefinery: 'ECO',
 };
 
 /**

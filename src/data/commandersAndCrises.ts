@@ -353,7 +353,7 @@ export const CRISIS_EVENTS: CrisisEventDefinition[] = [
     category: 'JEOPOLITIK',
     description:
       '1940 yılında İtalya’nın Boğazlar’a yönelik tehditkâr tutumuna dair haberler Ankara’da yankı buldu. Nihal Atsız’ın Mussolini’ye hitaben yazdığı “Davetiye” şiiri, bu gerilime alaycı ve meydan okuyucu bir cevap olarak gündeme geldi. Hükümet şimdi bu metni siyasî bir karşılık olarak gönderip göndermemeye karar vermeli.',
-    artworkSrc: '/assets/images/event_1934_atsiz_davetiye_oil.jpg',
+    artworkSrc: '/assets/images/event_1934_atsiz_davetiye_oil.webp',
     historicalNote:
       'Tarihî olay ile oyun kurgusu ayrıdır: “Davetiye” Atsız’ın 1940 tarihli şiiridir; aşağıdaki sonuçlar FLODA’nın alternatif tarih oyun mekaniğine aittir. Şiirin tam metni yerine olayın tarihî bağlamı ve kararın sonuçları gösterilir.',
     sourceUrl: 'https://huseyinnihalatsiz.com/siir/davetiye/',

@@ -144,6 +144,7 @@ export const LEGACY_CARD_ARTWORK: Record<
   MARITIME_CHARTERS: { src: BUILDING_ARTWORK_MAP.shipyard.src, objectPosition: 'center 50%' },
   FORTRESS_ENGINEERING: { src: BUILDING_ARTWORK_MAP.militaryAcademy.src, objectPosition: 'center 46%' },
   CHANCERY_NETWORK: { src: BUILDING_ARTWORK_MAP.diplomaticEmbassy.src, objectPosition: 'center 46%' },
+  STRATEGIC_OIL_RESERVES: { src: BUILDING_ARTWORK_MAP.oilRefinery.src, objectPosition: 'center 48%' },
 };
 
 const BRANCH_CONFIGS: BranchVisualConfig[] = [

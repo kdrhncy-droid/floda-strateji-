@@ -9,6 +9,7 @@ import {
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
+import { getScenarioStartYear } from '../../data/scenarioRegistry';
 
 export const WAR_DECLARATION_BASE_AE = 8;
 export const COALITION_AE_THRESHOLD = 100;
@@ -292,8 +293,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
   }
 
   const leader = nations[activeCoalitionWar.attackerId];
-  const startYear =
-    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
+  const startYear = gameMode ? getScenarioStartYear(gameMode) : 2026;
   const dateObj = new Date(Date.UTC(startYear, 0, 1));
   dateObj.setUTCDate(dateObj.getUTCDate() + Math.max(0, Math.floor(tick)));
   const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];

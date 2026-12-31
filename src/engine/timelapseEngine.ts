@@ -11,6 +11,7 @@ import {
   WorldNewsEvent,
 } from '../types/game';
 import { formatGameDate } from './simulationEngine';
+import { getScenarioStartYear } from '../data/scenarioRegistry';
 
 export const MAX_TIMELAPSE_FRAMES = 600;
 export const MAX_TIMELAPSE_MILESTONES = 160;
@@ -19,18 +20,7 @@ export function getGameYearForTick(
   tick: number,
   gameMode: GameModeId | string | undefined
 ): number {
-  const startYear =
-    gameMode === 'EMPIRES_1440'
-      ? 1440
-      : gameMode === 'EMPIRES_1512'
-      ? 1512
-      : gameMode === 'EMPIRES_1683'
-      ? 1683
-      : gameMode === 'SICK_MAN_1876'
-      ? 1876
-      : gameMode === 'WW2_1934'
-      ? 1934
-      : 2026;
+  const startYear = gameMode ? getScenarioStartYear(gameMode) : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const dt = new Date(Date.UTC(startYear, 0, 1));
   dt.setUTCDate(dt.getUTCDate() + safeTick);

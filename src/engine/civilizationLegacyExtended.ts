@@ -140,6 +140,22 @@ export const EXTENDED_CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
       'Günlük DP +1.20 · Kabul +%14 · AE Sönümü +%44 · Bakım +%5',
     ],
   },
+  {
+    id: 'STRATEGIC_OIL_RESERVES',
+    branch: 'ECONOMY',
+    name: 'Stratejik Petrol Rezervleri',
+    description:
+      'Stratejik yer altı akaryakıt depolarını ve devlet rezerv ağını genişleterek maksimum petrol kapasitesini büyük ölçüde yükseltir.',
+    maxTier: 5,
+    tierCosts: [170, 510, 1320, 2000, 2500],
+    tierSummaries: [
+      'Petrol Kapasitesi +%15 · +50 Depo',
+      'Petrol Kapasitesi +%30 · +100 Depo',
+      'Petrol Kapasitesi +%50 · +150 Depo',
+      'Petrol Kapasitesi +%70 · +200 Depo',
+      'Petrol Kapasitesi +%95 · +250 Depo',
+    ],
+  },
 ];
 
 export interface ExtendedLegacyBonuses {
@@ -164,6 +180,8 @@ export interface ExtendedLegacyBonuses {
   extraAssimilationDelta: number;
   extraStabilityRecovery: number;
   extraUnrestDriftMult: number;
+  oilCapacityFlatBonus: number;
+  oilCapacityPctBonus: number;
   extendedTierSum: number;
 }
 
@@ -187,6 +205,7 @@ export function computeExtendedLegacyBonuses(
   const fortress = readTier(nation, 'FORTRESS_ENGINEERING');
   const soft = readTier(nation, 'CULTURAL_SOFT_POWER');
   const chancery = readTier(nation, 'CHANCERY_NETWORK');
+  const oilReserves = readTier(nation, 'STRATEGIC_OIL_RESERVES');
 
   const energyMultMap = [1, 1.06, 1.13, 1.21, 1.3, 1.4];
   const sitesMap = [0, 0, 1, 1, 2, 2];
@@ -253,7 +272,9 @@ export function computeExtendedLegacyBonuses(
     extraAssimilationDelta: govAssimMap[gov] ?? 0,
     extraStabilityRecovery: govStabMap[gov] ?? 0,
     extraUnrestDriftMult: Number(((softUnrestMap[soft] ?? 1) * (govUnrestMultMap[gov] ?? 1)).toFixed(3)),
+    oilCapacityFlatBonus: oilReserves * 50,
+    oilCapacityPctBonus: [0, 0.15, 0.3, 0.5, 0.7, 0.95][oilReserves] ?? 0,
     extendedTierSum:
-      energy + gov + synergy + maritime + elite + fortress + soft + chancery,
+      energy + gov + synergy + maritime + elite + fortress + soft + chancery + oilReserves,
   };
 }

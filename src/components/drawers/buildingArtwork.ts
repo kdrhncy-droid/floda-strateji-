@@ -485,6 +485,17 @@ export const BUILDING_ARTWORK_MAP: Record<BuildingType, TechArtworkAsset> = {
   centralBankBranch: BESPOKE_BUILDING_ART.IMPERIAL_BANK,
   researchCenter: BESPOKE_BUILDING_ART.RESEARCH_CENTER,
   diplomaticEmbassy: BESPOKE_BUILDING_ART.DIPLOMATIC_EMBASSY,
+  weaponsFactory: {
+    src: unitEra3FieldArtillery,
+    fallbackGradient: 'linear-gradient(135deg, #3b2013 0%, #7a3f1d 55%, #1a100c 100%)',
+    objectPosition: 'center 46%',
+  },
+  tankFactory: {
+    src: unitEra3MechanizedTank,
+    fallbackGradient: 'linear-gradient(135deg, #2d291d 0%, #5a5036 55%, #15130f 100%)',
+    objectPosition: 'center 46%',
+  },
+  oilRefinery: BESPOKE_RESOURCE_ART.OIL,
 };
 
 export const RESOURCE_ARTWORK_MAP: Record<ResourceType, TechArtworkAsset> = {

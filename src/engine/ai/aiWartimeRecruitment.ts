@@ -3,13 +3,9 @@ import type {
   DiplomaticRelation,
   GameModeId,
   Nation,
-  QueuedArmyRecruitment,
   Territory,
 } from '../../types/game';
-import {
-  calculateRecruitGoldCost,
-  calculateRecruitmentDurationDays,
-} from '../actions/recruitmentActions';
+import { calculateRecruitGoldCost } from '../actions/recruitmentActions';
 import type { AiAggressivenessLevel } from '../gameSettings';
 import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
 import { isTerritoryCoastal } from '../worldBuilder';
@@ -20,6 +16,7 @@ import {
   computeAiWartimePerFrontBatch,
   selectAiWartimeLevyTargets,
 } from './aiMobilizationScale';
+import { recruitAiCustomLandTemplate } from './aiUnitDesignEngine';
 
 export interface AiWartimeRecruitmentInput {
   actorId: string;
@@ -156,52 +153,33 @@ export function runAiWartimeRecruitment(
         levyTargets.length,
         availableMp
       );
-      const costPer1k = Math.max(
-        100,
-        calculateRecruitGoldCost('MIXED', 1000, actorNation)
-      );
       const wartimeSpendable = Math.max(
         0,
         actorNation.treasury - AI_WARTIME_TREASURY_FLOOR
       );
-      const maxAffordableByGold =
-        Math.floor(((wartimeSpendable / costPer1k) * 1000) / 500) * 500;
-      const levyTroops = Math.min(targetBatch, maxAffordableByGold);
-      const goldCost =
-        levyTroops >= 1000
-          ? calculateRecruitGoldCost('MIXED', levyTroops, actorNation)
-          : Infinity;
-
-      if (levyTroops >= 1000 && actorNation.treasury >= goldCost) {
-        actorNation = {
-          ...actorNation,
-          treasury: Math.max(0, actorNation.treasury - goldCost),
-          manpower: Math.max(0, actorNation.manpower - levyTroops),
-        };
+      const desiredBatches = Math.max(1, Math.min(6, Math.floor(targetBatch / 1000)));
+      const preferTank =
+        (personality === 'CONQUEROR' || personality === 'REVANCHIST' || aiAggressiveness === 'CHAOS') &&
+        (nextTick + liveTarget.id.charCodeAt(0)) % 2 === 0;
+      const customLevy = recruitAiCustomLandTemplate({
+        nation: actorNation,
+        targetProvince: liveTarget,
+        desiredBatches,
+        preferTank,
+        spendableTreasuryLimit: wartimeSpendable,
+        territories: getTerritories(),
+        relations: getRelations(),
+        wars,
+        gameMode,
+        tick: nextTick,
+        queueIdPrefix: 'ai_war_rec',
+      });
+      if (customLevy.ok && customLevy.queuedItem) {
+        actorNation = customLevy.nextNation;
         writeNation(actorId, actorNation);
-
-        const infCount = Math.round(levyTroops * 0.62);
-        const armCount = Math.round(levyTroops * 0.25);
-        const airCount = Math.max(0, levyTroops - infCount - armCount);
-        const totalDays = calculateRecruitmentDurationDays(
-          levyTroops,
-          'MIXED',
-          liveTarget,
-          actorNation
-        );
-        const queuedItem: QueuedArmyRecruitment = {
-          id: `ai_war_rec_${nextTick}_${liveTarget.id}`,
-          unitType: 'MIXED',
-          label: 'Savaş Seferberliği',
-          troops: levyTroops,
-          units: { infantry: infCount, armor: armCount, airDrone: airCount },
-          progressDays: 0,
-          totalDays,
-          goldCost,
-        };
         writeTerritory(liveTarget.id, {
           ...liveTarget,
-          recruitmentQueue: [...(liveTarget.recruitmentQueue || []), queuedItem],
+          recruitmentQueue: [...(liveTarget.recruitmentQueue || []), customLevy.queuedItem],
         });
       }
     }

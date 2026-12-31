@@ -1,51 +1,36 @@
-import React from 'react';
-import { X } from 'lucide-react';
-import { getNationModernizedTier } from '../../data/world2026Data';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Shield, Swords, X } from 'lucide-react';
+import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
+import type { GameModeId, Nation, Territory, UnitType } from '../../types/game';
 import {
-  BatchRecruitScope,
-  BatchRecruitUnitMode,
-  calculateRecruitGoldCost,
-  calculateRecruitmentDurationDays,
-} from '../../engine/empireAndArmyActions';
-import { NationEconomyBreakdown } from '../../engine/simulationEngine';
-import { GameModeId, Nation, Territory, UnitType } from '../../types/game';
+  buildResourceRequirementRows,
+  computeMaxAffordableTemplateBatches,
+  getActiveLandTemplatesForNation,
+  getNationAvailableResourceBundle,
+  scaleResourceBundleSafe,
+} from '../../engine/customRecruitmentEngine';
+import { resolveUnitTemplateStats } from '../../engine/unitTemplates';
+import { useGameStore } from '../../store/useGameStore';
 import { formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
-import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
+import { UnitVisualPaintingThumb } from '../modals/unitDesigner/UnitVisualPaintingThumb';
 
 interface ProvinceQuickRecruitCardProps {
   territory: Territory;
   pNation: Nation;
   cleanName: string;
   gameMode: GameModeId;
-  armyGen: {
-    infantryShort: string;
-    infantryName: string;
-    armorShort: string;
-    armorName: string;
-    airArtilleryShort: string;
-    airArtilleryName: string;
-  };
   nationalSupply?: NationEconomyBreakdown['nationalSupply'];
   provSupplyContrib: number;
-  quickUnitType: UnitType;
   onSelectUnitType: (u: UnitType) => void;
-  onQuickRecruitInfantry: (territoryId: string) => void;
-  onRecruitUnit?: (
-    territoryId: string,
-    unitType: UnitType,
-    amount: number,
-    goldCost: number
-  ) => void;
-  onBatchRecruitUnits?: (
-    scope: BatchRecruitScope,
-    unitMode?: BatchRecruitUnitMode,
-    territoryId?: string,
-    roundsPerCity?: number
-  ) => void;
   onClose: () => void;
+}
+
+function fmtShort(val: number): string {
+  if (val >= 10000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}B`;
+  return Math.round(val).toLocaleString('tr-TR');
 }
 
 export const ProvinceQuickRecruitCard: React.FC<ProvinceQuickRecruitCardProps> = ({
@@ -53,72 +38,71 @@ export const ProvinceQuickRecruitCard: React.FC<ProvinceQuickRecruitCardProps> =
   pNation,
   cleanName,
   gameMode,
-  armyGen,
   nationalSupply,
   provSupplyContrib,
-  quickUnitType,
   onSelectUnitType,
-  onQuickRecruitInfantry,
-  onRecruitUnit,
-  onBatchRecruitUnits,
   onClose,
 }) => {
-  const modTier = getNationModernizedTier(pNation);
+  const territories = useGameStore((s) => s.territories);
+  const relations = useGameStore((s) => s.relations);
+  const wars = useGameStore((s) => s.wars);
+  const recruitFromTemplate = useGameStore((s) => s.recruitFromTemplate);
+  const recruitBatchTemplates = useGameStore((s) => s.recruitBatchTemplates);
+
+  const activeTemplates = useMemo(
+    () => getActiveLandTemplatesForNation(pNation, gameMode),
+    [pNation, gameMode]
+  );
+
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
+    () => activeTemplates[0]?.id || ''
+  );
+
+  useEffect(() => {
+    if (!activeTemplates.some((t) => t.id === selectedTemplateId) && activeTemplates[0]) {
+      setSelectedTemplateId(activeTemplates[0].id);
+    }
+  }, [activeTemplates, selectedTemplateId]);
+
+  const activeTemplate =
+    activeTemplates.find((t) => t.id === selectedTemplateId) || activeTemplates[0];
+
+  const available = useMemo(
+    () =>
+      getNationAvailableResourceBundle({
+        nation: pNation,
+        territories,
+        relations,
+        wars,
+        gameMode,
+      }),
+    [pNation, territories, relations, wars, gameMode]
+  );
+
+  if (!activeTemplate) return null;
+
+  const stats = resolveUnitTemplateStats(activeTemplate, pNation, gameMode, territory);
+  const maxInfo = computeMaxAffordableTemplateBatches({
+    template: activeTemplate,
+    nation: pNation,
+    territory,
+    territories,
+    relations,
+    wars,
+    gameMode,
+    maxCap: 20,
+  });
+  const reqRows1x = buildResourceRequirementRows(stats.unitCost, available);
+  const cost3x = scaleResourceBundleSafe(stats.unitCost, 3);
+  const cost5x = scaleResourceBundleSafe(stats.unitCost, 5);
+
+  const canAfford1 = !territory.isOccupied && stats.isFullyUnlocked && maxInfo.maxBatches >= 1;
+  const canAfford3 = !territory.isOccupied && stats.isFullyUnlocked && maxInfo.maxBatches >= 3;
+  const canAfford5 = !territory.isOccupied && stats.isFullyUnlocked && maxInfo.maxBatches >= 5;
+
   const barracksLvl = territory.buildings?.barracks ?? 0;
   const hearthLvl = territory.buildings?.armyHearth ?? 0;
   const foundryLvl = territory.buildings?.artilleryFoundry ?? 0;
-
-  const unitCards = [
-    {
-      id: 'infantry' as const,
-      glyph: 'shield' as const,
-      label: armyGen.infantryShort,
-      fullName: armyGen.infantryName,
-      atk: 14 + modTier * 5,
-      def: 16 + modTier * 5,
-      cost1k: calculateRecruitGoldCost('infantry', 1000, pNation),
-      days1k: calculateRecruitmentDurationDays(1000, 'infantry', territory, pNation),
-    },
-    {
-      id: 'armor' as const,
-      glyph: 'cavalry' as const,
-      label: armyGen.armorShort,
-      fullName: armyGen.armorName,
-      atk: 20 + modTier * 6,
-      def: 12 + modTier * 4,
-      cost1k: calculateRecruitGoldCost('armor', 1000, pNation),
-      days1k: calculateRecruitmentDurationDays(1000, 'armor', territory, pNation),
-    },
-    {
-      id: 'airDrone' as const,
-      glyph: 'artillery' as const,
-      label: armyGen.airArtilleryShort,
-      fullName: armyGen.airArtilleryName,
-      atk: 24 + modTier * 7,
-      def: 8 + modTier * 3,
-      cost1k: calculateRecruitGoldCost('airDrone', 1000, pNation),
-      days1k: calculateRecruitmentDurationDays(1000, 'airDrone', territory, pNation),
-    },
-  ];
-
-  const activeUnitMeta = unitCards.find((u) => u.id === quickUnitType) || unitCards[0];
-  const cost1k = activeUnitMeta.cost1k;
-  const days1k = activeUnitMeta.days1k;
-  const bigAmt = quickUnitType === 'infantry' ? 5000 : 2500;
-  const costBig = calculateRecruitGoldCost(quickUnitType, bigAmt, pNation);
-  const daysBig = calculateRecruitmentDurationDays(bigAmt, quickUnitType, territory, pNation);
-  const cost10k = calculateRecruitGoldCost(quickUnitType, 10000, pNation);
-  const days10k = calculateRecruitmentDurationDays(10000, quickUnitType, territory, pNation);
-
-  const canAfford1k = !territory.isOccupied && pNation.treasury >= cost1k && pNation.manpower >= 1000;
-  const canAffordBig = !territory.isOccupied && pNation.treasury >= costBig && pNation.manpower >= bigAmt;
-  const canAfford10k = !territory.isOccupied && pNation.treasury >= cost10k && pNation.manpower >= 10000;
-
-  const maxByGold = cost1k > 0 ? Math.floor((pNation.treasury / cost1k) * 1000) : 0;
-  const maxAffordable = Math.max(
-    0,
-    Math.min(25000, Math.floor(Math.min(maxByGold, pNation.manpower) / 500) * 500)
-  );
 
   return (
     <div
@@ -136,92 +120,81 @@ export const ProvinceQuickRecruitCard: React.FC<ProvinceQuickRecruitCardProps> =
             <div className="text-[11px] font-display font-extrabold text-[#faf3e3] truncate leading-tight">
               Seferberlik Karargâhı · {cleanName}
             </div>
-            <div className="text-[9.5px] font-mono-num text-[#c5b79e] truncate leading-tight flex items-center gap-1">
-              <AoH3GlyphSvg name="caravan" className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
-              <span className="truncate">
-                {barracksLvl > 0 || hearthLvl > 0 || foundryLvl > 0
-                  ? [
-                      barracksLvl > 0 ? `Kışla Sv.${barracksLvl}` : null,
-                      hearthLvl > 0 ? `Ocak Sv.${hearthLvl}` : null,
-                      foundryLvl > 0 ? `Tophâne Sv.${foundryLvl}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Standart Eğitim'}{' '}
-                ·{' '}
-                {nationalSupply
-                  ? `İkmal ${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}`
-                  : `+${formatTroopsShort(provSupplyContrib)}`}
-              </span>
+            <div className="text-[9.5px] font-mono-num text-[#c5b79e] truncate leading-tight">
+              {barracksLvl > 0 || hearthLvl > 0 || foundryLvl > 0
+                ? [
+                    barracksLvl > 0 ? `Kışla Sv.${barracksLvl}` : null,
+                    hearthLvl > 0 ? `Ocak Sv.${hearthLvl}` : null,
+                    foundryLvl > 0 ? `Tophâne Sv.${foundryLvl}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : 'Standart Eğitim'}{' '}
+              ·{' '}
+              {nationalSupply
+                ? `İkmal ${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}`
+                : `+${formatTroopsShort(provSupplyContrib)}`}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 font-mono-num text-[10px] font-extrabold">
-          <span className="px-1.5 py-0.5 rounded bg-[#0e0b08] border border-[#caa15a]/35 text-[#e0b86e] inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0" />
-            <span>{Math.round(pNation.treasury).toLocaleString('tr-TR')}</span>
-          </span>
-          <span className="px-1.5 py-0.5 rounded bg-[#0e0b08] border border-emerald-500/30 text-emerald-400 inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="users" className="w-2.5 h-2.5 shrink-0" />
-            <span>{formatTroopsShort(pNation.manpower)}</span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Asker basma panelini kapat"
-            className="w-6 h-6 rounded-lg bg-[#14100c] text-[#b8a990] hover:text-[#faf3e3] hover:border-[#caa15a] border border-[#3a2f22] shrink-0 cursor-pointer flex items-center justify-center"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Asker basma panelini kapat"
+          className="w-7 h-7 rounded-lg bg-[#14100c] text-[#b8a990] hover:text-[#faf3e3] hover:border-[#caa15a] border border-[#3a2f22] shrink-0 cursor-pointer flex items-center justify-center"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
-        {unitCards.map((u) => {
-          const isSelected = quickUnitType === u.id;
+      {/* Active Custom Land Templates Selector */}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {activeTemplates.map((tpl) => {
+          const isSelected = tpl.id === activeTemplate.id;
+          const tplStats = resolveUnitTemplateStats(tpl, pNation, gameMode, territory);
           return (
             <button
-              key={u.id}
+              key={tpl.id}
               type="button"
-              data-testid={`province-unit-select-${u.id}`}
+              data-testid={`province-template-select-${tpl.id}`}
               onClick={() => {
                 sound.playClick();
-                onSelectUnitType(u.id);
+                setSelectedTemplateId(tpl.id);
+                onSelectUnitType(tpl.legacyUnitType || (tpl.category === 'tank' ? 'armor' : 'infantry'));
               }}
-              className={`p-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-1.5 min-w-0 ${
+              className={`min-w-[138px] max-w-[168px] p-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 isSelected
                   ? 'bg-gradient-to-br from-[#2d2216] to-[#1e170f] border-[#e0b86e] ring-1 ring-[#e0b86e]/50 shadow-md'
                   : 'bg-[#14100c]/90 border-[#caa15a]/30 hover:border-[#caa15a]/65'
               }`}
             >
-              <UnitEraArtworkThumb
-                unitType={u.id}
+              <UnitVisualPaintingThumb
+                visualId={tpl.iconKey}
+                category={tpl.category}
                 gameMode={gameMode}
-                tier={modTier}
-                alt={u.fullName}
+                alt={tpl.name}
                 className="w-9 h-9 rounded-lg shrink-0"
               />
               <div className="min-w-0 flex-1">
                 <div
-                  className={`text-[10.5px] font-extrabold truncate leading-tight flex items-center gap-1 ${
+                  className={`text-[10.5px] font-extrabold truncate leading-tight ${
                     isSelected ? 'text-[#faf3e3]' : 'text-[#d8cbb5]'
                   }`}
                 >
-                  <AoH3GlyphSvg name={u.glyph} className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
-                  <span className="truncate">{u.label}</span>
+                  {tpl.name}
                 </div>
                 <div className="text-[9px] font-mono-num text-[#e0b86e] font-bold truncate leading-tight">
-                  {u.cost1k}A · {u.days1k}g
+                  {tplStats.unitCost.gold}A · {tplStats.buildDays}g
                 </div>
-                <div className="text-[8.5px] font-mono-num text-[#b8a990] truncate leading-tight flex items-center gap-1.5">
+                <div className="text-[8.5px] font-mono-num text-[#b8a990] flex items-center gap-1.5">
                   <span className="inline-flex items-center gap-0.5">
-                    <AoH3GlyphSvg name="sword" className="w-2 h-2 text-rose-300" />
-                    {u.atk}
+                    <Swords className="w-2.5 h-2.5 text-rose-300" />
+                    {Math.round(tplStats.attack)}
                   </span>
                   <span className="inline-flex items-center gap-0.5">
-                    <AoH3GlyphSvg name="shield" className="w-2 h-2 text-sky-300" />
-                    {u.def}
+                    <Shield className="w-2.5 h-2.5 text-sky-300" />
+                    {Math.round(tplStats.defense)}
                   </span>
                 </div>
               </div>
@@ -230,111 +203,152 @@ export const ProvinceQuickRecruitCard: React.FC<ProvinceQuickRecruitCardProps> =
         })}
       </div>
 
+      {/* Live Multi-Resource Cost Chips */}
+      <div className="grid grid-cols-2 gap-1.5">
+        {reqRows1x.map((row) => (
+          <div
+            key={row.key}
+            data-insufficient={row.isSufficient ? 'false' : 'true'}
+            className={`px-2 py-1 rounded-lg border text-[9.5px] font-mono-num tabular-nums flex items-center justify-between gap-1 ${
+              row.isSufficient
+                ? 'bg-[#120e0a] border-[#caa15a]/25 text-[#d8cbb5]'
+                : 'bg-rose-950/75 border-rose-500/75 text-rose-200 font-extrabold'
+            }`}
+          >
+            <span>{row.shortLabel}</span>
+            <span>
+              {fmtShort(row.required)}/{fmtShort(row.available)}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {maxInfo.bottleneckNoteTr && maxInfo.limitingResourceKey !== 'gold' && (
+        <div className="px-2 py-1 rounded-lg bg-amber-950/60 border border-amber-500/45 text-[9.5px] font-bold text-amber-200 flex items-center gap-1">
+          <AlertTriangle className="w-3 h-3 shrink-0" />
+          <span className="truncate">{maxInfo.bottleneckNoteTr}</span>
+        </div>
+      )}
+
+      {/* Recruit Buttons */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         <button
           type="button"
+          disabled={!canAfford1}
           data-testid="province-recruit-1k-btn"
-          onClick={() =>
-            onRecruitUnit
-              ? onRecruitUnit(territory.id, quickUnitType, 1000, cost1k)
-              : onQuickRecruitInfantry(territory.id)
-          }
-          className={`px-2 py-1.5 rounded-lg border text-center transition-all cursor-pointer ${
-            canAfford1k
-              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#faf3e3]'
-              : 'bg-[#120e0a] border-[#3a2f22] text-[#7e705a]'
+          onClick={() => recruitFromTemplate(territory.id, activeTemplate.id, 1)}
+          className={`min-h-[40px] px-2 py-1 rounded-lg border text-center transition-all ${
+            canAfford1
+              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#faf3e3] cursor-pointer'
+              : 'bg-[#120e0a] border-rose-500/35 text-rose-300/60 cursor-not-allowed'
           }`}
         >
-          <div className="text-[10.5px] font-extrabold text-emerald-400 leading-tight">+1.000</div>
-          <div className="text-[9px] font-mono-num text-[#d8cbb5] leading-tight">
-            {cost1k}A · {days1k}g
+          <div className="text-[10.5px] font-extrabold leading-tight">+1.000</div>
+          <div className="text-[9px] font-mono-num opacity-85 leading-tight">
+            {stats.unitCost.gold}A · {stats.buildDays}g
           </div>
         </button>
 
         <button
           type="button"
+          disabled={!canAfford3}
           data-testid="province-recruit-25k-btn"
-          onClick={() =>
-            onRecruitUnit
-              ? onRecruitUnit(territory.id, quickUnitType, bigAmt, costBig)
-              : onQuickRecruitInfantry(territory.id)
-          }
-          className={`px-2 py-1.5 rounded-lg border text-center transition-all cursor-pointer ${
-            canAffordBig
-              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#e0b86e]'
-              : 'bg-[#120e0a] border-[#3a2f22] text-[#7e705a]'
+          onClick={() => recruitFromTemplate(territory.id, activeTemplate.id, 3)}
+          className={`min-h-[40px] px-2 py-1 rounded-lg border text-center transition-all ${
+            canAfford3
+              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#e0b86e] cursor-pointer'
+              : 'bg-[#120e0a] border-[#3a2f22] text-[#7e705a] cursor-not-allowed'
           }`}
         >
-          <div className="text-[10.5px] font-extrabold text-[#e0b86e] leading-tight">
-            +{bigAmt.toLocaleString('tr-TR')}
-          </div>
-          <div className="text-[9px] font-mono-num text-[#d8cbb5] leading-tight">
-            {costBig}A · {daysBig}g
+          <div className="text-[10.5px] font-extrabold leading-tight">+3.000</div>
+          <div className="text-[9px] font-mono-num opacity-85 leading-tight">
+            {cost3x.gold}A
           </div>
         </button>
 
         <button
           type="button"
+          disabled={!canAfford5}
           data-testid="province-recruit-10k-btn"
-          onClick={() =>
-            onRecruitUnit
-              ? onRecruitUnit(territory.id, quickUnitType, 10000, cost10k)
-              : onQuickRecruitInfantry(territory.id)
-          }
-          className={`px-2 py-1.5 rounded-lg border text-center transition-all cursor-pointer ${
-            canAfford10k
-              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#faf3e3]'
-              : 'bg-[#120e0a] border-[#3a2f22] text-[#7e705a]'
+          onClick={() => recruitFromTemplate(territory.id, activeTemplate.id, 5)}
+          className={`min-h-[40px] px-2 py-1 rounded-lg border text-center transition-all ${
+            canAfford5
+              ? 'bg-[#221a12] hover:bg-[#312519] border-[#caa15a]/55 text-[#faf3e3] cursor-pointer'
+              : 'bg-[#120e0a] border-[#3a2f22] text-[#7e705a] cursor-not-allowed'
           }`}
         >
-          <div className="text-[10.5px] font-extrabold text-amber-300 leading-tight">+10.000</div>
-          <div className="text-[9px] font-mono-num text-[#d8cbb5] leading-tight">
-            {cost10k}A · {days10k}g
+          <div className="text-[10.5px] font-extrabold leading-tight">+5.000</div>
+          <div className="text-[9px] font-mono-num opacity-85 leading-tight">
+            {cost5x.gold}A
           </div>
         </button>
 
-        {onBatchRecruitUnits && (
-          <button
-            type="button"
-            data-testid="province-recruit-max-btn"
-            onClick={() => onBatchRecruitUnits('SINGLE_MAX', quickUnitType, territory.id)}
-            className="px-2 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d7b068] hover:to-[#ecc77e] text-[#14100c] text-center cursor-pointer shadow"
-          >
-            <div className="text-[10.5px] font-extrabold leading-tight flex items-center justify-center gap-0.5">
-              <AoH3GlyphSvg name="bolt" className="w-3 h-3 shrink-0" />
-              <span>Şehirde Maks</span>
-            </div>
-            <div className="text-[9px] font-mono-num font-bold opacity-90 leading-tight">
-              {maxAffordable >= 500
-                ? `+${formatTroopsShort(maxAffordable)} ${activeUnitMeta.label}`
-                : activeUnitMeta.label}
-            </div>
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={!canAfford1}
+          data-testid="province-recruit-max-btn"
+          onClick={() =>
+            recruitFromTemplate(
+              territory.id,
+              activeTemplate.id,
+              Math.max(1, maxInfo.maxBatches)
+            )
+          }
+          className={`min-h-[40px] px-2 py-1 rounded-lg text-center ${
+            canAfford1
+              ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] cursor-pointer shadow'
+              : 'bg-[#120e0a] border border-rose-500/35 text-rose-300/60 cursor-not-allowed'
+          }`}
+        >
+          <div className="text-[10.5px] font-extrabold leading-tight">
+            {canAfford1 ? `Maks (${maxInfo.maxBatches})` : 'Yetersiz'}
+          </div>
+          <div className="text-[9px] font-mono-num font-bold opacity-90 leading-tight truncate">
+            {canAfford1
+              ? `+${formatTroopsShort(maxInfo.maxBatches * 1000)}`
+              : maxInfo.limitingResourceLabel || 'Kaynak'}
+          </div>
+        </button>
       </div>
 
-      {onBatchRecruitUnits && (
-        <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#caa15a]/20">
-          <button
-            type="button"
-            data-testid="province-recruit-border-btn"
-            onClick={() => onBatchRecruitUnits('BORDER', quickUnitType, territory.id, 1)}
-            className="px-2.5 py-1.5 rounded-lg bg-[#14100c] hover:bg-[#241c13] border border-[#caa15a]/45 text-[#f3ead7] text-[10px] font-extrabold whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-            <span>Sınırlara Toplu Bas</span>
-          </button>
-          <button
-            type="button"
-            data-testid="province-recruit-all-btn"
-            onClick={() => onBatchRecruitUnits('ALL', quickUnitType, territory.id, 1)}
-            className="px-2.5 py-1.5 rounded-lg bg-[#14100c] hover:bg-[#241c13] border border-[#caa15a]/45 text-[#e0b86e] text-[10px] font-extrabold whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            <AoH3GlyphSvg name="globe" className="w-3 h-3 shrink-0" />
-            <span>Tüm Ülkeye Toplu Bas</span>
-          </button>
-        </div>
-      )}
+      {/* Quick Scope Mobilization for Active Custom Template */}
+      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#caa15a]/20">
+        <button
+          type="button"
+          disabled={!canAfford1}
+          data-testid="province-recruit-border-btn"
+          onClick={() =>
+            recruitBatchTemplates({
+              templateCounts: { [activeTemplate.id]: Math.max(1, Math.min(3, maxInfo.maxBatches)) },
+              scope: 'BORDER',
+              targetTerritoryId: territory.id,
+              capToAffordable: true,
+            })
+          }
+          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#14100c] hover:bg-[#241c13] disabled:opacity-45 border border-[#caa15a]/45 text-[#f3ead7] text-[10px] font-extrabold whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+          <span>Sınırlara Toplu Bas</span>
+        </button>
+        <button
+          type="button"
+          disabled={!canAfford1}
+          data-testid="province-recruit-all-btn"
+          onClick={() =>
+            recruitBatchTemplates({
+              templateCounts: { [activeTemplate.id]: Math.max(1, Math.min(5, maxInfo.maxBatches)) },
+              scope: 'ALL',
+              targetTerritoryId: territory.id,
+              spawnTerritoryId: territory.id,
+              capToAffordable: true,
+            })
+          }
+          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#14100c] hover:bg-[#241c13] disabled:opacity-45 border border-[#caa15a]/45 text-[#e0b86e] text-[10px] font-extrabold whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <AoH3GlyphSvg name="globe" className="w-3 h-3 shrink-0" />
+          <span>Tüm Ülkeye Toplu Bas</span>
+        </button>
+      </div>
     </div>
   );
 };

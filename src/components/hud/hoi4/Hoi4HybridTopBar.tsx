@@ -28,6 +28,7 @@ import {
 import { cleanNationName } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
 import { OPEN_MODERN_SEARCH_EVENT } from '../ModernHudFeaturesLayer';
+import { OilHudSlot } from '../OilHudSlot';
 
 export interface Hoi4HybridTopBarProps {
   playerNation: Nation;
@@ -87,6 +88,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
   onToggleParchment,
 }) => {
   const territories = useGameStore((s) => s.territories);
+  const relations = useGameStore((s) => s.relations);
   const isPaused = speed === 0;
   const dateLabel = formatGameDate(tick, gameMode).toUpperCase();
   const nationName = cleanNationName(playerNation.name);
@@ -193,6 +195,13 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
                   {Math.round(playerNation.legacyPoints ?? 0)}
                 </span>
               </button>
+
+              <OilHudSlot
+                variant="hoi4-compact"
+                playerNation={playerNation}
+                territories={territories}
+                relations={relations}
+              />
             </div>
 
             {/* Row 2: Stability, Happiness, Cities/Production, Supply */}

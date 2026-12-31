@@ -206,7 +206,12 @@ export interface CommandDrawersProps {
   fogOfWarEnabled?: boolean;
   openAdvantagesSignal?: number;
   onOpenMilitaryEquipment?: () => void;
-  requestedMilitaryTab?: { tab: 'RECRUIT' | 'INDUSTRY'; seq: number } | null;
+  requestedMilitaryTab?: {
+    tab: 'RECRUIT' | 'INDUSTRY';
+    seq: number;
+    unitType?: UnitType;
+    territoryId?: string;
+  } | null;
   onHireCourtAdvisor?: (advisor: CourtAdvisor) => void;
   onPromoteCourtAdvisor?: (slot: AdvisorSlotId) => void;
   onDismissCourtAdvisor?: (slot: AdvisorSlotId) => void;

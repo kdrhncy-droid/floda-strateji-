@@ -18,6 +18,7 @@ import { getOrCreateRelation } from '../../../engine/core/diplomacyHelpers';
 import { formatNumber, formatTroopsShort } from '../../../utils/formatters';
 import { DiplomaticActionType } from '../../drawers/drawerTypes';
 import { useGameStore } from '../../../store/useGameStore';
+import { EnemyUnitTemplatesIntelCard } from './EnemyUnitTemplatesIntelCard';
 import type {
   ActiveWar,
   DiplomaticRelation,
@@ -126,6 +127,15 @@ export const NationSpyIntelSection: React.FC<NationSpyIntelSectionProps> = ({
         )}
       </div>
 
+      {!spy && (
+        <EnemyUnitTemplatesIntelCard
+          entries={[]}
+          spyTier={0}
+          hasSpy={false}
+          gameMode={gameMode}
+        />
+      )}
+
       {spy && dossier && (
         <div
           data-testid="spy-intel-dossier"
@@ -214,6 +224,13 @@ export const NationSpyIntelSection: React.FC<NationSpyIntelSectionProps> = ({
               )}
             </div>
           )}
+
+          <EnemyUnitTemplatesIntelCard
+            entries={dossier.enemyUnitTemplates}
+            spyTier={dossier.tier}
+            hasSpy={true}
+            gameMode={gameMode}
+          />
 
           {dossier.tier2 && (
             <div className="rounded-lg bg-[#1c1610] border border-[#caa15a]/20 p-2 space-y-1.5">

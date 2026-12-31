@@ -56,21 +56,37 @@ const ERA_PEACE_BUDGET_BASE: Record<GameModeId, number> = {
   EMPIRES_1440: 100,
   EMPIRES_1512: 100,
   EMPIRES_1683: 115,
+  VICTORIA_1836: 125,
   SICK_MAN_1876: 130,
+  GREAT_WAR_1914: 145,
   WW2_1934: 160,
+  WW2_1939: 165,
+  COLD_WAR_1950: 165,
+  POST_SOVIET_1991: 160,
   STANDARD_2026: 160,
 };
 const ERA_PEACE_BUDGET_MAX: Record<GameModeId, number> = {
   EMPIRES_1440: 150,
   EMPIRES_1512: 150,
   EMPIRES_1683: 165,
+  VICTORIA_1836: 175,
   SICK_MAN_1876: 180,
+  GREAT_WAR_1914: 200,
   WW2_1934: 220,
+  WW2_1939: 225,
+  COLD_WAR_1950: 225,
+  POST_SOVIET_1991: 220,
   STANDARD_2026: 220,
 };
 
 export function isModernEraGameMode(gameMode: GameModeId | undefined): boolean {
-  return gameMode === 'WW2_1934' || gameMode === 'STANDARD_2026';
+  return (
+    gameMode === 'WW2_1934' ||
+    gameMode === 'WW2_1939' ||
+    gameMode === 'COLD_WAR_1950' ||
+    gameMode === 'POST_SOVIET_1991' ||
+    gameMode === 'STANDARD_2026'
+  );
 }
 
 export interface PeaceBudgetCapacityContext {

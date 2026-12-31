@@ -1,7 +1,9 @@
 import type { EpidemicPolicy, NationLoan, NationStrategyFields, ResourceType, SpyNetworkState } from './economy';
 import type { UnitComposition, UnitType } from './navalAndAidTypes';
+import type { QueuedTemplateFields, UnitTemplateRefFields } from './unitDesigner';
 export type { ResourceType };
 export * from './navalAndAidTypes';
+export * from './unitDesigner';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
 export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'REALISTIC' | 'HARD' | 'LEGENDARY';
@@ -12,7 +14,7 @@ export type TechAdvantageId =
   | 'MANPOWER_GROWTH' | 'ASSIMILATION_SPEED' | 'DIPLOMATIC_REPUTATION' | 'RESEARCH_CAP'
   | 'MAX_CAPITAL_LEVEL' | 'MAX_MILITARY_ACADEMY_LEVEL' | 'MAX_LOGISTICS_LEVEL'
   | 'MAX_JUSTICE_PALACE_LEVEL' | 'MAX_CONSTRUCTION_OFFICE_LEVEL'
-  | 'DIPLOMATIC_CAPACITY' | 'ENERGY_GRID_MASTERY' | 'ARMY_LOGISTICS_UPKEEP' | 'CONSTRUCTION_CAPACITY' | 'RESEARCH_ACCELERATION';
+  | 'DIPLOMATIC_CAPACITY' | 'ENERGY_GRID_MASTERY' | 'ARMY_LOGISTICS_UPKEEP' | 'CONSTRUCTION_CAPACITY' | 'RESEARCH_ACCELERATION' | 'OIL_STORAGE_LOGISTICS';
 
 export interface TechAdvantageDefinition {
   id: TechAdvantageId;
@@ -38,12 +40,10 @@ export interface TechAdvantageDefinition {
 }
 
 export type GameModeId =
-  | 'EMPIRES_1440'
-  | 'EMPIRES_1512'
-  | 'EMPIRES_1683'
-  | 'SICK_MAN_1876'
-  | 'WW2_1934'
-  | 'STANDARD_2026';
+  | 'EMPIRES_1440' | 'EMPIRES_1512' | 'EMPIRES_1683'
+  | 'VICTORIA_1836' | 'SICK_MAN_1876' | 'GREAT_WAR_1914'
+  | 'WW2_1934' | 'WW2_1939' | 'COLD_WAR_1950'
+  | 'POST_SOVIET_1991' | 'STANDARD_2026';
 
 export type MapMode =
   | 'POLITICAL'
@@ -92,7 +92,7 @@ export type BuildingType =
   | 'courthouse'
   | 'roadNetwork'
   | 'observatory'
-  | 'monument' | 'nationalMuseum' | 'powerPlant' | 'hospital' | 'policeStation' | 'fusionReactor' | 'airDefenseComplex' | 'militaryAcademy' | 'industrialComplex' | 'centralBankBranch' | 'researchCenter' | 'diplomaticEmbassy';
+  | 'monument' | 'nationalMuseum' | 'powerPlant' | 'hospital' | 'policeStation' | 'fusionReactor' | 'airDefenseComplex' | 'militaryAcademy' | 'industrialComplex' | 'centralBankBranch' | 'researchCenter' | 'diplomaticEmbassy' | 'weaponsFactory' | 'tankFactory' | 'oilRefinery';
 
 export type CivilizationLegacyBranch =
   | 'ADMINISTRATION'
@@ -124,7 +124,7 @@ export type CivilizationLegacyId =
   | 'GOVERNORATE_CHARTERS'
   | 'MARITIME_CHARTERS'
   | 'FORTRESS_ENGINEERING'
-  | 'CHANCERY_NETWORK';
+  | 'CHANCERY_NETWORK' | 'STRATEGIC_OIL_RESERVES';
 
 export interface CivilizationLegacyDefinition {
   id: CivilizationLegacyId;
@@ -170,7 +170,7 @@ export interface NavalShipDefinition {
   requiredTechId?: string;
 }
 
-export interface NavalFleet {
+export interface NavalFleet extends UnitTemplateRefFields {
   id: string;
   ownerId: string;
   name: string;
@@ -193,7 +193,6 @@ export interface NavalFleet {
   isRetreating?: boolean;
   /** Tick until which hostile fleets cannot re-engage this fleet after defeat/retreat */
   retreatImmunityUntilTick?: number;
-  /** Assigned portraited Naval Admiral commanding this fleet */
   admiralId?: string;
 }
 
@@ -246,7 +245,7 @@ export interface SupplyOverflowAlert {
   createdAtMs: number;
 }
 
-export interface QueuedNavalShipConstruction {
+export interface QueuedNavalShipConstruction extends QueuedTemplateFields {
   id: string;
   shipClass: NavalShipClass;
   eraTier: NavalEraTier;
@@ -476,7 +475,7 @@ export interface StationedArmy {
   modernizedTierOverride?: number;
 }
 
-export interface ProvinceArmyStack {
+export interface ProvinceArmyStack extends UnitTemplateRefFields {
   id: string;
   name?: string;
   troops: number;
@@ -490,7 +489,6 @@ export interface ProvinceArmyStack {
   donorNationId?: string;
   /** Preserved military technology multiplier from donor nation */
   techMultiplierOverride?: number;
-  /** Preserved modernized army tier from donor nation */
   modernizedTierOverride?: number;
 }
 
@@ -525,7 +523,7 @@ export interface TerritoryBuildings {
   roadNetwork?: number;
   observatory?: number;
   monument?: number; nationalMuseum?: number;
-  powerPlant?: number; hospital?: number; policeStation?: number; fusionReactor?: number; airDefenseComplex?: number; militaryAcademy?: number; industrialComplex?: number; centralBankBranch?: number; researchCenter?: number; diplomaticEmbassy?: number;
+  powerPlant?: number; hospital?: number; policeStation?: number; fusionReactor?: number; airDefenseComplex?: number; militaryAcademy?: number; industrialComplex?: number; centralBankBranch?: number; researchCenter?: number; diplomaticEmbassy?: number; weaponsFactory?: number; tankFactory?: number; oilRefinery?: number;
 }
 
 export interface Territory {
@@ -674,7 +672,7 @@ export interface QueuedBuildingConstruction {
   specialtyName?: string;
 }
 
-export interface QueuedArmyRecruitment {
+export interface QueuedArmyRecruitment extends QueuedTemplateFields {
   id: string;
   unitType?: UnitType | 'MIXED';
   unitMode?: UnitType | 'MIXED';
@@ -685,7 +683,6 @@ export interface QueuedArmyRecruitment {
   startedTick?: number;
   goldCost?: number;
   label: string;
-  /** Optional owned province ID where completed troops will spawn instead of the training province */
   spawnTerritoryId?: string;
 }
 
@@ -982,7 +979,7 @@ export interface DiplomaticRelation {
   aiDamageRelationsUntilTick?: number;
   /** AI nation currently running Damage Relations on this pair */
   aiDamageRelationsActorId?: string;
-  truceUntilTick: number;
+  truceUntilTick: number; oilTradeDeal?: { buyerId: string; sellerId: string; monthlyAmount: number; monthlyGoldCost: number; startedTick: number; lastClampedWarningTick?: number; };
 }
 
 export interface ActiveWar {

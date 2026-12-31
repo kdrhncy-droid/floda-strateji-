@@ -284,7 +284,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="Başkente Odakla"
                 aria-label="Başkente Odakla"
-                className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                className={`hidden min-[760px]:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
               >
                 <Crosshair className="w-3.5 h-3.5" />
               </button>
@@ -345,7 +345,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="İstatistik Grafikleri & Başarımlar (G)"
                 aria-label="İstatistik Grafikleri ve Başarımlar"
-                className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                className={`hidden min-[760px]:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
               </button>
@@ -438,7 +438,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             <span
               data-testid="hud-season-weather"
               title={seasonTooltip}
-              className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold ${metricSubMutedCls}`}
+              className={`hidden min-[760px]:inline-flex items-center gap-1 text-[10px] font-semibold ${metricSubMutedCls}`}
             >
               <SeasonIcon className={`w-3.5 h-3.5 shrink-0 ${seasonIconTone}`} />
               <span className="hidden 2xl:inline">{seasonName}</span>

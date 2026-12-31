@@ -1,8 +1,9 @@
 import type { GameModeId, Nation, Territory, WorldNewsEvent } from '../types/game';
 import { getCivilizationLegacyTier } from './civilizationLegacyEngine';
+import { getScenarioStartYear } from '../data/scenarioRegistry';
 
 function formatShortGameDate(tick: number, modeId: GameModeId): string {
-  const startYear = modeId === 'EMPIRES_1440' ? 1440 : modeId === 'EMPIRES_1512' ? 1512 : modeId === 'EMPIRES_1683' ? 1683 : modeId === 'SICK_MAN_1876' ? 1876 : modeId === 'WW2_1934' ? 1934 : 2026;
+  const startYear = modeId ? getScenarioStartYear(modeId) : 2026;
   const d = new Date(Date.UTC(startYear, 0, 1));
   d.setUTCDate(d.getUTCDate() + Math.max(0, Math.floor(tick || 0)));
   const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];

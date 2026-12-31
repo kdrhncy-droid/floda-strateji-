@@ -32,12 +32,16 @@ export interface WorldMapCanvasProps {
   mapZoomVisibility?: MapZoomThresholdsSetting;
   borderThickness?: BorderThicknessOption;
   graphicsQuality?: GraphicsQualityOption;
+  autoQualityBalanceEnabled?: boolean;
+  spatialCombatAudioEnabled?: boolean;
   smoothArmyAnimations?: boolean;
   seasonalSnowEnabled?: boolean;
   borderGlowEnabled?: boolean;
   oceanSunGlintEnabled?: boolean;
   map25DSoldiersEnabled?: boolean;
   map25DCapitalsEnabled?: boolean;
+  fortificationChainsEnabled?: boolean;
+  highlightPlayerGoldBorder?: boolean;
   fogOfWarEnabled?: boolean;
   speed?: SpeedLevel;
   tick?: number;
