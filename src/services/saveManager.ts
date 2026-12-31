@@ -146,76 +146,87 @@ function writeMetaIndex(index: Partial<Record<SaveSlotId, SaveSlotMetadata>>): v
   }
 }
 
+let initSaveStoragePromise: Promise<void> | null = null;
+const dirtySlotsDuringInit = new Set<SaveSlotId>();
+
 // Warm up IndexedDB cache and automatically migrate any legacy localStorage saves into IndexedDB
-export async function initSaveStorage(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const metaIdx = readMetaIndex();
-  let indexUpdated = false;
+export function initSaveStorage(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (initSaveStoragePromise) return initSaveStoragePromise;
+  initSaveStoragePromise = (async () => {
+    const metaIdx = readMetaIndex();
+    let indexUpdated = false;
 
-  for (const def of SAVE_SLOT_DEFINITIONS) {
-    const key = getSlotStorageKey(def.id);
-    const backupKey = getBackupStorageKey(def.id);
+    for (const def of SAVE_SLOT_DEFINITIONS) {
+      if (dirtySlotsDuringInit.has(def.id)) continue;
+      const key = getSlotStorageKey(def.id);
+      const backupKey = getBackupStorageKey(def.id);
 
-    try {
-      const idbBackup = await get<SaveSlotRecord>(backupKey);
-      const checkedBackup = validateAndMigrateSaveRecord(idbBackup, def.id);
-      if (checkedBackup.record) {
-        slotRollbackCache[def.id] = checkedBackup.record;
+      try {
+        const idbBackup = await get<SaveSlotRecord>(backupKey);
+        const checkedBackup = validateAndMigrateSaveRecord(idbBackup, def.id);
+        if (checkedBackup.record && !dirtySlotsDuringInit.has(def.id)) {
+          slotRollbackCache[def.id] = checkedBackup.record;
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
 
-    try {
-      const idbRec = await get<SaveSlotRecord>(key);
-      if (idbRec) {
-        const checked = validateAndMigrateSaveRecord(idbRec, def.id);
-        if (checked.record) {
-          slotRecordCache[def.id] = checked.record;
-          if (!metaIdx[def.id] || checked.migrated) {
+      if (dirtySlotsDuringInit.has(def.id)) continue;
+      try {
+        const idbRec = await get<SaveSlotRecord>(key);
+        if (dirtySlotsDuringInit.has(def.id)) continue;
+        if (idbRec) {
+          const checked = validateAndMigrateSaveRecord(idbRec, def.id);
+          if (checked.record) {
+            slotRecordCache[def.id] = checked.record;
+            if (!metaIdx[def.id] || checked.migrated) {
+              metaIdx[def.id] = checked.record.metadata;
+              indexUpdated = true;
+            }
+            if (checked.migrated) {
+              await set(key, checked.record).catch(() => {});
+            }
+            continue;
+          }
+          // Primary corrupted: recover from rollback backup if available
+          if (checked.corrupted && slotRollbackCache[def.id]) {
+            slotRecordCache[def.id] = slotRollbackCache[def.id]!;
+            metaIdx[def.id] = slotRollbackCache[def.id]!.metadata;
+            indexUpdated = true;
+            await set(key, slotRollbackCache[def.id]).catch(() => {});
+            continue;
+          }
+        }
+      } catch {
+        // Fallback to localStorage below if IndexedDB unavailable
+      }
+
+      if (dirtySlotsDuringInit.has(def.id)) continue;
+      // Migrate from localStorage if present
+      try {
+        const legacyRaw = localStorage.getItem(key);
+        if (legacyRaw) {
+          const parsed = JSON.parse(legacyRaw);
+          const checked = validateAndMigrateSaveRecord(parsed, def.id);
+          if (checked.record && !dirtySlotsDuringInit.has(def.id)) {
+            slotRecordCache[def.id] = checked.record;
             metaIdx[def.id] = checked.record.metadata;
             indexUpdated = true;
-          }
-          if (checked.migrated) {
             await set(key, checked.record).catch(() => {});
+            localStorage.removeItem(key);
           }
-          continue;
         }
-        // Primary corrupted: recover from rollback backup if available
-        if (checked.corrupted && slotRollbackCache[def.id]) {
-          slotRecordCache[def.id] = slotRollbackCache[def.id]!;
-          metaIdx[def.id] = slotRollbackCache[def.id]!.metadata;
-          indexUpdated = true;
-          await set(key, slotRollbackCache[def.id]).catch(() => {});
-          continue;
-        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // Fallback to localStorage below if IndexedDB unavailable
     }
 
-    // Migrate from localStorage if present
-    try {
-      const legacyRaw = localStorage.getItem(key);
-      if (legacyRaw) {
-        const parsed = JSON.parse(legacyRaw);
-        const checked = validateAndMigrateSaveRecord(parsed, def.id);
-        if (checked.record) {
-          slotRecordCache[def.id] = checked.record;
-          metaIdx[def.id] = checked.record.metadata;
-          indexUpdated = true;
-          await set(key, checked.record).catch(() => {});
-          localStorage.removeItem(key);
-        }
-      }
-    } catch {
-      // ignore
+    if (indexUpdated) {
+      writeMetaIndex(metaIdx);
     }
-  }
-
-  if (indexUpdated) {
-    writeMetaIndex(metaIdx);
-  }
+  })();
+  return initSaveStoragePromise;
 }
 
 // Trigger non-blocking IndexedDB warm-up immediately when module loads in browser
@@ -228,6 +239,7 @@ export function saveGameToSlot(
   payload: SaveGamePayload
 ): SaveSlotMetadata | null {
   try {
+    dirtySlotsDuringInit.add(slotId);
     const previousValid = slotRecordCache[slotId] ?? loadGameFromSlot(slotId);
     // Preserve previous valid save as an automatic rollback backup before overwriting
     if (previousValid?.payload?.nations) {

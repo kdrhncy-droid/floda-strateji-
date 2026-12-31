@@ -4,6 +4,8 @@ import type { NextFunction, Request, Response } from 'express';
 const DEFAULT_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 const RATE_LIMIT_MAX_ATTEMPTS = 8;
+const MAX_FAILED_IP_ENTRIES = 1000;
+const MAX_ACTIVE_TOKENS = 64;
 const MIN_PASSCODE_LENGTH = 4;
 const MAX_PASSCODE_LENGTH = 64;
 
@@ -134,6 +136,10 @@ export class AdminLabAuthManager {
     const current = this.now();
     const existing = this.failedAttemptsByIp.get(clientIp);
     if (!existing || current - existing.windowStart > RATE_LIMIT_WINDOW_MS) {
+      if (this.failedAttemptsByIp.size >= MAX_FAILED_IP_ENTRIES) {
+        const oldestKey = this.failedAttemptsByIp.keys().next().value;
+        if (oldestKey !== undefined) this.failedAttemptsByIp.delete(oldestKey);
+      }
       this.failedAttemptsByIp.set(clientIp, { count: 1, windowStart: current });
       return;
     }
@@ -161,6 +167,10 @@ export class AdminLabAuthManager {
       'base64url'
     );
     const sigB64 = this.signTokenPayload(payloadB64);
+    if (this.activeTokens.size >= MAX_ACTIVE_TOKENS) {
+      const oldestJti = this.activeTokens.keys().next().value;
+      if (oldestJti !== undefined) this.activeTokens.delete(oldestJti);
+    }
     this.activeTokens.set(jti, expiresAt);
     return { token: `v1.${payloadB64}.${sigB64}`, expiresAt };
   }

@@ -110,7 +110,14 @@ export function useSimulationLoop({
       }
       const startedAt = performance.now();
       performanceTelemetry.recordSimulationTick();
-      const status = await useGameStore.getState().advanceGameTickAsync();
+      let status: 'APPLIED' | 'STALE' | 'SKIPPED' = 'SKIPPED';
+      try {
+        status = await useGameStore.getState().advanceGameTickAsync();
+      } catch (err) {
+        console.error('[Floda SimLoop] Tick failed:', err);
+        if (!cancelled) scheduleNext(Math.max(250, intervalMs));
+        return;
+      }
       if (cancelled) return;
       if (status === 'STALE') {
         // Player executed an action during the off-thread tick: re-sync promptly without thrashing mobile CPU

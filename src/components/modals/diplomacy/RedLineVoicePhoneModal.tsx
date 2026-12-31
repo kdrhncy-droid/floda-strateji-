@@ -73,7 +73,10 @@ export const RedLineVoicePhoneModal: React.FC<RedLineVoicePhoneModalProps> = ({
     }
   };
 
+  const isActiveCallRef = useRef(false);
+
   useEffect(() => {
+    isActiveCallRef.current = isOpen;
     if (!isOpen) {
       setCallSeconds(0);
       cleanupMicResources();
@@ -84,7 +87,12 @@ export const RedLineVoicePhoneModal: React.FC<RedLineVoicePhoneModalProps> = ({
       return;
     }
     const timer = window.setInterval(() => setCallSeconds((prev) => prev + 1), 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      isActiveCallRef.current = false;
+      window.clearInterval(timer);
+      cleanupMicResources();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -227,6 +235,13 @@ export const RedLineVoicePhoneModal: React.FC<RedLineVoicePhoneModalProps> = ({
       await openMicrophoneRecorderStream((chunk) => {
         recordedChunksRef.current.push(chunk);
       });
+
+    if (!isActiveCallRef.current) {
+      if (stream) {
+        for (const track of stream.getTracks()) track.stop();
+      }
+      return;
+    }
 
     if (permissionBlocked) {
       setShowIframeBypassLink(true);

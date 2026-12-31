@@ -528,7 +528,9 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
               onPointerUp={(e) => {
                 e.stopPropagation();
                 isDraggingRef.current = false;
-                e.currentTarget.releasePointerCapture?.(e.pointerId);
+                if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture?.(e.pointerId);
+                }
               }}
               onPointerCancel={() => {
                 isDraggingRef.current = false;
@@ -565,11 +567,24 @@ export const AoH3Minimap = React.memo(AoH3MinimapInner, (prev, next) => {
     return false;
   }
   if (prev.mapMode === 'WARS' && prev.wars !== next.wars) return false;
+  if (
+    (prev.mapMode === 'ECONOMIC_EFFICIENCY' ||
+      prev.mapMode === 'POPULATION_DENSITY') &&
+    prev.territories !== next.territories
+  ) {
+    return false;
+  }
   if (prev.ownershipRev !== undefined && next.ownershipRev !== undefined) {
     if (prev.ownershipRev !== next.ownershipRev) return false;
-    const prevCapId = prev.nations[prev.playerNationId]?.capitalTerritoryId || prev.playerNationId;
-    const nextCapId = next.nations[next.playerNationId]?.capitalTerritoryId || next.playerNationId;
-    if (prevCapId !== nextCapId) return false;
+    const prevPlayer = prev.nations[prev.playerNationId];
+    const nextPlayer = next.nations[next.playerNationId];
+    if (
+      (prevPlayer?.capitalTerritoryId || prev.playerNationId) !==
+        (nextPlayer?.capitalTerritoryId || next.playerNationId) ||
+      prevPlayer?.color !== nextPlayer?.color
+    ) {
+      return false;
+    }
     return true;
   }
   return prev.territories === next.territories && prev.nations === next.nations;

@@ -34,6 +34,25 @@ export function tryInterceptPartnerDiplomacyAction(params: {
   const w = room.world;
   if (!w) return false;
   const playerNationId = seat.nationId;
+  const MAX_PENDING_PARTNER_OFFERS = 10;
+
+  const enqueuePartnerOffer = (offer: PartnerDiplomacyOffer): boolean => {
+    for (const [id, existing] of room.pendingPartnerOffers.entries()) {
+      if (
+        existing.fromNationId === offer.fromNationId &&
+        existing.toNationId === offer.toNationId &&
+        existing.type === offer.type
+      ) {
+        room.pendingPartnerOffers.delete(id);
+      }
+    }
+    if (room.pendingPartnerOffers.size >= MAX_PENDING_PARTNER_OFFERS) {
+      const oldestId = room.pendingPartnerOffers.keys().next().value;
+      if (oldestId) room.pendingPartnerOffers.delete(oldestId);
+    }
+    room.pendingPartnerOffers.set(offer.id, offer);
+    return true;
+  };
 
   // Direct live Gold Gift offer to human partner
   if (action.type === 'SEND_PARTNER_GIFT') {
@@ -70,7 +89,7 @@ export function tryInterceptPartnerDiplomacyAction(params: {
       goldAmount: amount,
       createdAt: now,
     };
-    room.pendingPartnerOffers.set(offer.id, offer);
+    enqueuePartnerOffer(offer);
     partner.connection?.send({ type: 'partner:offer', offer });
     conn.send({
       type: 'action:feedback',
@@ -154,7 +173,52 @@ export function tryInterceptPartnerDiplomacyAction(params: {
         type: 'PEACE',
         createdAt: now,
       };
-      room.pendingPartnerOffers.set(offer.id, offer);
+      enqueuePartnerOffer(offer);
+      partner.connection?.send({ type: 'partner:offer', offer });
+      conn.send({
+        type: 'action:feedback',
+        toast: `${partner.playerName} oyuncusuna canlı Barış Antlaşması teklifi gönderildi!`,
+      });
+      return true;
+    }
+  }
+
+  // Block unilateral single-player AI evaluators against the human partner
+  if (
+    partner &&
+    (action.type === 'OFFER_LAND_PURCHASE' || action.type === 'ISSUE_ULTIMATUM')
+  ) {
+    const targetTerr = w.territories[action.territoryId];
+    if (targetTerr && targetTerr.ownerId === partner.nationId) {
+      conn.send({
+        type: 'action:feedback',
+        error:
+          'İnsan oyuncuya ait topraklar için tek taraflı satın alma veya ültimatom uygulanamaz.',
+      });
+      return true;
+    }
+  }
+
+  if (action.type === 'PEACE_CONFERENCE' && partner) {
+    const targetWar = w.wars.find((war) => war.id === action.request?.warId);
+    const isPartnerWar =
+      targetWar &&
+      ((targetWar.attackers.includes(playerNationId) &&
+        targetWar.defenders.includes(partner.nationId)) ||
+        (targetWar.attackers.includes(partner.nationId) &&
+          targetWar.defenders.includes(playerNationId)));
+    if (isPartnerWar) {
+      const senderNation = w.nations[playerNationId];
+      const offer: PartnerDiplomacyOffer = {
+        id: `poffer_${now}_${crypto.randomBytes(3).toString('hex')}`,
+        fromSeat: seat.seat,
+        fromNationId: playerNationId,
+        fromNationName: senderNation?.name || seat.playerName,
+        toNationId: partner.nationId,
+        type: 'PEACE',
+        createdAt: now,
+      };
+      enqueuePartnerOffer(offer);
       partner.connection?.send({ type: 'partner:offer', offer });
       conn.send({
         type: 'action:feedback',
@@ -197,8 +261,11 @@ export function resolvePartnerDiplomacyOffer(params: {
   room.pendingPartnerOffers.delete(offerId);
 
   const prevNations = w.nations;
+  const prevTerritories = w.territories;
   const prevRelations = w.relations;
   const prevWars = w.wars;
+  const prevBattles = w.battles;
+  const prevNavalBattles = w.navalBattles;
   const fromNation = w.nations[offer.fromNationId];
   const toNation = w.nations[offer.toNationId];
   if (!fromNation || !toNation) {
@@ -266,35 +333,88 @@ export function resolvePartnerDiplomacyOffer(params: {
       summary = `${fromNation.name} ve ${toNation.name} Saldırmazlık Paktı imzaladı!`;
     } else if (offer.type === 'GIFT') {
       const amount = Math.min(fromNation.treasury, offer.goldAmount ?? 400);
-      if (amount > 0) {
-        w.nations = {
-          ...w.nations,
-          [offer.fromNationId]: {
-            ...fromNation,
-            treasury: Math.max(0, fromNation.treasury - amount),
-          },
-          [offer.toNationId]: {
-            ...toNation,
-            treasury: toNation.treasury + amount,
-          },
+      if (amount <= 0) {
+        return {
+          handled: true,
+          accepted: false,
+          summary: `${fromNation.name} hazinesinde yeterli altın kalmadığı için destek iptal edildi.`,
         };
-        w.relations = {
-          ...w.relations,
-          [key]: {
-            ...curRel,
-            score: Math.min(100, curRel.score + 15),
-          },
-        };
-        summary = `${fromNation.name}, ${toNation.name} hazinesine ${amount.toLocaleString('tr-TR')} Altın destek gönderdi!`;
       }
+      w.nations = {
+        ...w.nations,
+        [offer.fromNationId]: {
+          ...fromNation,
+          treasury: Math.max(0, fromNation.treasury - amount),
+        },
+        [offer.toNationId]: {
+          ...toNation,
+          treasury: toNation.treasury + amount,
+        },
+      };
+      w.relations = {
+        ...w.relations,
+        [key]: {
+          ...curRel,
+          score: Math.min(100, curRel.score + 15),
+        },
+      };
+      summary = `${fromNation.name}, ${toNation.name} hazinesine ${amount.toLocaleString('tr-TR')} Altın destek gönderdi!`;
     } else if (offer.type === 'PEACE') {
+      const aId = offer.fromNationId;
+      const bId = offer.toNationId;
       w.wars = w.wars.filter(
         (war) =>
           !(
-            (war.attackers.includes(offer.fromNationId) &&
-              war.defenders.includes(offer.toNationId)) ||
-            (war.attackers.includes(offer.toNationId) &&
-              war.defenders.includes(offer.fromNationId))
+            (war.attackers.includes(aId) && war.defenders.includes(bId)) ||
+            (war.attackers.includes(bId) && war.defenders.includes(aId))
+          )
+      );
+      let nextTerritories = w.territories;
+      let terrChanged = false;
+      for (const [tid, t] of Object.entries(w.territories)) {
+        if (!t) continue;
+        const mutualOcc =
+          t.isOccupied &&
+          ((t.ownerId === aId && t.occupiedFromId === bId) ||
+            (t.ownerId === bId && t.occupiedFromId === aId) ||
+            (t.occupiedById === aId && t.ownerId === bId) ||
+            (t.occupiedById === bId && t.ownerId === aId));
+        const mutualSiege =
+          t.siege &&
+          ((t.siege.attackerId === aId && t.ownerId === bId) ||
+            (t.siege.attackerId === bId && t.ownerId === aId));
+        if (mutualOcc || mutualSiege) {
+          if (!terrChanged) {
+            nextTerritories = { ...w.territories };
+            terrChanged = true;
+          }
+          nextTerritories[tid] = {
+            ...t,
+            ...(mutualOcc
+              ? {
+                  ownerId: t.occupiedFromId || t.ownerId,
+                  isOccupied: false,
+                  occupiedById: undefined,
+                  occupiedFromId: undefined,
+                }
+              : {}),
+            ...(mutualSiege ? { siege: null } : {}),
+          };
+        }
+      }
+      if (terrChanged) w.territories = nextTerritories;
+      w.battles = w.battles.filter(
+        (b) =>
+          !(
+            (b.attackerId === aId && b.defenderId === bId) ||
+            (b.attackerId === bId && b.defenderId === aId)
+          )
+      );
+      w.navalBattles = w.navalBattles.filter(
+        (nb) =>
+          !(
+            (nb.attackerId === aId && nb.defenderId === bId) ||
+            (nb.attackerId === bId && nb.defenderId === aId)
           )
       );
       w.relations = {
@@ -325,8 +445,14 @@ export function resolvePartnerDiplomacyOffer(params: {
       speed: w.speed,
       pausedReason: w.pausedReason,
       nations: diffRecord(prevNations, w.nations),
+      territories:
+        w.territories !== prevTerritories
+          ? diffRecord(prevTerritories, w.territories)
+          : undefined,
       relations: diffRecord(prevRelations, w.relations),
       wars: w.wars !== prevWars ? w.wars : undefined,
+      battles: w.battles !== prevBattles ? w.battles : undefined,
+      navalBattles: w.navalBattles !== prevNavalBattles ? w.navalBattles : undefined,
       newsEvents: w.newsEvents,
     };
 

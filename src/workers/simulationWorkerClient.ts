@@ -27,8 +27,23 @@ const pendingRequests = new Map<
     generation: number;
     input: GameTickInput;
     resolve: (output: GameTickOutput) => void;
+    reject: (err: unknown) => void;
   }
 >();
+
+function settleFallbackTick(
+  pending: {
+    input: GameTickInput;
+    resolve: (output: GameTickOutput) => void;
+    reject: (err: unknown) => void;
+  }
+): void {
+  try {
+    pending.resolve(computeGameTick(pending.input));
+  } catch (err) {
+    pending.reject(err);
+  }
+}
 
 function getSimulationWorker(): Worker | null {
   if (
@@ -51,7 +66,7 @@ function getSimulationWorker(): Worker | null {
       if (!pending) return;
       pendingRequests.delete(data.requestId);
       if (data.generation !== workerGeneration) {
-        pending.resolve(computeGameTick(pending.input));
+        settleFallbackTick(pending);
         return;
       }
       if (data.envelope) {
@@ -65,15 +80,20 @@ function getSimulationWorker(): Worker | null {
         }
       }
       mainSyncSnapshot = {};
-      pending.resolve(computeGameTick(pending.input));
+      settleFallbackTick(pending);
     };
     worker.onerror = () => {
       workerUnavailable = true;
+      try {
+        worker.terminate();
+      } catch {
+        // ignore
+      }
       workerInstance = null;
       mainSyncSnapshot = {};
       for (const [id, pending] of pendingRequests.entries()) {
         pendingRequests.delete(id);
-        pending.resolve(computeGameTick(pending.input));
+        settleFallbackTick(pending);
       }
     };
     workerInstance = worker;
@@ -93,7 +113,7 @@ export function resetSimulationWorker(): void {
   }
   for (const [id, pending] of pendingRequests.entries()) {
     pendingRequests.delete(id);
-    pending.resolve(computeGameTick(pending.input));
+    settleFallbackTick(pending);
   }
 }
 
@@ -107,13 +127,26 @@ export async function computeGameTickInWorker(
   const requestId = nextRequestId++;
   const generation = workerGeneration;
   const { envelope, nextSnapshot } = encodeWorkerTickInput(input, mainSyncSnapshot);
-  mainSyncSnapshot = nextSnapshot;
-  return new Promise<GameTickOutput>((resolve) => {
-    pendingRequests.set(requestId, { generation, input, resolve });
-    worker.postMessage({ requestId, generation, envelope } as {
-      requestId: number;
-      generation: number;
-      envelope: WorkerTickInputEnvelope;
-    });
+  return new Promise<GameTickOutput>((resolve, reject) => {
+    pendingRequests.set(requestId, { generation, input, resolve, reject });
+    try {
+      worker.postMessage({ requestId, generation, envelope } as {
+        requestId: number;
+        generation: number;
+        envelope: WorkerTickInputEnvelope;
+      });
+      mainSyncSnapshot = nextSnapshot;
+    } catch {
+      pendingRequests.delete(requestId);
+      mainSyncSnapshot = {};
+      workerUnavailable = true;
+      try {
+        worker.terminate();
+      } catch {
+        // ignore
+      }
+      workerInstance = null;
+      settleFallbackTick({ input, resolve, reject });
+    }
   });
 }

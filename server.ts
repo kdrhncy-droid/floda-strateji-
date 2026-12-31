@@ -19,6 +19,7 @@ const PORT = Number(process.env.PORT || 3000);
 const IS_PROD =
   process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
 const MAX_WS_PAYLOAD_BYTES = 64 * 1024;
+const MAX_HTTP_CONNECTIONS = 128;
 const HEARTBEAT_INTERVAL_MS = 45_000;
 
 function isAllowedWebSocketOrigin(req: http.IncomingMessage): boolean {
@@ -133,7 +134,10 @@ async function startServer(): Promise<void> {
     requireAdminLabAuth,
     express.json({ limit: '4mb' }),
     (req, res) => {
-      void handleGeminiVoiceTranscribe(req, res);
+      void handleGeminiVoiceTranscribe(req, res).catch((err) => {
+        console.error('[Floda Server] voice-transcribe error:', err);
+        if (!res.headersSent) res.status(500).json({ ok: false, error: 'Sunucu hatası.' });
+      });
     }
   );
 
@@ -161,10 +165,13 @@ async function startServer(): Promise<void> {
   app.post('/api/admin-lab/unlock', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const body = (req.body || {}) as { passcode?: unknown };
+    const xff = typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    // Use rightmost proxy-appended IP in production so clients cannot spoof rate limits via leftmost X-Forwarded-For
     const clientIp =
-      (typeof req.headers['x-forwarded-for'] === 'string'
-        ? req.headers['x-forwarded-for'].split(',')[0].trim()
-        : req.socket.remoteAddress) || 'unknown';
+      (IS_PROD && xff.length > 0 ? xff[xff.length - 1] : req.socket.remoteAddress) ||
+      'unknown';
     const result = adminLabAuth.unlockWithPasscode(body.passcode, clientIp);
     if (!result.ok) {
       res.status(result.status).json(result);
@@ -180,11 +187,17 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/diplomacy/ai-decide', requireAdminLabAuth, (req, res) => {
-    void handleGeminiDiplomaticDecision(req, res);
+    void handleGeminiDiplomaticDecision(req, res).catch((err) => {
+      console.error('[Floda Server] ai-decide error:', err);
+      if (!res.headersSent) res.status(500).json({ ok: false, error: 'Sunucu hatası.' });
+    });
   });
 
   app.post('/api/diplomacy/ai-decree', requireAdminLabAuth, (req, res) => {
-    void handleGeminiNationalDecree(req, res);
+    void handleGeminiNationalDecree(req, res).catch((err) => {
+      console.error('[Floda Server] ai-decree error:', err);
+      if (!res.headersSent) res.status(500).json({ ok: false, error: 'Sunucu hatası.' });
+    });
   });
 
   app.post('/api/multiplayer/rpc', (req, res) => {
@@ -193,25 +206,40 @@ async function startServer(): Promise<void> {
       messages?: unknown;
       disconnect?: unknown;
     };
-    const requestedId =
-      typeof body.connId === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(body.connId)
+    const suppliedId =
+      typeof body.connId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(body.connId)
         ? body.connId
-        : `http_${crypto.randomBytes(12).toString('hex')}`;
+        : null;
+    // Only reuse an existing server-issued connId; never allow clients to pick arbitrary IDs
+    let entry = suppliedId ? httpConnections.get(suppliedId) : undefined;
+    let activeId = entry && suppliedId ? suppliedId : `http_${crypto.randomBytes(16).toString('hex')}`;
 
-    let entry = httpConnections.get(requestedId);
     if (body.disconnect === true) {
-      if (entry) {
-        httpConnections.delete(requestedId);
+      if (entry && suppliedId) {
+        httpConnections.delete(suppliedId);
         roomManager.handleDisconnect(entry.conn);
       }
-      res.json({ ok: true, connId: requestedId, messages: [] });
+      res.json({ ok: true, connId: activeId, messages: [] });
       return;
     }
 
     if (!entry) {
+      if (httpConnections.size >= MAX_HTTP_CONNECTIONS) {
+        const now = Date.now();
+        for (const [id, item] of httpConnections.entries()) {
+          if (now - item.lastSeenAt > 45_000) {
+            httpConnections.delete(id);
+            roomManager.handleDisconnect(item.conn);
+          }
+        }
+        if (httpConnections.size >= MAX_HTTP_CONNECTIONS) {
+          res.status(503).json({ ok: false, error: 'Sunucu bağlantı kapasitesi dolu.' });
+          return;
+        }
+      }
       const outbox: ServerToClientMessage[] = [];
       const conn: ClientConnection = {
-        id: requestedId,
+        id: activeId,
         send(msg: ServerToClientMessage) {
           outbox.push(msg);
           if (outbox.length > 120) {
@@ -220,7 +248,7 @@ async function startServer(): Promise<void> {
         },
       };
       entry = { conn, outbox, lastSeenAt: Date.now() };
-      httpConnections.set(requestedId, entry);
+      httpConnections.set(activeId, entry);
     } else {
       entry.lastSeenAt = Date.now();
     }
@@ -232,14 +260,23 @@ async function startServer(): Promise<void> {
         typeof rawMsg === 'object' &&
         typeof (rawMsg as { type?: unknown }).type === 'string'
       ) {
-        roomManager.handleMessage(entry.conn, rawMsg as ClientToServerMessage);
+        try {
+          roomManager.handleMessage(entry.conn, rawMsg as ClientToServerMessage);
+        } catch (err) {
+          console.error('[Floda Server] HTTP RPC message handler error:', err);
+          entry.conn.send({
+            type: 'error',
+            code: 'INTERNAL_ERROR',
+            message: 'İstek işlenirken sunucu hatası oluştu.',
+          });
+        }
       }
     }
 
     const drained = entry.outbox.splice(0, entry.outbox.length);
     res.json({
       ok: true,
-      connId: requestedId,
+      connId: activeId,
       messages: drained,
     });
   });
@@ -336,7 +373,16 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      roomManager.handleMessage(clientConn, parsed as ClientToServerMessage);
+      try {
+        roomManager.handleMessage(clientConn, parsed as ClientToServerMessage);
+      } catch (err) {
+        console.error('[Floda Server] WS message handler error:', err);
+        clientConn.send({
+          type: 'error',
+          code: 'INTERNAL_ERROR',
+          message: 'İstek işlenirken sunucu hatası oluştu.',
+        });
+      }
     });
 
     ws.on('close', () => {
@@ -452,6 +498,7 @@ export class ErrorOverlay extends (typeof HTMLElement !== 'undefined' ? HTMLElem
 
   const shutdown = () => {
     clearInterval(heartbeat);
+    clearInterval(pruneHttpConnections);
     roomManager.dispose();
     wss.close();
     server.close();

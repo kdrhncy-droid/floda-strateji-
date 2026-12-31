@@ -296,16 +296,18 @@ export function advanceDailyExplorationAndColonization(params: {
   const playerAlerts: string[] = [];
   const newsItems: WorldNewsEvent[] = [];
 
-  // 1. Advance active exploration & colonization orders
-  for (const terr of Object.values(territories)) {
-    if (!terr) continue;
+  // 1. Advance active exploration & colonization orders (immutably so worker delta sync sees new refs)
+  for (const rawTerr of Object.values(territories)) {
+    if (!rawTerr) continue;
+    let terr = rawTerr;
+    let terrChanged = false;
 
     if (terr.explorationProgress) {
       const order = terr.explorationProgress;
       const explorer = nations[order.nationId];
       if (!explorer || explorer.isEliminated) {
-        terr.explorationProgress = null;
-        changed = true;
+        terr = { ...terr, explorationProgress: null };
+        terrChanged = true;
       } else {
         const hasStationedArmy = Boolean(
           terr.stationedArmies?.some(
@@ -314,25 +316,31 @@ export function advanceDailyExplorationAndColonization(params: {
         );
         const nextDays = order.progressDays + (hasStationedArmy ? 2 : 1);
         if (nextDays >= order.totalDays) {
-          terr.isUnexplored = false;
-          terr.explorationProgress = null;
+          const shouldAutoColonize =
+            Boolean(terr.isUnclaimed) &&
+            (hasStationedArmy || (order.expeditionTroops ?? 0) >= 1200);
+          terr = {
+            ...terr,
+            isUnexplored: false,
+            explorationProgress: null,
+            ...(shouldAutoColonize
+              ? {
+                  colonizationProgress: {
+                    nationId: order.nationId,
+                    progressDays: 0,
+                    totalDays: COLONIZATION_DURATION_DAYS,
+                    expeditionTroops: Math.max(1500, order.expeditionTroops || 1500),
+                  },
+                }
+              : {}),
+          };
           nations[order.nationId] = {
             ...explorer,
             treasury: explorer.treasury + 45,
             prestige: (explorer.prestige ?? 100) + 8,
             researchPoints: explorer.researchPoints + 4,
           };
-          changed = true;
-
-          // If an army was sent to explore an unclaimed province, automatically transition into colonizing it!
-          if (terr.isUnclaimed && (hasStationedArmy || (order.expeditionTroops ?? 0) >= 1200)) {
-            terr.colonizationProgress = {
-              nationId: order.nationId,
-              progressDays: 0,
-              totalDays: COLONIZATION_DURATION_DAYS,
-              expeditionTroops: Math.max(1500, order.expeditionTroops || 1500),
-            };
-          }
+          terrChanged = true;
 
           if (order.nationId === playerNationId) {
             playerAlerts.push(
@@ -340,11 +348,14 @@ export function advanceDailyExplorationAndColonization(params: {
             );
           }
         } else {
-          terr.explorationProgress = {
-            ...order,
-            progressDays: nextDays,
+          terr = {
+            ...terr,
+            explorationProgress: {
+              ...order,
+              progressDays: nextDays,
+            },
           };
-          changed = true;
+          terrChanged = true;
         }
       }
     }
@@ -353,8 +364,8 @@ export function advanceDailyExplorationAndColonization(params: {
       const order = terr.colonizationProgress;
       const colonizer = nations[order.nationId];
       if (!colonizer || colonizer.isEliminated) {
-        terr.colonizationProgress = null;
-        changed = true;
+        terr = { ...terr, colonizationProgress: null };
+        terrChanged = true;
       } else {
         const hasStationedArmy = Boolean(
           terr.stationedArmies?.some(
@@ -374,20 +385,23 @@ export function advanceDailyExplorationAndColonization(params: {
             order.expeditionTroops + stationedFromOwner
           );
 
-          terr.ownerId = order.nationId;
-          terr.coreOwnerId = order.nationId;
-          terr.isUnclaimed = false;
-          terr.isUnexplored = false;
-          terr.colonizationProgress = null;
-          terr.explorationProgress = null;
-          terr.assimilation = 100;
-          terr.isAssimilating = false;
-          terr.unrest = 2;
-          terr.garrison = newGarrison;
-          terr.units = { infantry: newGarrison, armor: 0, airDrone: 0 };
-          terr.stationedArmies =
-            remainingOtherStationed.length > 0 ? remainingOtherStationed : undefined;
-          changed = true;
+          terr = {
+            ...terr,
+            ownerId: order.nationId,
+            coreOwnerId: order.nationId,
+            isUnclaimed: false,
+            isUnexplored: false,
+            colonizationProgress: null,
+            explorationProgress: null,
+            assimilation: 100,
+            isAssimilating: false,
+            unrest: 2,
+            garrison: newGarrison,
+            units: { infantry: newGarrison, armor: 0, airDrone: 0 },
+            stationedArmies:
+              remainingOtherStationed.length > 0 ? remainingOtherStationed : undefined,
+          };
+          terrChanged = true;
 
           if (order.nationId === playerNationId) {
             playerAlerts.push(
@@ -403,13 +417,21 @@ export function advanceDailyExplorationAndColonization(params: {
             type: 'ECONOMY',
           });
         } else {
-          terr.colonizationProgress = {
-            ...order,
-            progressDays: nextDays,
+          terr = {
+            ...terr,
+            colonizationProgress: {
+              ...order,
+              progressDays: nextDays,
+            },
           };
-          changed = true;
+          terrChanged = true;
         }
       }
+    }
+
+    if (terrChanged) {
+      territories[terr.id] = terr;
+      changed = true;
     }
   }
 
@@ -457,34 +479,42 @@ export function advanceDailyExplorationAndColonization(params: {
         return b.treasury - a.treasury;
       });
 
+      const claimedThisCycle = new Set<string>();
       let launched = 0;
       for (const aiNat of candidateAiNations) {
         if (launched >= 2) break;
         // Prefer adjacent unclaimed land first, then coastal unclaimed land for maritime powers
         const target =
-          unclaimedList.find((t) =>
-            t.neighbors.some(
-              (nbId) =>
-                territories[nbId]?.ownerId === aiNat.id &&
-                !territories[nbId]?.isOccupied
-            )
+          unclaimedList.find(
+            (t) =>
+              !claimedThisCycle.has(t.id) &&
+              t.neighbors.some(
+                (nbId) =>
+                  territories[nbId]?.ownerId === aiNat.id &&
+                  !territories[nbId]?.isOccupied
+              )
           ) ||
           (HISTORICAL_COLONIZERS.has(aiNat.id)
             ? unclaimedList.find(
                 (t) =>
+                  !claimedThisCycle.has(t.id) &&
                   Boolean(t.isCoastal) &&
                   canNationReachFrontier(aiNat.id, t, territories).reachable
               )
             : undefined);
 
         if (!target) continue;
+        claimedThisCycle.add(target.id);
 
         if (target.isUnexplored) {
-          target.explorationProgress = {
-            nationId: aiNat.id,
-            progressDays: 0,
-            totalDays: EXPLORATION_DURATION_DAYS,
-            expeditionTroops: 1200,
+          territories[target.id] = {
+            ...target,
+            explorationProgress: {
+              nationId: aiNat.id,
+              progressDays: 0,
+              totalDays: EXPLORATION_DURATION_DAYS,
+              expeditionTroops: 1200,
+            },
           };
           nations[aiNat.id] = {
             ...aiNat,
@@ -493,11 +523,14 @@ export function advanceDailyExplorationAndColonization(params: {
           changed = true;
           launched++;
         } else {
-          target.colonizationProgress = {
-            nationId: aiNat.id,
-            progressDays: 0,
-            totalDays: COLONIZATION_DURATION_DAYS,
-            expeditionTroops: 1500,
+          territories[target.id] = {
+            ...target,
+            colonizationProgress: {
+              nationId: aiNat.id,
+              progressDays: 0,
+              totalDays: COLONIZATION_DURATION_DAYS,
+              expeditionTroops: 1500,
+            },
           };
           nations[aiNat.id] = {
             ...aiNat,

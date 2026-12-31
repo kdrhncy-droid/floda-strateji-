@@ -194,7 +194,7 @@ export function recruitUnitDomain(params: {
   const {
     territoryId,
     unitType,
-    amount,
+    amount: rawAmount,
     territories,
     nations,
     playerNationId,
@@ -202,9 +202,10 @@ export function recruitUnitDomain(params: {
     tick = 0,
     bypassEquipment = false,
   } = params;
+  const amount = Number.isFinite(rawAmount) ? Math.floor(rawAmount) : 0;
   const t = territories[territoryId];
   const p = nations[playerNationId];
-  if (!t || !p || t.ownerId !== playerNationId) return {};
+  if (!t || !p || t.ownerId !== playerNationId || amount <= 0 || !LAND_UNIT_BY_ID[unitType]) return {};
   if (t.isOccupied) {
     return {
       toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşması imzalanmadan bu şehirde asker basılamaz.`,

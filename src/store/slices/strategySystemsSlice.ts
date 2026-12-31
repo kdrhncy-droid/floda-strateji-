@@ -473,6 +473,8 @@ export const createStrategySystemsSlice: GameStoreSlice<
         relations: s.relations,
         wars: s.wars,
         navalFleets: s.navalFleets,
+        navalBattles: s.navalBattles,
+        tick: s.tick,
         playerNationId: s.playerNationId,
         speed: s.speed,
         requireTransitConfirmation: false,

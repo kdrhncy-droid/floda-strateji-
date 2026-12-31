@@ -58,13 +58,18 @@ function getWorldWorker(): Worker | null {
       pendingRequests.delete(data.requestId);
       if (data.bundle) {
         bundleCache.set(data.modeId, data.bundle);
-        pending.resolve(data.bundle);
+        pending.resolve(cloneWorldBundleForCampaign(data.bundle));
       } else {
         pending.reject(new Error(data.error || 'World worker build failed'));
       }
     };
     worker.onerror = () => {
       workerUnavailable = true;
+      try {
+        worker.terminate();
+      } catch {
+        // ignore
+      }
       workerInstance = null;
       for (const [id, pending] of pendingRequests.entries()) {
         pendingRequests.delete(id);
@@ -92,10 +97,10 @@ export function hasCachedWorldBundle(modeId: GameModeId): boolean {
 
 export function getOrBuildWorldBundleSync(modeId: GameModeId): InitialWorldBundle {
   const cached = bundleCache.get(modeId);
-  if (cached) return cached;
+  if (cached) return cloneWorldBundleForCampaign(cached);
   const built = initializeWorld2026(modeId);
   bundleCache.set(modeId, built);
-  return built;
+  return cloneWorldBundleForCampaign(built);
 }
 
 export async function buildWorldBundleAsync(
@@ -105,7 +110,7 @@ export async function buildWorldBundleAsync(
   if (cached) return cloneWorldBundleForCampaign(cached);
 
   const existing = inflightBuilds.get(modeId);
-  if (existing) return existing;
+  if (existing) return existing.then((bundle) => cloneWorldBundleForCampaign(bundle));
 
   const worker = getWorldWorker();
   if (!worker) {

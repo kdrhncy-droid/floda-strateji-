@@ -94,14 +94,14 @@ export class MultiplayerRoomManager {
     | { ok: true; saveId: string; summary: PreparedSaveSummary }
     | { ok: false; error: string } {
     this.pruneExpiredPreparedSaves();
-    if (this.preparedSaves.size >= MAX_PREPARED_SAVES) {
-      const oldestKey = this.preparedSaves.keys().next().value;
-      if (oldestKey) this.preparedSaves.delete(oldestKey);
-    }
-
     const result = validateAndPrepareOnlineSave(rawBody);
     if (!result.ok) {
       return result;
+    }
+
+    if (this.preparedSaves.size >= MAX_PREPARED_SAVES) {
+      const oldestKey = this.preparedSaves.keys().next().value;
+      if (oldestKey) this.preparedSaves.delete(oldestKey);
     }
 
     this.preparedSaves.set(result.saveId, {
@@ -853,6 +853,14 @@ export class MultiplayerRoomManager {
   }
 
   private handleGameAction(conn: ClientConnection, action: OnlineGameAction): void {
+    if (!action || typeof action !== 'object' || typeof action.type !== 'string') {
+      conn.send({
+        type: 'error',
+        code: 'INVALID_PAYLOAD',
+        message: 'Geçersiz oyun komutu.',
+      });
+      return;
+    }
     const ctx = this.getAuthenticatedSeat(conn);
     if (!ctx) {
       conn.send({

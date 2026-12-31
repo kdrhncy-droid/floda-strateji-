@@ -191,6 +191,27 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     [territories, playerNationId]
   );
 
+  const isPlayerOwned = !isSpectatorMode && territory.ownerId === playerNationId;
+  const ownArmyStacks = useMemo(
+    () => (isPlayerOwned ? getProvinceOwnArmies(territory) : []),
+    [isPlayerOwned, territory]
+  );
+  const playerStationedStacks = useMemo(
+    () =>
+      !isPlayerOwned ? getOwnerStationedStacks(territory, playerNationId) : [],
+    [isPlayerOwned, territory, playerNationId]
+  );
+  const selectablePlayerStacks = isPlayerOwned
+    ? ownArmyStacks
+    : playerStationedStacks;
+  const activeSelectedStack = useMemo(
+    () =>
+      selectedArmyStackId
+        ? selectablePlayerStacks.find((s) => s.id === selectedArmyStackId) || null
+        : null,
+    [selectablePlayerStacks, selectedArmyStackId]
+  );
+
   const isUnclaimedFrontier = Boolean(
     territory.isUnclaimed || territory.ownerId === 'UNCLAIMED'
   );
@@ -208,7 +229,6 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
       : undefined);
   if (!owner) return null;
 
-  const isPlayerOwned = !isSpectatorMode && territory.ownerId === playerNationId;
   const hasIntel =
     isSpectatorMode || isPlayerOwned || !fogOfWarEnabled || visibleIds.has(territory.id);
   const atWar =
@@ -273,25 +293,6 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   const isSupplyConnected = nationalSupply
     ? nationalSupply.connectedProvinceIds.has(territory.id)
     : !territory.rebelHeld && !territory.isOccupied;
-  const ownArmyStacks = useMemo(
-    () => (isPlayerOwned ? getProvinceOwnArmies(territory) : []),
-    [isPlayerOwned, territory]
-  );
-  const playerStationedStacks = useMemo(
-    () =>
-      !isPlayerOwned ? getOwnerStationedStacks(territory, playerNationId) : [],
-    [isPlayerOwned, territory, playerNationId]
-  );
-  const selectablePlayerStacks = isPlayerOwned
-    ? ownArmyStacks
-    : playerStationedStacks;
-  const activeSelectedStack = useMemo(
-    () =>
-      selectedArmyStackId
-        ? selectablePlayerStacks.find((s) => s.id === selectedArmyStackId) || null
-        : null,
-    [selectablePlayerStacks, selectedArmyStackId]
-  );
   const playerStationedArmy = !isPlayerOwned
     ? getStationedArmyForOwner(territory, playerNationId)
     : null;

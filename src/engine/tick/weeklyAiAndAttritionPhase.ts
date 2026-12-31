@@ -439,7 +439,8 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         ctx.nextTerritories,
         playerNationId,
         aiOwnedByOwner,
-        ctx.campaignDifficulty
+        ctx.campaignDifficulty,
+        ctx.humanNationIdSet
       )
     ) {
       ctx.nationsCloned = true;

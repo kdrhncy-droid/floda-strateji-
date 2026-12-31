@@ -21,7 +21,15 @@ import type { TickContext } from './tickContext';
  * gradual assimilation -> core conversion, and missionary religious conversion.
  */
 export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
-  if (!ctx.humanNationIds.some((id) => Boolean(ctx.nextNations[id]))) return;
+  const isSpectator = Boolean(
+    ctx.input.spectatorMode || ctx.input.playerNationId === '__SPECTATOR__'
+  );
+  if (
+    !isSpectator &&
+    !ctx.humanNationIds.some((id) => Boolean(ctx.nextNations[id]))
+  ) {
+    return;
+  }
 
   const { playerNationId } = ctx;
   const dailyLegacyModsCache = new Map<

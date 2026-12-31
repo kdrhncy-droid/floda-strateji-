@@ -72,21 +72,34 @@ export function usePWAInstall() {
     // Request Screen Wake Lock on mobile so screen doesn't dim while watching real-time strategy flow
     let wakeLockSentinel: { release?: () => Promise<void> } | null = null;
     const requestWakeLock = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
       try {
         const nav = navigator as unknown as {
           wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
         };
         if (nav.wakeLock) {
-          wakeLockSentinel = await nav.wakeLock.request('screen');
+          const sentinel = await nav.wakeLock.request('screen');
+          if (cancelled) {
+            sentinel.release?.().catch(() => {});
+          } else {
+            wakeLockSentinel = sentinel;
+          }
         }
       } catch {
         // Ignore if not supported or denied
       }
     };
-    requestWakeLock();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    void requestWakeLock();
 
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener(
         'beforeinstallprompt',
         handleBeforeInstallPrompt
@@ -96,6 +109,7 @@ export function usePWAInstall() {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('floda-pwa-offline-ready', handleOfflineReady);
       wakeLockSentinel?.release?.().catch(() => {});
+      wakeLockSentinel = null;
     };
   }, []);
 

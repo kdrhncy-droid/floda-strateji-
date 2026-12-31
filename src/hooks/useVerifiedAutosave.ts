@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { finalizeVerifiedAutoSave } from '../services/saveManager';
 import { subscribeManualSaveSplash } from '../services/manualSaveSplashBus';
 import { useGameStore } from '../store/useGameStore';
+import { useMultiplayerStore } from '../store/useMultiplayerStore';
 
 type GameState = ReturnType<typeof useGameStore.getState>;
 
@@ -15,6 +16,24 @@ export function useVerifiedAutosave({ screenState, tick, intervalDays, saveToSlo
   const [saveSplashLabel, setSaveSplashLabel] = useState<string | null>(null);
   const lastAutoSavedTickRef = useRef(0);
   const manualTimerRef = useRef<number | null>(null);
+  const autoTimerRef = useRef<number | null>(null);
+  const autoSaveSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (manualTimerRef.current !== null) {
+        window.clearTimeout(manualTimerRef.current);
+        manualTimerRef.current = null;
+      }
+      if (autoTimerRef.current !== null) {
+        window.clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return subscribeManualSaveSplash(({ label }) => {
@@ -27,22 +46,23 @@ export function useVerifiedAutosave({ screenState, tick, intervalDays, saveToSlo
       setIsAutoSaving(true);
       manualTimerRef.current = window.setTimeout(() => {
         manualTimerRef.current = null;
-        setIsAutoSaving(false);
+        if (mountedRef.current) setIsAutoSaving(false);
       }, 2200);
     });
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (manualTimerRef.current !== null) {
-        window.clearTimeout(manualTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
     if (screenState !== 'PLAYING' || tick === 0) {
       lastAutoSavedTickRef.current = 0;
+      autoSaveSeqRef.current += 1;
+      if (autoTimerRef.current !== null) {
+        window.clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+      setIsAutoSaving(false);
+      return;
+    }
+    if (useMultiplayerStore.getState().isInOnlineMatch) {
       return;
     }
     if (
@@ -56,28 +76,38 @@ export function useVerifiedAutosave({ screenState, tick, intervalDays, saveToSlo
         window.clearTimeout(manualTimerRef.current);
         manualTimerRef.current = null;
       }
+      if (autoTimerRef.current !== null) {
+        window.clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+      const seq = ++autoSaveSeqRef.current;
       setSaveSplashMode('AUTO');
       setSaveSplashLabel(null);
       setIsAutoSaving(true);
       setAutoSaveVerified(false);
       const meta = saveToSlot('AUTOSAVE');
-      let cancelled = false;
       const minDisplayPromise = new Promise<void>((resolve) => {
-        window.setTimeout(resolve, 3800);
+        autoTimerRef.current = window.setTimeout(() => {
+          autoTimerRef.current = null;
+          resolve();
+        }, 3800);
       });
-      const verifyPromise = finalizeVerifiedAutoSave(meta).then((ok) => {
-        if (!cancelled) {
-          setAutoSaveVerified(ok);
-        }
-      });
-      Promise.all([minDisplayPromise, verifyPromise]).finally(() => {
-        if (!cancelled) {
+      const verifyPromise = finalizeVerifiedAutoSave(meta)
+        .then((ok) => {
+          if (mountedRef.current && autoSaveSeqRef.current === seq) {
+            setAutoSaveVerified(ok);
+          }
+        })
+        .catch(() => {
+          if (mountedRef.current && autoSaveSeqRef.current === seq) {
+            setAutoSaveVerified(false);
+          }
+        });
+      void Promise.all([minDisplayPromise, verifyPromise]).finally(() => {
+        if (mountedRef.current && autoSaveSeqRef.current === seq) {
           setIsAutoSaving(false);
         }
       });
-      return () => {
-        cancelled = true;
-      };
     }
   }, [screenState, tick, intervalDays, saveToSlot]);
 

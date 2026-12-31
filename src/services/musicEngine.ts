@@ -205,7 +205,29 @@ export class NationalMusicEngine {
   private audioContext: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private elementGains = new WeakMap<HTMLAudioElement, GainNode>();
+  private elementSources = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
   private elementLevels = new WeakMap<HTMLAudioElement, number>();
+  private releaseAudioElement(el: HTMLAudioElement | null) {
+    if (!el) return;
+    try {
+      el.pause();
+      el.onended = null;
+      const srcNode = this.elementSources.get(el);
+      if (srcNode) {
+        srcNode.disconnect();
+        this.elementSources.delete(el);
+      }
+      const gainNode = this.elementGains.get(el);
+      if (gainNode) {
+        gainNode.disconnect();
+        this.elementGains.delete(el);
+      }
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // ignore cleanup errors on detached media elements
+    }
+  }
   /** MediaElement.volume is not reliably adjustable on iOS; use a Web Audio gain when available. */
   private prepareAudio(el: HTMLAudioElement) {
     if (typeof window === 'undefined') return;
@@ -226,10 +248,12 @@ export class NationalMusicEngine {
         source.connect(gain);
         gain.connect(this.masterGain);
         this.elementGains.set(el, gain);
+        this.elementSources.set(el, source);
         el.volume = 1;
       }
       if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
     } catch {
+      // Fallback to native HTMLAudioElement volume when Web Audio API is unavailable
     }
   }
   private setElementLevel(el: HTMLAudioElement, level: number) {
@@ -453,7 +477,7 @@ export class NationalMusicEngine {
         return;
       }
       if (this.bundledAudioSrc !== activeDef.audioUrl) {
-        oldEl.onended = null;
+        this.releaseAudioElement(oldEl);
         const freshEl = new Audio(activeDef.audioUrl);
         freshEl.loop = false;
         freshEl.onended = () => {
@@ -490,6 +514,8 @@ export class NationalMusicEngine {
   }
   public loadCustomMp3File(file: File) {
     this.stop();
+    this.releaseAudioElement(this.customAudioEl);
+    this.customAudioEl = null;
     if (this.customObjectUrl) {
       URL.revokeObjectURL(this.customObjectUrl);
     }

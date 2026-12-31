@@ -428,6 +428,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
   if (
     Boolean(latestPlayer) &&
     !ctx.triggeredSuccession &&
+    !ctx.triggeredCrisis &&
     settings.crisisFrequencyDays > 0 &&
     nextTick > 0 &&
     nextTick % settings.crisisFrequencyDays === 0 &&

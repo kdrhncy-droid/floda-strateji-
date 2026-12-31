@@ -37,8 +37,13 @@ if ('serviceWorker' in navigator) {
   const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
   let hasTriggeredReload = false;
 
+  const isSafeToAutoReload = () => {
+    const st = useGameStore.getState();
+    return st.screenState !== 'PLAYING';
+  };
+
   const reloadOnceForUpdate = () => {
-    if (!import.meta.env.PROD || !navigator.onLine || hasTriggeredReload) return;
+    if (!import.meta.env.PROD || !navigator.onLine || hasTriggeredReload || !isSafeToAutoReload()) return;
     try {
       const lastReloadAt = Number(
         window.sessionStorage.getItem('floda_sw_reloaded_at') || '0'
@@ -64,7 +69,7 @@ if ('serviceWorker' in navigator) {
       window.dispatchEvent(new CustomEvent('floda-pwa-offline-ready'));
     },
     onNeedRefresh() {
-      if (navigator.onLine) {
+      if (navigator.onLine && isSafeToAutoReload()) {
         updateSW(true).catch(() => {});
       }
     },
@@ -83,7 +88,9 @@ if ('serviceWorker' in navigator) {
         window.setInterval(() => {
           if (document.visibilityState === 'visible' && navigator.onLine) {
             registration.update().catch(() => {});
-            void checkAndAutoApplyRemoteVersion();
+            if (isSafeToAutoReload()) {
+              void checkAndAutoApplyRemoteVersion();
+            }
           }
         }, 60_000);
       }
@@ -92,10 +99,15 @@ if ('serviceWorker' in navigator) {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
-      void checkAndAutoApplyRemoteVersion();
-      navigator.serviceWorker.getRegistration().then((reg) => {
-        reg?.update().catch(() => {});
-      });
+      if (isSafeToAutoReload()) {
+        void checkAndAutoApplyRemoteVersion();
+      }
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => {
+          reg?.update().catch(() => {});
+        })
+        .catch(() => {});
     }
   });
 }

@@ -78,8 +78,17 @@ class MultiplayerClient {
       }
     }
     this.useHttpTransport = true;
-    if (!this.httpConnId) {
-      this.httpConnId = `http_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const mpAtFallback = useMultiplayerStore.getState();
+    if (
+      mpAtFallback.room &&
+      mpAtFallback.sessionToken &&
+      !this.pendingQueue.some((m) => m.type === 'room:reconnect')
+    ) {
+      this.pendingQueue.unshift({
+        type: 'room:reconnect',
+        roomCode: mpAtFallback.room.roomCode,
+        sessionToken: mpAtFallback.sessionToken,
+      });
     }
     if (!this.httpPollTimer) {
       this.httpPollTimer = setInterval(() => {
@@ -683,7 +692,8 @@ class MultiplayerClient {
 
   public leaveRoom(): void {
     if (this.useHttpTransport && this.httpConnId) {
-      void this.flushHttpRpc(true);
+      this.pendingQueue.push({ type: 'room:leave' });
+      void this.flushHttpRpc(false);
     } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ type: 'room:leave' } satisfies ClientToServerMessage));
     }
@@ -730,6 +740,7 @@ class MultiplayerClient {
       this.httpPollTimer = null;
     }
     this.httpConnId = null;
+    this.useHttpTransport = false;
     this.stopPingLoop();
     if (this.ws) {
       try {

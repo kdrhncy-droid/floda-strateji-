@@ -19,14 +19,22 @@ export function applyAiNationalInvestments(
   territories: Record<string, Territory>,
   playerNationId: string,
   pregroupedOwnedTerritories?: Record<string, Territory[]>,
-  campaignDifficulty?: CampaignDifficulty
+  campaignDifficulty?: CampaignDifficulty,
+  humanNationIds?: ReadonlySet<string>
 ): boolean {
   let anyChanged = false;
   let ownedByOwner = pregroupedOwnedTerritories;
 
   for (const nId in nations) {
     let nation = nations[nId];
-    if (!nation || nation.isEliminated || nation.id === playerNationId) continue;
+    if (
+      !nation ||
+      nation.isEliminated ||
+      nation.id === playerNationId ||
+      humanNationIds?.has(nation.id)
+    ) {
+      continue;
+    }
     if (nation.treasury < 1500 || getNationLegacyPoints(nation) < 20) continue;
 
     if (!ownedByOwner) {

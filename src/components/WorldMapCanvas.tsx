@@ -346,7 +346,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             canvas: canvasRef.current,
             getTrackedCanvases: () => [worldAtlasCanvasRef.current, baseCanvasRef.current, labelsCanvasRef.current],
             onRecover: () => {
-              worldAtlasCanvasRef.current = labelsTransformRef.current = labelsCacheDepsRef.current = null;
+              worldAtlasCanvasRef.current = baseCanvasRef.current = labelsCanvasRef.current = null;
+              labelsTransformRef.current = labelsCacheDepsRef.current = null;
               labelsReadyRef.current = false;
               clearFlagSpriteCache();
               invalidateMapLayers();
@@ -1008,7 +1009,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     });
 
     const hasIdle25DSoldiers =
-      !timelapseMode && map25DSoldiersEnabled && smoothArmyAnimations &&
+      !timelapseMode && speed > 0 && map25DSoldiersEnabled && smoothArmyAnimations &&
       graphicsQuality !== 'LOW' && transform.k >= frameArmyThresholds.playerArmyMinZoom;
 
     if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall || hasActiveCombatVfx || hasIdle25DSoldiers) {

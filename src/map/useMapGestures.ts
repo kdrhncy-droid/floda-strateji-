@@ -166,8 +166,11 @@ export function useMapGestures(params: {
           y: from.y + (next.y - from.y) * eased,
         };
         transformRef.current = frame;
-        onLiveTransformChangeRef.current?.(frame, false);
-        setTransform(frame);
+        if (onLiveTransformChangeRef.current) {
+          onLiveTransformChangeRef.current(frame, progress < 1);
+        } else {
+          setTransform(frame);
+        }
 
         if (progress >= 1) {
           focusAnimationRafIdRef.current = 0;
@@ -383,6 +386,13 @@ export function useMapGestures(params: {
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
+    const now = Date.now();
+    if (
+      (lastTapRef.current && now - lastTapRef.current.time < 700) ||
+      now - lastPinchTimeRef.current < 700
+    ) {
+      return;
+    }
     cancelFocusAnimation();
     dragRef.current = {
       isDragging: true,
@@ -422,6 +432,14 @@ export function useMapGestures(params: {
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const now = Date.now();
+    if (
+      (lastTapRef.current && now - lastTapRef.current.time < 700) ||
+      now - lastPinchTimeRef.current < 700
+    ) {
+      dragRef.current.isDragging = false;
+      return;
+    }
     if (!dragRef.current.isDragging) return;
     const wasTap = dragRef.current.movedDistance < 6;
     dragRef.current.isDragging = false;

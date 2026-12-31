@@ -399,6 +399,11 @@ function getCapital25dSprite(style: Capital25dStyle): HTMLCanvasElement | null {
   return c;
 }
 
+const centroidProjectionCache = new WeakMap<
+  GeoProjection,
+  Map<string, [number, number] | null>
+>();
+
 /**
  * Renders the 60-FPS animated 2.5D era soldier figurines above visible garrisons
  * and optional sculpted 2.5D capital silhouettes on the live map frame.
@@ -476,21 +481,33 @@ export function renderMap25DFiguresLayer(params: {
   ctx.translate(transform.x, transform.y);
   ctx.scale(k, k);
 
+  let projCache = centroidProjectionCache.get(projection);
+  if (!projCache) {
+    projCache = new Map<string, [number, number] | null>();
+    centroidProjectionCache.set(projection, projCache);
+  }
+
   let drawnCapitals = 0;
   let drawnSoldiers = 0;
 
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t || !t.centroid || t.ownerId === 'UNCLAIMED') continue;
-    const proj = projection(t.centroid);
+    const hasGarrison = (t.garrison || 0) > 0;
+    const stationedLead = t.stationedArmies?.find((a) => a.troops > 0);
+    const hasAnyArmy = hasGarrison || Boolean(stationedLead);
+    if (!hasAnyArmy && !(showCapitalsNow && t.isCapital)) continue;
+
+    let proj = projCache.get(tid);
+    if (proj === undefined) {
+      proj = projection(t.centroid) ?? null;
+      projCache.set(tid, proj);
+    }
     if (!proj) continue;
 
     const sx = proj[0] * k + transform.x;
     const sy = proj[1] * k + transform.y;
     if (sx < -pad || sx > width + pad || sy < -pad || sy > height + pad) continue;
-
-    const hasGarrison = (t.garrison || 0) > 0;
-    const stationedLead = (t.stationedArmies || []).find((a) => a.troops > 0);
-    const hasAnyArmy = hasGarrison || Boolean(stationedLead);
 
     const displayOwnerId = hasGarrison ? t.ownerId : stationedLead?.ownerId || t.ownerId;
     const isPlayerOrLocal =

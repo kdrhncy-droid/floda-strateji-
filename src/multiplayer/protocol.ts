@@ -500,9 +500,13 @@ export const VALID_GAME_MODES: readonly GameModeId[] = [
   'EMPIRES_1440',
   'EMPIRES_1512',
   'EMPIRES_1683',
+  'VICTORIA_1836',
   'SICK_MAN_1876',
+  'GREAT_WAR_1914',
   'WW2_1934',
   'WW2_1939',
+  'COLD_WAR_1950',
+  'POST_SOVIET_1991',
   'STANDARD_2026',
 ] as const;
 

@@ -344,7 +344,10 @@ export function useGameKeyboardShortcuts({
   useEffect(() => {
     if (hasDismissibleOverlay && !historyGuardPushedRef.current) {
       try {
-        window.history.pushState({ imperiumOverlay: true }, '');
+        const currentState = window.history.state as { imperiumOverlay?: boolean } | null;
+        if (!currentState?.imperiumOverlay) {
+          window.history.pushState({ imperiumOverlay: true }, '');
+        }
         historyGuardPushedRef.current = true;
       } catch {
         // ignore history push errors in restricted iframes

@@ -62,7 +62,9 @@ function resolveAttackerVictory(
       localSurvivors - destroyedRecovering
     );
     defLosses += destroyedRecovering;
-    const localOwnerId = target.ownerId;
+    const isBesiegerDefender =
+      !hasForeignRelief && btl.defenderId !== target.ownerId && target.siege?.attackerId === btl.defenderId;
+    const localOwnerId = isBesiegerDefender ? btl.defenderId : target.ownerId;
     const localNation = ctx.nextNations[localOwnerId] ?? defenderNation;
     const retreatDest =
       retreatEligibleSurvivors >= RETREAT_MIN_SURVIVORS
@@ -225,11 +227,15 @@ function resolveAttackerVictory(
     4,
     Math.min(16, Math.round(4 + (attLosses + defLosses) / 1100))
   );
+  const warOpponentId =
+    btl.defenderId !== previousOwnerId && target.siege?.attackerId === btl.defenderId
+      ? btl.defenderId
+      : previousOwnerId;
   ctx.nextWars = ctx.nextWars.map((w) => {
     const involvesBoth =
       (w.attackers.includes(btl.attackerId) &&
-        w.defenders.includes(previousOwnerId)) ||
-      (w.attackers.includes(previousOwnerId) &&
+        w.defenders.includes(warOpponentId)) ||
+      (w.attackers.includes(warOpponentId) &&
         w.defenders.includes(btl.attackerId));
     if (!involvesBoth) return w;
     const isAttackerSide = w.attackers.includes(btl.attackerId);
@@ -327,6 +333,8 @@ function resolveDefenderVictory(
           : baseTerr;
       ctx.writeTerritory(target.id, updatedTerr);
     }
+  } else if (btl.defenderId !== target.ownerId && target.siege?.attackerId === btl.defenderId) {
+    ctx.writeTerritory(target.id, { ...target, castleWallHp: wallHp, siege: { ...target.siege, attackerTroops: defSurvivors, attackerUnits: scaledDefUnits } });
   } else {
     ctx.writeTerritory(
       target.id,
@@ -554,6 +562,8 @@ export function runOnMapBattlesPhase(ctx: TickContext): void {
           units: scaleUnits(sim.defUnits, localShare),
           castleWallHp: sim.wallHp,
         });
+      } else if (btl.defenderId !== target.ownerId && target.siege?.attackerId === btl.defenderId) {
+        ctx.writeTerritory(target.id, { ...target, castleWallHp: sim.wallHp, siege: { ...target.siege, attackerTroops: sim.defTroops, attackerUnits: sim.defUnits } });
       } else {
         ctx.writeTerritory(target.id, {
           ...target,

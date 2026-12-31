@@ -234,9 +234,9 @@ export function diffRecord<T>(
 }
 
 export function clampSpeedForOnline(speed: SpeedLevel): SpeedLevel {
-  if (speed <= 0) return 0;
+  if (!Number.isFinite(speed) || speed <= 0) return 0;
   if (speed >= 4) return 4;
-  return speed;
+  return Math.round(speed) as SpeedLevel;
 }
 
 export function toSeatInfo(seat: SeatRecord): MultiplayerSeatInfo {
