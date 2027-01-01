@@ -242,7 +242,7 @@ export const ConstructionTelemetryStrip: React.FC<{
     <div ref={wrapperRef} className="relative flex flex-col gap-1">
       <div
         data-testid="construction-energy-and-sites-strip"
-        className="flex flex-col gap-1 px-2.5 py-1.5 rounded-lg bg-[#120e0a] border border-[#caa15a]/30 text-[10.5px] font-mono-num tabular-nums select-none"
+        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/30 text-[9.5px] sm:text-[10px] font-mono-num tabular-nums select-none"
       >
         <button
           type="button"
@@ -265,7 +265,7 @@ export const ConstructionTelemetryStrip: React.FC<{
               setActiveDetail((prev) => (prev === 'site' ? null : 'site'));
             }
           }}
-          className={`w-full flex items-center justify-between gap-2 rounded px-1 py-0.5 -mx-1 transition-colors cursor-pointer touch-manipulation ${
+          className={`shrink-0 inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 transition-colors cursor-pointer touch-manipulation ${
             activeDetail === 'site'
               ? 'bg-[#caa15a]/20 ring-1 ring-[#e0b86e]/60'
               : pressingKey === 'site'
@@ -274,50 +274,48 @@ export const ConstructionTelemetryStrip: React.FC<{
           }`}
         >
           <span
-            className={`inline-flex items-center gap-1.5 font-bold ${
+            className={`inline-flex items-center gap-1 font-bold whitespace-nowrap ${
               cap.remainingSlots === 0 ? 'text-amber-300' : 'text-[#faf3e3]'
             }`}
           >
-            <AoH3GlyphSvg name="hammer" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3GlyphSvg name="hammer" className="w-3 h-3 text-[#e0b86e] shrink-0" />
             <span>
               Şantiye {cap.activeCount}/{cap.maxConcurrent}
             </span>
           </span>
-          <span className="text-[10px] font-semibold text-[#d6c8b0] truncate">
-            {cap.remainingSlots > 0
-              ? `${cap.remainingSlots} boş · Basılı tut`
-              : 'Tümü dolu · Basılı tut'}
+          <span className="hidden md:inline-block w-14 h-1.5 rounded-full bg-[#241b12] overflow-hidden shrink-0">
+            <span
+              className={`block h-full transition-all duration-200 ${
+                cap.remainingSlots === 0
+                  ? 'bg-amber-400'
+                  : usagePct >= 75
+                  ? 'bg-[#e0b86e]'
+                  : 'bg-emerald-400/85'
+              }`}
+              style={{ width: `${Math.max(usagePct, cap.activeCount > 0 ? 6 : 0)}%` }}
+            />
+          </span>
+          <span className="text-[9px] font-semibold text-[#b8a990] whitespace-nowrap sm:hidden">
+            ({cap.remainingSlots > 0 ? `${cap.remainingSlots} boş` : 'Dolu'})
           </span>
         </button>
-
-        <div className="w-full h-1 rounded-full bg-[#241b12] overflow-hidden">
-          <div
-            className={`h-full transition-all duration-200 ${
-              cap.remainingSlots === 0
-                ? 'bg-amber-400'
-                : usagePct >= 75
-                ? 'bg-[#e0b86e]'
-                : 'bg-emerald-400/85'
-            }`}
-            style={{ width: `${Math.max(usagePct, cap.activeCount > 0 ? 4 : 0)}%` }}
-          />
-        </div>
 
         {resourceItems.length > 0 && (
           <div
             data-testid="construction-monthly-stockpiles-strip"
-            className="grid grid-cols-2 gap-x-2 gap-y-0.5 pt-1 border-t border-[#caa15a]/20 text-[10px] leading-snug text-[#e6d5b8]"
+            className="grid grid-cols-4 sm:flex sm:items-center gap-x-1 gap-y-0.5 flex-1 min-w-0 justify-end text-[9px] sm:text-[9.5px] leading-tight text-[#e6d5b8]"
           >
             {resourceItems.map((res) => {
               const isActive = activeDetail === res.key;
               const isPressing = pressingKey === res.key;
+              const rateText = res.monthly > 0 ? `+${res.monthly}/ay` : `${res.monthly}/ay`;
               return (
                 <button
                   key={res.key}
                   type="button"
                   data-testid={`telemetry-item-${res.key}`}
                   aria-expanded={isActive}
-                  aria-label={`${res.label}: ${res.value} (+${res.monthly}/ay). Detaylı açıklama için basılı tutun.`}
+                  aria-label={`${res.label}: ${res.value} (${rateText}). Detaylı açıklama için basılı tutun.`}
                   onPointerDown={(e) => startLongPress(res.key, e)}
                   onPointerMove={handleMove}
                   onPointerUp={clearTimer}
@@ -334,7 +332,7 @@ export const ConstructionTelemetryStrip: React.FC<{
                       setActiveDetail((prev) => (prev === res.key ? null : res.key));
                     }
                   }}
-                  className={`flex items-center justify-between gap-1 min-w-0 rounded px-1.5 py-0.5 text-left transition-colors cursor-pointer touch-manipulation ${
+                  className={`flex flex-col sm:flex-row sm:items-center sm:gap-1 min-w-0 rounded px-1 py-0.5 text-left transition-colors cursor-pointer touch-manipulation ${
                     isActive
                       ? 'bg-[#caa15a]/20 ring-1 ring-[#e0b86e]/65'
                       : isPressing
@@ -342,11 +340,11 @@ export const ConstructionTelemetryStrip: React.FC<{
                       : 'hover:bg-white/5'
                   }`}
                 >
-                  <span className="text-[#b8a990] truncate">{res.label}</span>
+                  <span className="text-[#a99b84] truncate text-[8.5px] sm:text-[9.5px]">{res.label}</span>
                   <span className="font-bold text-[#faf3e3] whitespace-nowrap">
                     {res.value.toLocaleString('tr-TR')}{' '}
-                    <span className="text-emerald-300 font-semibold">
-                      (+{res.monthly}/ay)
+                    <span className={`font-semibold ${res.monthly > 0 ? 'text-emerald-300' : 'text-[#b5a48a]'}`}>
+                      ({rateText})
                     </span>
                   </span>
                 </button>

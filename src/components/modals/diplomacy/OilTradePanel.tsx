@@ -7,7 +7,7 @@ import {
   OIL_FULL_ERROR_TR,
   OIL_MONTHLY_PRESETS,
 } from '../../../engine/oilEconomyAndTrade';
-import { computeNationFactoryProduction } from '../../../engine/militaryFactoryEconomy';
+import { computeHistoricalMonthlyOilProduction } from '../../../engine/historicalOilEconomy';
 import { useGameStore } from '../../../store/useGameStore';
 import { cleanNationName } from '../../../utils/formatters';
 import { OilBarrelIcon } from '../../hud/OilHudSlot';
@@ -28,6 +28,7 @@ export const OilTradePanel: React.FC<OilTradePanelProps> = ({
   relations,
   wars,
 }) => {
+  const gameMode = useGameStore((s) => s.gameMode);
   const buyOilBulkFromNation = useGameStore((s) => s.buyOilBulkFromNation);
   const createMonthlyOilDealWithNation = useGameStore(
     (s) => s.createMonthlyOilDealWithNation
@@ -37,14 +38,15 @@ export const OilTradePanel: React.FC<OilTradePanelProps> = ({
   );
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  const sellerMonthlyProd = useMemo(() => {
-    const owned = Object.values(territories).filter(
-      (t) => t && t.ownerId === sellerNation.id && !t.rebelHeld && !t.isOccupied
-    );
-    const factory = computeNationFactoryProduction(sellerNation.id, owned);
-    const oilProvs = owned.filter((t) => t.resource === 'PETROL' || t.resource === 'DOGALGAZ').length;
-    return Math.max(1, Math.round(factory.oilMonthly + 2 + oilProvs * 4));
-  }, [territories, sellerNation.id]);
+  const sellerMonthlyProd = useMemo(
+    () =>
+      computeHistoricalMonthlyOilProduction({
+        nationId: sellerNation.id,
+        territories,
+        gameMode,
+      }).oilMonthly,
+    [territories, sellerNation.id, gameMode]
+  );
 
   const quote = useMemo(
     () =>

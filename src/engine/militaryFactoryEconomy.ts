@@ -1,5 +1,9 @@
-import type { BuildingType, Nation, Territory } from '../types/game';
+import type { BuildingType, GameModeId, Nation, Territory } from '../types/game';
 import { isTerritoryCoastal } from './world/coastalGeography';
+import {
+  getHistoricalStartingRefineryTargets,
+  HISTORICAL_FACTORY_MONTHLY_OUTPUT,
+} from './historicalOilEconomy';
 
 export type MilitaryFactoryBuildingType =
   | 'weaponsFactory'
@@ -14,14 +18,8 @@ export const MILITARY_FACTORY_BUILDINGS: ReadonlyArray<MilitaryFactoryBuildingTy
   'oilRefinery',
 ] as const;
 
-export const FACTORY_LEVEL_MONTHLY_OUTPUT: ReadonlyArray<number> = [
-  0,
-  10,
-  20,
-  35,
-  50,
-  70,
-];
+export const FACTORY_LEVEL_MONTHLY_OUTPUT: ReadonlyArray<number> =
+  HISTORICAL_FACTORY_MONTHLY_OUTPUT;
 
 /**
  * Returns exact monthly equipment/resource production for a single factory at `level`.
@@ -138,7 +136,8 @@ export function isMilitaryFactoryBuilding(
  */
 export function assignStartingMilitaryFactories(
   nations: Record<string, Nation>,
-  territories: Record<string, Territory>
+  territories: Record<string, Territory>,
+  gameMode: GameModeId | string = 'STANDARD_2026'
 ): void {
   const byOwner = new Map<string, Territory[]>();
   for (const tid in territories) {
@@ -182,17 +181,14 @@ export function assignStartingMilitaryFactories(
     };
 
     const provCount = owned.length;
-    const oilPref = owned.find((t) => t.resource === 'PETROL' || t.resource === 'DOGALGAZ');
     const steelPref = owned.find((t) => t.resource === 'DEMIR_CELIK' || t.resource === 'BAKIR');
 
     if (provCount <= 3) {
       addLvl(pick(0), 'weaponsFactory', 1);
-      addLvl(oilPref || pick(0), 'oilRefinery', 1);
       addLvl(steelPref || pick(0), 'tankFactory', 1);
     } else if (provCount <= 12) {
       addLvl(pick(0), 'weaponsFactory', 1);
       addLvl(steelPref || pick(1), 'tankFactory', 1);
-      addLvl(oilPref || pick(1), 'oilRefinery', 1);
       if (provCount >= 8) {
         addLvl(pick(2), 'weaponsFactory', 1);
       }
@@ -200,11 +196,19 @@ export function assignStartingMilitaryFactories(
       addLvl(pick(0), 'weaponsFactory', 2);
       addLvl(pick(1), 'weaponsFactory', 1);
       addLvl(steelPref || pick(1), 'tankFactory', 2);
-      addLvl(oilPref || pick(2), 'oilRefinery', 2);
       if (provCount >= 24) {
         addLvl(pick(3), 'tankFactory', 1);
-        addLvl(pick(4), 'oilRefinery', 1);
       }
+    }
+
+    // Seed oil refineries strictly by real-world historical producer/refiner & scenario era.
+    const refineryTargets = getHistoricalStartingRefineryTargets({
+      nationId,
+      ownedProvinces: owned,
+      gameMode,
+    });
+    for (let i = 0; i < refineryTargets.length; i++) {
+      addLvl(refineryTargets[i].province, 'oilRefinery', refineryTargets[i].level);
     }
   }
 }

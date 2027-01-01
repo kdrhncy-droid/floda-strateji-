@@ -91,6 +91,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
   };
 
   const isProvinceInvestTab = isInvestmentDrawerTab(activeTab);
+  const isFullScreenConstruction = activeTab === 'CONSTRUCTION';
   const isLeftDockedMilitary = activeTab === 'MILITARY' || isProvinceInvestTab;
 
   const provinceInvestTitle =
@@ -113,9 +114,11 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     <div
       data-testid="command-drawer-wrapper"
       data-drawer-tab={activeTab}
-      data-drawer-size={drawerSizeMode}
+      data-drawer-size={isFullScreenConstruction ? 'FULLSCREEN' : drawerSizeMode}
       className={
-        isLeftDockedMilitary
+        isFullScreenConstruction
+          ? 'hud-drawer-wrapper fixed inset-0 z-[105] m-0 p-0 w-screen h-[100dvh] max-w-none pointer-events-auto flex flex-col'
+          : isLeftDockedMilitary
           ? 'hud-drawer-wrapper fixed inset-x-0 bottom-16 sm:inset-x-auto sm:left-2.5 sm:top-14 sm:bottom-16 landscape:inset-x-auto landscape:left-2 landscape:top-12 landscape:bottom-14 z-40 px-2 sm:px-0 landscape:px-0 w-full sm:w-[420px] landscape:w-[min(395px,48vw)] lg:w-[445px] pointer-events-none flex flex-col justify-end sm:justify-start'
           : 'hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none'
       }
@@ -140,20 +143,28 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         }
         onWheel={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
-        className={`hud-drawer-card pointer-events-auto bg-[#14100c]/98 border border-[#caa15a]/45 rounded-t-3xl sm:rounded-2xl shadow-2xl ${
-          drawerSizeMode === 'MINIMIZED'
-            ? 'max-h-[48px]'
-            : drawerSizeMode === 'COMPACT'
-            ? 'max-h-[38dvh] landscape:max-h-[48dvh]'
-            : isLeftDockedMilitary
-            ? 'max-h-[56dvh] sm:max-h-full landscape:max-h-full h-auto sm:h-full landscape:h-full'
-            : 'max-h-[50dvh] sm:max-h-[78dvh] landscape:max-h-[82dvh]'
-        } flex flex-col overflow-hidden transition-all`}
+        className={`hud-drawer-card pointer-events-auto flex flex-col overflow-hidden transition-all ${
+          isFullScreenConstruction
+            ? 'bg-[#0e0b08] border-0 rounded-none shadow-none w-full h-full max-h-[100dvh]'
+            : `bg-[#14100c]/98 border border-[#caa15a]/45 rounded-t-3xl sm:rounded-2xl shadow-2xl ${
+                drawerSizeMode === 'MINIMIZED'
+                  ? 'max-h-[48px]'
+                  : drawerSizeMode === 'COMPACT'
+                  ? 'max-h-[38dvh] landscape:max-h-[48dvh]'
+                  : isLeftDockedMilitary
+                  ? 'max-h-[56dvh] sm:max-h-full landscape:max-h-full h-auto sm:h-full landscape:h-full'
+                  : 'max-h-[50dvh] sm:max-h-[78dvh] landscape:max-h-[82dvh]'
+              }`
+        }`}
       >
         {/* Top Grab Handle & Header (Unified Obsidian + Antique Gold Frame) */}
         <div
-          className={`hud-drawer-header flex items-center justify-between px-3.5 sm:px-5 py-2 sm:py-2.5 border-b border-[#caa15a]/25 shrink-0 gap-2 ${
-            isProvinceInvestTab ? provinceInvestHeaderBg : 'bg-[#100d09]'
+          className={`hud-drawer-header flex items-center justify-between border-b border-[#caa15a]/25 shrink-0 gap-2 ${
+            isFullScreenConstruction
+              ? 'px-3 py-1 pt-[max(0.2rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] bg-[#110d09]'
+              : `px-3.5 sm:px-5 py-2 sm:py-2.5 ${
+                  isProvinceInvestTab ? provinceInvestHeaderBg : 'bg-[#100d09]'
+                }`
           }`}
         >
           <div className="hud-drawer-header-title flex items-center gap-2 min-w-0">
@@ -283,7 +294,17 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
           </div>
 
           <div className="hud-drawer-header-controls flex items-center gap-1.5 shrink-0">
-            {onOpenAssimilationModal && unassimilatedCount > 0 && (
+            {isFullScreenConstruction && playerNation && (
+              <div
+                data-testid="construction-header-treasury"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1a140d] border border-[#caa15a]/40 font-mono-num tabular-nums text-[11px] font-extrabold text-[#f3d285]"
+              >
+                <AoH3PaintedEmblem id="gold" size="2xs" />
+                <span>{Math.floor(playerNation.treasury ?? 0).toLocaleString('tr-TR')}</span>
+                <span className="hidden sm:inline text-[9.5px] font-semibold text-[#b8a990]">Altın</span>
+              </div>
+            )}
+            {onOpenAssimilationModal && unassimilatedCount > 0 && !isFullScreenConstruction && (
               <button
                 type="button"
                 data-testid="drawer-open-assimilation-btn"
@@ -298,25 +319,27 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                 <span>Asimilasyon ({unassimilatedCount})</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={cycleSizeMode}
-              className="hud-drawer-size-btn lg:hidden px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
-              title="Panel Boyutunu Değiştir (Tam / Yarım / Haritayı Gör)"
-            >
-              {drawerSizeMode === 'MINIMIZED' ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="hidden min-[430px]:inline">
-                {drawerSizeMode === 'FULL'
-                  ? 'Yarım Panel'
-                  : drawerSizeMode === 'COMPACT'
-                  ? 'Haritayı Gör'
-                  : 'Paneli Aç'}
-              </span>
-            </button>
+            {!isFullScreenConstruction && (
+              <button
+                type="button"
+                onClick={cycleSizeMode}
+                className="hud-drawer-size-btn lg:hidden px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
+                title="Panel Boyutunu Değiştir (Tam / Yarım / Haritayı Gör)"
+              >
+                {drawerSizeMode === 'MINIMIZED' ? (
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="hidden min-[430px]:inline">
+                  {drawerSizeMode === 'FULL'
+                    ? 'Yarım Panel'
+                    : drawerSizeMode === 'COMPACT'
+                    ? 'Haritayı Gör'
+                    : 'Paneli Aç'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               aria-label="Paneli kapat"
@@ -325,7 +348,11 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                 sound.playClick();
                 onClose();
               }}
-              className="min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl flex items-center justify-center text-[#b8a990] hover:text-[#faf3e3] hover:bg-[#1e1812] border border-transparent hover:border-[#caa15a]/30 transition-colors cursor-pointer"
+              className={`${
+                isFullScreenConstruction
+                  ? 'min-w-[30px] min-h-[30px]'
+                  : 'min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px]'
+              } rounded-xl flex items-center justify-center text-[#b8a990] hover:text-[#faf3e3] hover:bg-[#1e1812] border border-transparent hover:border-[#caa15a]/30 transition-colors cursor-pointer`}
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -345,10 +372,12 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (
           <div
-            className={`hud-drawer-body p-3 sm:p-4 overflow-x-hidden overscroll-contain flex-1 min-h-0 ${
-              activeTab === 'CONSTRUCTION' || isProvinceInvestTab
-                ? 'overflow-hidden flex flex-col'
-                : 'overflow-y-auto touch-pan-y [-webkit-overflow-scrolling:touch] space-y-4'
+            className={`hud-drawer-body overflow-x-hidden overscroll-contain flex-1 min-h-0 ${
+              isFullScreenConstruction
+                ? 'p-1.5 sm:p-2.5 overflow-hidden flex flex-col'
+                : isProvinceInvestTab
+                ? 'p-3 sm:p-4 overflow-hidden flex flex-col'
+                : 'p-3 sm:p-4 overflow-y-auto touch-pan-y [-webkit-overflow-scrolling:touch] space-y-4'
             }`}
           >
             <Suspense fallback={<div className="min-h-24 flex items-center justify-center text-xs text-[#b9aa92]" role="status">Komuta paneli yükleniyor…</div>}>

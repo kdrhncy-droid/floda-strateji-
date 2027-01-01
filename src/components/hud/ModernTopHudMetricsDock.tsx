@@ -288,6 +288,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             playerNation={playerNation}
             territories={storeTerritories}
             relations={storeRelations}
+            gameMode={gameMode}
             topBorderCellCls={topBorderCellCls}
             metricLabelCls={metricLabelCls}
             metricValueCls={metricValueCls}

@@ -1187,6 +1187,8 @@ export function renderArmyMovementsLayer(params: {
           animated: smoothArmyAnimations,
           highlighted: isSelectedMovement || isRetreatingStack,
           pillH,
+          zoomK: transform.k,
+          unitScale,
           onAssetReady,
         });
       }

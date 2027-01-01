@@ -131,10 +131,10 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
         onClick={() => onSelectItem(item)}
         className="relative w-full text-left flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
       >
-        {/* Enlarged Hero Building Artwork with Overlaid Building Title & Effect Details */}
+        {/* Compact Hero Building Artwork with Overlaid Building Title & Effect Details */}
         <div
           data-testid={`construction-artwork-${item.id}`}
-          className="relative w-full h-[126px] sm:h-[144px] shrink-0 overflow-hidden"
+          className="relative w-full h-[76px] sm:h-[82px] lg:h-[104px] shrink-0 overflow-hidden"
           style={{ background: item.artwork.fallbackGradient }}
         >
           {!imgBroken && (
@@ -152,38 +152,38 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#0d0a07]/96 via-[#0d0a07]/52 to-black/30 pointer-events-none"
+            className="absolute inset-0 bg-gradient-to-t from-[#0d0a07]/96 via-[#0d0a07]/58 to-black/30 pointer-events-none"
           />
 
-          {/* Top-left built ratio & category badges (text-only, no icons) */}
-          <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 pr-10">
-            <div className="bg-black/75 px-2 py-0.5 rounded border border-[#caa15a]/45 text-[10px] font-bold text-[#f3ead7]">
+          {/* Top-left compact built ratio badge (text-only, no icons) */}
+          <div className="absolute top-1 left-1 z-10 flex items-center gap-1 pr-7">
+            <div className="bg-black/75 px-1.5 py-0.5 rounded border border-[#caa15a]/45 text-[9px] font-bold text-[#f3ead7] leading-none">
               <span className="font-mono-num tabular-nums text-[#e0b86e]">
                 {stats.builtCount}/{stats.eligibleTotal}
               </span>
             </div>
-            <span className="text-[10px] font-bold text-[#f3ead7] bg-black/70 border border-white/10 px-2 py-0.5 rounded truncate max-w-[92px]">
+            <span className="hidden xl:inline text-[9px] font-bold text-[#f3ead7] bg-black/70 border border-white/10 px-1.5 py-0.5 rounded truncate max-w-[82px] leading-none">
               {primaryCategoryLabel}
             </span>
             {item.kind === 'BUILDING' && item.requiresCoastal && (
-              <span className="text-[9.5px] font-bold text-sky-200 bg-sky-950/85 border border-sky-400/45 px-1.5 py-0.5 rounded truncate max-w-[96px]">
-                Sadece kıyı
+              <span className="text-[8.5px] font-bold text-sky-200 bg-sky-950/85 border border-sky-400/45 px-1 py-0.5 rounded truncate max-w-[72px] leading-none">
+                Kıyı
               </span>
             )}
           </div>
 
-          {/* Building title & concrete effects overlaid directly on top of the enlarged artwork */}
+          {/* Building title & concrete effects overlaid directly on top of artwork */}
           <div
             data-testid={`construction-artwork-overlay-${item.id}`}
-            className="absolute inset-x-0 bottom-0 z-10 px-3 pb-2 pt-4 flex flex-col gap-0.5"
+            className="absolute inset-x-0 bottom-0 z-10 px-1.5 sm:px-2 pb-1 pt-2 flex flex-col gap-0.5"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold text-[#faf3e3] leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+            <div className="flex items-baseline justify-between gap-1">
+              <h3 className="font-display text-[11px] sm:text-[11.5px] lg:text-[13px] font-bold text-[#faf3e3] leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
                 {item.title}
               </h3>
               {monthlyMaint !== null && (
-                <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#e6d5b8] bg-black/65 px-1.5 py-0.5 rounded border border-[#caa15a]/30 shrink-0">
-                  -{monthlyMaint.toLocaleString('tr-TR')} A/ay
+                <span className="hidden lg:inline text-[9px] font-mono-num tabular-nums font-bold text-[#e6d5b8] bg-black/65 px-1 py-0.5 rounded border border-[#caa15a]/30 shrink-0 leading-none">
+                  -{monthlyMaint.toLocaleString('tr-TR')}A/ay
                 </span>
               )}
             </div>
@@ -202,53 +202,43 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
         </div>
 
-        {/* Clean Compact Footer: Price, Construction Duration, or Completed/In-Progress State */}
+        {/* Ultra-Compact Footer: Price, Duration, or Completed/In-Progress State */}
         <div
           data-testid={`construction-card-footer-${item.id}`}
-          className={`w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#14100b] border-t border-[#caa15a]/25 ${
-            hasBatchQuickBtn ? 'pr-[104px]' : ''
+          className={`w-full min-h-[28px] px-1.5 sm:px-2 py-1 flex items-center justify-between gap-1 bg-[#14100b] border-t border-[#caa15a]/25 ${
+            hasBatchQuickBtn ? 'pr-[58px] lg:pr-[82px]' : ''
           }`}
         >
           {isAllMaxed ? (
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
-              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Tüm Uygun Şehirlerde Tamamlandı (Azami)</span>
+            <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold text-emerald-300 truncate">
+              <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="truncate">Azami</span>
             </div>
           ) : isAllQueued ? (
-            <div className="flex items-center gap-1.5 text-[11px] font-mono-num tabular-nums font-bold text-emerald-300">
-              <Hammer className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>
-                {stats.queuedCount} Şehirde İnşada
-                {stats.maxPct > 0 ? ` (%${stats.maxPct})` : ''}
+            <div className="flex items-center gap-1 text-[9.5px] sm:text-[10px] font-mono-num tabular-nums font-bold text-emerald-300 truncate">
+              <Hammer className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="truncate">
+                {stats.queuedCount} İnşada{stats.maxPct > 0 ? ` %${stats.maxPct}` : ''}
               </span>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
-              <span className="inline-flex items-center gap-1.5 text-[#f3d285] font-extrabold">
+            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10.5px] font-mono-num tabular-nums text-[#f0e4cc] min-w-0 truncate">
+              <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold whitespace-nowrap">
                 <AoH3PaintedEmblem id="gold" size="2xs" />
-                <span>
-                  {item.kind === 'BUILDING' ? 'Sv.1: ' : ''}
-                  {displayCost} Altın
-                </span>
+                <span className="lg:hidden">{displayCost}A</span>
+                <span className="hidden lg:inline">{displayCost} Altın</span>
               </span>
-              <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
-              <span className="inline-flex items-center gap-1 font-bold text-[#efe4cf]">
-                <Clock className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
-                <span>{displayDays} gün</span>
+              <span aria-hidden="true" className="text-[#caa15a]/40">·</span>
+              <span className="inline-flex items-center gap-0.5 font-bold text-[#efe4cf] whitespace-nowrap">
+                <Clock className="w-3 h-3 text-[#caa15a] shrink-0 hidden xl:inline" />
+                <span className="lg:hidden">{displayDays}g</span>
+                <span className="hidden lg:inline">{displayDays} gün</span>
               </span>
-              {hasActiveBuild && (
-                <>
-                  <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
-                  <span className="text-emerald-300 font-bold text-[10.5px]">
-                    {stats.queuedCount} İnşada
-                  </span>
-                </>
-              )}
             </div>
           )}
 
           {!hasBatchQuickBtn && !isAllMaxed && (
-            <ChevronRight className="w-4 h-4 text-[#f3d285] shrink-0" />
+            <ChevronRight className="w-3.5 h-3.5 text-[#f3d285] shrink-0" />
           )}
         </div>
 
@@ -262,14 +252,14 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
               className="absolute inset-0 bg-gradient-to-r from-[#caa15a]/55 via-emerald-500/45 to-emerald-400/55 origin-left"
               style={{ transform: `scaleX(${Math.max(0.02, holdPct / 100)})` }}
             />
-            <div className="absolute inset-0 flex items-center justify-center gap-2.5 px-3 text-center bg-black/45">
-              <span className="font-mono-num tabular-nums text-lg font-black text-[#fff7e2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-1.5 text-center bg-black/50">
+              <span className="font-mono-num tabular-nums text-sm font-black text-[#fff7e2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                 %{holdPct}
               </span>
-              <span className="text-[10.5px] font-extrabold text-[#faf3e3] bg-black/80 px-2 py-0.5 rounded-lg border border-[#e0b86e]/60">
+              <span className="text-[9px] font-extrabold text-[#faf3e3] bg-black/80 px-1.5 py-0.5 rounded border border-[#e0b86e]/60 truncate max-w-full">
                 {stats.batchPlan.affordableCount > 0
-                  ? `Toplu planı incele · ${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
-                  : 'Yetersiz Altın / Uygun Şehir Yok'}
+                  ? `${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
+                  : 'Yetersiz Altın'}
               </span>
             </div>
           </div>
@@ -279,11 +269,11 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
         {flashLabel && !isHoldingThis && (
           <div
             data-testid="construction-batch-flash"
-            className="absolute inset-0 z-20 bg-emerald-950/88 flex items-center justify-center px-3 pointer-events-none"
+            className="absolute inset-0 z-20 bg-emerald-950/88 flex items-center justify-center px-2 pointer-events-none"
           >
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
-              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{flashLabel}</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-200 truncate">
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="truncate">{flashLabel}</span>
             </span>
           </div>
         )}
@@ -300,10 +290,11 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
             e.stopPropagation();
             onOpenBatchReview?.(item);
           }}
-          className="absolute bottom-[5px] right-2 z-30 min-h-[26px] px-2 py-0.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[10.5px] font-extrabold font-mono-num tabular-nums text-[#14100c] inline-flex items-center gap-1 shadow cursor-pointer"
+          className="absolute bottom-[3px] right-1 z-30 min-h-[22px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[9.5px] font-extrabold font-mono-num tabular-nums text-[#14100c] inline-flex items-center gap-0.5 shadow cursor-pointer"
         >
-          <Hammer className="w-3 h-3 shrink-0" />
-          <span>Toplu ({stats.batchPlan.affordableCount})</span>
+          <Hammer className="w-2.5 h-2.5 shrink-0" />
+          <span className="lg:hidden">{stats.batchPlan.affordableCount}</span>
+          <span className="hidden lg:inline">Toplu ({stats.batchPlan.affordableCount})</span>
         </button>
       )}
 
@@ -318,19 +309,19 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           e.stopPropagation();
           onToggleInfo(item.id);
         }}
-        className={`absolute top-2 right-2 z-30 w-7 h-7 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+        className={`absolute top-1 right-1 z-30 w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
           isInfoOpen
             ? 'bg-[#caa15a] border-[#f6d98e] text-[#14100c]'
             : 'bg-black/75 border-[#caa15a]/50 text-[#e0b86e] hover:text-white'
         }`}
       >
-        <Info className="w-3.5 h-3.5" />
+        <Info className="w-3 h-3" />
       </button>
 
       {isInfoOpen && (
         <div
           data-testid={`construction-info-${item.id}`}
-          className="px-3 py-2 border-t border-[#caa15a]/25 bg-[#100d09] text-[11.5px] text-[#e6dcc9] leading-snug space-y-1.5"
+          className="px-2 py-1.5 border-t border-[#caa15a]/25 bg-[#100d09] text-[10px] text-[#e6dcc9] leading-snug space-y-1"
         >
           <p>
             <strong className="text-[#e0b86e]">Ne işe yarar: </strong>

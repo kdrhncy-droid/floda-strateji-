@@ -485,7 +485,7 @@ export function hydrateSavedPayload(
       };
     }
   });
-  assignStartingMilitaryFactories(mergedNations, mergedTerritories);
+  assignStartingMilitaryFactories(mergedNations, mergedTerritories, rawPayload.gameMode);
 
   const safeTick =
     typeof rawPayload.tick === 'number' && Number.isFinite(rawPayload.tick)

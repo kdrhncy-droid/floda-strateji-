@@ -10,7 +10,7 @@ import {
   executeOneTimeOilPurchase,
   getOilRelationKey,
 } from '../../engine/oilEconomyAndTrade';
-import { computeNationFactoryProduction } from '../../engine/militaryFactoryEconomy';
+import { computeHistoricalMonthlyOilProduction } from '../../engine/historicalOilEconomy';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import { withSoundCue } from '../playDomainSoundCue';
 import { sound } from '../../utils/soundEngine';
@@ -27,16 +27,14 @@ type TemplateRecruitmentSliceKeys =
 
 function computeSellerMonthlyOil(
   sellerNationId: string,
-  territories: GameStoreState['territories']
+  territories: GameStoreState['territories'],
+  gameMode: GameStoreState['gameMode']
 ): number {
-  const owned = Object.values(territories).filter(
-    (t) => t && t.ownerId === sellerNationId && !t.rebelHeld && !t.isOccupied
-  );
-  const factory = computeNationFactoryProduction(sellerNationId, owned);
-  const oilProvs = owned.filter(
-    (t) => t.resource === 'PETROL' || t.resource === 'DOGALGAZ'
-  ).length;
-  return Math.max(1, Math.round(factory.oilMonthly + 2 + oilProvs * 4));
+  return computeHistoricalMonthlyOilProduction({
+    nationId: sellerNationId,
+    territories,
+    gameMode,
+  }).oilMonthly;
 }
 
 export const createTemplateRecruitmentSlice: GameStoreSlice<
@@ -173,7 +171,7 @@ export const createTemplateRecruitmentSlice: GameStoreSlice<
       const buyer = s.nations[s.playerNationId];
       const seller = s.nations[sellerNationId];
       if (!buyer || !seller) return {};
-      const sellerMonthlyProduction = computeSellerMonthlyOil(seller.id, s.territories);
+      const sellerMonthlyProduction = computeSellerMonthlyOil(seller.id, s.territories, s.gameMode);
       const res = executeOneTimeOilPurchase({
         buyer,
         seller,
@@ -217,7 +215,7 @@ export const createTemplateRecruitmentSlice: GameStoreSlice<
       const buyer = s.nations[s.playerNationId];
       const seller = s.nations[sellerNationId];
       if (!buyer || !seller) return {};
-      const sellerMonthlyProduction = computeSellerMonthlyOil(seller.id, s.territories);
+      const sellerMonthlyProduction = computeSellerMonthlyOil(seller.id, s.territories, s.gameMode);
       const res = createMonthlyOilTradeDeal({
         buyer,
         seller,

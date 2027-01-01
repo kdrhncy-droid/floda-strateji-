@@ -1,4 +1,5 @@
-import type { ActiveWar, DiplomaticRelation, Nation, Territory } from '../types/game';
+import type { ActiveWar, DiplomaticRelation, GameModeId, Nation, Territory } from '../types/game';
+import { isOilProvinceActiveInEra } from './historicalOilEconomy';
 
 export type OilTradeDeal = NonNullable<DiplomaticRelation['oilTradeDeal']>;
 
@@ -97,13 +98,14 @@ export function computeOilRefineryBonus(refineryLevels: number): number {
 export function computeOilCapacityBreakdown(params: {
   nation: Pick<Nation, 'id' | 'techAdvantages' | 'civilizationLegacies'>;
   territories: Record<string, Territory> | Territory[];
+  gameMode?: GameModeId | string;
 }): OilCapacityBreakdown {
   const owned = getEffectiveOwnedProvinces(params.territories, params.nation.id);
   let oilProvinceCount = 0;
   let refineryLevels = 0;
   for (let i = 0; i < owned.length; i++) {
     const t = owned[i];
-    if (t.resource === 'PETROL' || t.resource === 'DOGALGAZ') oilProvinceCount++;
+    if (isOilProvinceActiveInEra(t, params.gameMode)) oilProvinceCount++;
     const rLvl = t.buildings?.oilRefinery ?? 0;
     if (Number.isFinite(rLvl) && rLvl > 0) refineryLevels += Math.floor(rLvl);
   }
@@ -171,8 +173,13 @@ export function getNationOilTradeFlows(
 export function buildOilHudBreakdown(params: {
   nation: Nation; territories: Record<string, Territory> | Territory[];
   relations?: Record<string, DiplomaticRelation>; monthlyProduction: number;
+  gameMode?: GameModeId | string;
 }): OilHudBreakdown {
-  const cap = computeOilCapacityBreakdown({ nation: params.nation, territories: params.territories });
+  const cap = computeOilCapacityBreakdown({
+    nation: params.nation,
+    territories: params.territories,
+    gameMode: params.gameMode,
+  });
   const currentOil = Math.round(resolveEffectiveOilStockpile(params.nation.oilStockpile, cap.maxOilCapacity));
   const remainingSpace = Math.max(0, cap.maxOilCapacity - currentOil);
   const fillRatio = cap.maxOilCapacity > 0 ? Math.min(1, currentOil / cap.maxOilCapacity) : 0;

@@ -14,6 +14,11 @@ import {
 } from './industrialEquipmentEngine';
 import { computeNationFactoryProduction } from './militaryFactoryEconomy';
 import { computeOilCapacityBreakdown } from './oilEconomyAndTrade';
+import {
+  computeHistoricalMonthlyOilProduction,
+  computeHistoricalStartingOilStockpile,
+  isOilProvinceActiveInEra,
+} from './historicalOilEconomy';
 
 export type StrategicResourceKey = keyof ResourceBundle;
 
@@ -222,7 +227,7 @@ export function computeNationStrategicStockpileProfile(params: {
     if (t.isOccupied || t.rebelHeld) return;
     const weight = t.isDenseSubDistrict ? 0.3 : 1;
     effectiveProvs += weight;
-    if (t.resource === 'PETROL' || t.resource === 'DOGALGAZ') {
+    if (isOilProvinceActiveInEra(t, gameMode)) {
       oilProvinceCount += weight;
     } else if (t.resource === 'DEMIR_CELIK' || t.resource === 'BAKIR') {
       steelProvinceCount += weight;
@@ -280,16 +285,9 @@ export function computeNationStrategicStockpileProfile(params: {
   );
   const weaponsFactoryDailyBonus = Number((factoryProd.weaponsMonthly / 30).toFixed(4));
 
-  const monthlyOilProduction = Math.max(
-    1,
-    Math.round(
-      (factoryProd.oilMonthly +
-        2 +
-        oilProvinceCount * 4 +
-        Math.min(10, tradePartnerCount)) *
-        safeEnergyMult
-    )
-  );
+  const monthlyOilProduction = computeHistoricalMonthlyOilProduction({
+    nationId: nation.id, territories, gameMode, energyProductionMult: safeEnergyMult,
+  }).oilMonthly;
   const dailyOilProduction = Number((monthlyOilProduction / 30).toFixed(4));
 
   const monthlyTankPartsProduction = Math.max(
@@ -321,21 +319,14 @@ export function computeNationStrategicStockpileProfile(params: {
   const dailyNavalPartsProduction = Number((monthlyNavalPartsProduction / 30).toFixed(4));
 
   const baselineLegacy = computeBaselineEquipmentStockpile(
-    totalTroops,
-    heavyTroops,
-    equipProfile.totalIndustrialCapacity
+    totalTroops, heavyTroops, equipProfile.totalIndustrialCapacity
   );
   const baselineStrat = computeBaselineStrategicStockpiles({
-    effectiveProvs,
-    oilProvinceCount,
-    steelProvinceCount,
-    shipyardLevels,
-    coastalProvinceCount,
-    industrialCapacity: equipProfile.totalIndustrialCapacity,
-    gameMode,
+    effectiveProvs, oilProvinceCount, steelProvinceCount, shipyardLevels,
+    coastalProvinceCount, industrialCapacity: equipProfile.totalIndustrialCapacity, gameMode,
   });
 
-  const maxOilCap = computeOilCapacityBreakdown({ nation, territories }).maxOilCapacity;
+  const maxOilCap = computeOilCapacityBreakdown({ nation, territories, gameMode }).maxOilCapacity;
   const maxTankPartsCap = Math.round(
     Math.max(700, 380 + factoryProd.tankPartsMonthly * 12 + steelProvinceCount * 150 + equipProfile.totalIndustrialCapacity * 32)
   );
@@ -344,8 +335,12 @@ export function computeNationStrategicStockpileProfile(params: {
   );
   const maxWeaponsCap = Math.max(equipProfile.maxLightCap, 800 + factoryProd.weaponsMonthly * 14);
 
+  const ownedListForOil = (Array.isArray(territories) ? territories : Object.values(territories))
+    .filter((t) => t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld);
   const weapons = safeNonNegativeInt(nation.equipmentLight, baselineLegacy.light);
-  const seededOil = Math.min(Math.round(maxOilCap * 0.6), baselineStrat.oil);
+  const seededOil = computeHistoricalStartingOilStockpile({
+    nation, ownedProvinces: ownedListForOil, maxOilCapacity: maxOilCap, gameMode,
+  });
   const oil = Math.min(maxOilCap, safeNonNegativeInt(nation.oilStockpile, seededOil));
   const tankParts = Math.min(maxTankPartsCap, safeNonNegativeInt(nation.tankPartsStockpile, baselineStrat.tankParts));
   const navalParts = Math.min(maxNavalPartsCap, safeNonNegativeInt(nation.navalPartsStockpile, baselineStrat.navalParts));

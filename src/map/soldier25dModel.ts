@@ -10,6 +10,8 @@ export type Soldier25dSpriteKey =
 
 export type Soldier25dAnimMode = 'IDLE' | 'MARCH' | 'COMBAT' | 'SIEGE';
 
+export type Soldier25dCombatStyle = 'MELEE' | 'MUSKET' | 'RIFLE' | 'TANK';
+
 export type Capital25dStyle =
   | 'OTTOMAN_DOME'
   | 'EUROPEAN_CITADEL'
@@ -25,14 +27,36 @@ export interface Soldier25dAnimPose {
   scaleX: number;
   /** Vertical squash/stretch multiplier. */
   scaleY: number;
-  /** Horizontal kickback/lunge offset along facing direction. */
+  /** Horizontal kickback/lunge offset along facing direction (negative = recoil, positive = lunge). */
   recoilX: number;
+  /** Knockback offset triggered when opponent's alternating strike lands. */
+  hitFlinchX: number;
   /** Elliptical ground shadow scale factor. */
   shadowScale: number;
   /** 0..1 intensity for firearm muzzle flash or melee clash spark. */
   muzzleFlashAlpha: number;
   /** 0..1 intensity for footstep/track dust puff behind unit. */
   dustPuffAlpha: number;
+  /** 0..1 intensity for rising black-powder / cannon muzzle smoke. */
+  smokePuffAlpha: number;
+  /** 0..1 intensity for sweeping medieval blade arc. */
+  slashArcAlpha: number;
+  /** 0..1 progression of sweeping melee blade arc angle. */
+  slashArcProgress: number;
+  /** 0..1 intensity for central clash burst or projectile impact spark. */
+  clashBurstAlpha: number;
+  /** 0..1 flight progress for active projectile/tracer, or null if inactive. */
+  tracerProgress: number | null;
+}
+
+/** Maps each 2.5D sprite archetype to its era-accurate combat choreography style. */
+export function resolveSoldier25dCombatStyle(
+  spriteKey: Soldier25dSpriteKey
+): Soldier25dCombatStyle {
+  if (spriteKey === 'tank_armor') return 'TANK';
+  if (spriteKey === 'medieval_1440') return 'MELEE';
+  if (spriteKey === 'musket_1683' || spriteKey === 'line_1876') return 'MUSKET';
+  return 'RIFLE';
 }
 
 /**
@@ -101,6 +125,48 @@ export function computeUnitPhaseOffset(seed: string): number {
   return ((hash >>> 0) % 6283) / 1000;
 }
 
+export const SOLDIER_25D_BASE_HEIGHT_PX = 42;
+export const SOLDIER_25D_MIN_HEIGHT_PX = 25;
+export const SOLDIER_25D_MAX_HEIGHT_PX = 46;
+export const SOLDIER_25D_MIN_ZOOM = 3.0;
+export const SOLDIER_25D_MAX_ZOOM = 24.0;
+
+export interface Soldier25dZoomMetrics {
+  /** Final CSS-pixel height of an infantry miniature (tanks draw at 0.88×). */
+  soldierHeightPx: number;
+  /** Scale multiplier relative to SOLDIER_25D_BASE_HEIGHT_PX (42px). */
+  figureScale: number;
+  /** World-space canvas scale factor (figureScale / zoomK). */
+  figureWorldScale: number;
+}
+
+/**
+ * Single balanced logarithmic zoom curve shared by BOTH garrison and marching 2.5D soldiers
+ * (and capital silhouettes). Eliminates zoomed-out giants, tiny marching specks, close-zoom
+ * spikes, and awkward deep-zoom shrinkage.
+ */
+export function computeSoldier25dZoomMetrics(zoomK: number): Soldier25dZoomMetrics {
+  const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : 6;
+  const logT =
+    Math.log(safeK / SOLDIER_25D_MIN_ZOOM) /
+    Math.log(SOLDIER_25D_MAX_ZOOM / SOLDIER_25D_MIN_ZOOM);
+  const clampedT = Math.max(0, Math.min(1, logT));
+  const eased = Math.pow(clampedT, 0.82);
+  const soldierHeightPx = Number(
+    (
+      SOLDIER_25D_MIN_HEIGHT_PX +
+      eased * (SOLDIER_25D_MAX_HEIGHT_PX - SOLDIER_25D_MIN_HEIGHT_PX)
+    ).toFixed(2)
+  );
+  const figureScale = soldierHeightPx / SOLDIER_25D_BASE_HEIGHT_PX;
+  const figureWorldScale = figureScale / Math.max(0.0001, safeK);
+  return {
+    soldierHeightPx,
+    figureScale,
+    figureWorldScale,
+  };
+}
+
 /**
  * Computes organic 60 FPS 2.5D tabletop miniature animation transforms:
  * - IDLE: subtle alert breathing + poise micro-sway (engine thrum for tanks).
@@ -115,8 +181,21 @@ export function computeSoldier25dAnimPose(params: {
   isTank: boolean;
   /** Disable continuous animation when user turns off smooth army animations. */
   animated?: boolean;
+  /** Optional era-specific combat style (MELEE / MUSKET / RIFLE / TANK). */
+  combatStyle?: Soldier25dCombatStyle;
+  /** Normalized cycle offset (e.g. 0 attacker, 0.5 defender) so duelists trade blows alternately. */
+  sideOffset?: number;
 }): Soldier25dAnimPose {
-  const { mode, nowMs, phaseOffset, speed, isTank, animated = true } = params;
+  const {
+    mode,
+    nowMs,
+    phaseOffset,
+    speed,
+    isTank,
+    animated = true,
+    combatStyle,
+    sideOffset = 0,
+  } = params;
   if (!animated) {
     return {
       bobY: 0,
@@ -124,9 +203,15 @@ export function computeSoldier25dAnimPose(params: {
       scaleX: 1,
       scaleY: 1,
       recoilX: 0,
+      hitFlinchX: 0,
       shadowScale: 1,
       muzzleFlashAlpha: 0,
       dustPuffAlpha: 0,
+      smokePuffAlpha: 0,
+      slashArcAlpha: 0,
+      slashArcProgress: 0,
+      clashBurstAlpha: 0,
+      tracerProgress: null,
     };
   }
 
@@ -150,27 +235,130 @@ export function computeSoldier25dAnimPose(params: {
       scaleX,
       scaleY,
       recoilX: 0,
+      hitFlinchX: 0,
       shadowScale: 1 - stride * (isTank ? 0.04 : 0.14),
       muzzleFlashAlpha: 0,
       dustPuffAlpha,
+      smokePuffAlpha: 0,
+      slashArcAlpha: 0,
+      slashArcProgress: 0,
+      clashBurstAlpha: 0,
+      tracerProgress: null,
     };
   }
 
   if (mode === 'COMBAT' || mode === 'SIEGE') {
-    const cycleSec = mode === 'SIEGE' ? 1.45 : 0.92;
-    const localCycle = ((tSec * speedMult + phaseOffset * 0.27) % cycleSec) / cycleSec;
-    const firingBurst = localCycle < 0.18 ? 1 - localCycle / 0.18 : 0;
-    const recoilImpulse = firingBurst * firingBurst;
+    const style: Soldier25dCombatStyle = combatStyle ?? (isTank ? 'TANK' : 'RIFLE');
+    const cycleSec =
+      style === 'TANK'
+        ? mode === 'SIEGE' ? 1.55 : 1.35
+        : style === 'MUSKET'
+        ? mode === 'SIEGE' ? 1.48 : 1.18
+        : style === 'MELEE'
+        ? 0.96
+        : mode === 'SIEGE' ? 1.25 : 0.92;
+    const basePhase = tSec * speedMult + phaseOffset * 0.18;
+    const localCycle = (((basePhase / cycleSec) + sideOffset) % 1 + 1) % 1;
+    // Opponent impact flinch triggers roughly half a cycle later when their strike lands
+    const oppCycle = (localCycle + 0.5) % 1;
     const tension = Math.sin(tSec * 6.5 + phaseOffset);
+
+    if (style === 'MELEE') {
+      // Wind-up -> aggressive forward lunge + sweeping blade arc + central clash spark
+      let lunge = 0;
+      let lean = 0.05;
+      let slashAlpha = 0;
+      let slashProgress = 0;
+      let clashAlpha = 0;
+      if (localCycle < 0.18) {
+        const w = localCycle / 0.18;
+        lunge = -1.6 * w;
+        lean = -0.1 * w;
+      } else if (localCycle < 0.44) {
+        const s = (localCycle - 0.18) / 0.26;
+        lunge = -1.6 + 6.8 * Math.sin(s * Math.PI * 0.85);
+        lean = -0.06 + 0.26 * Math.sin(s * Math.PI);
+        slashAlpha = Math.sin(s * Math.PI);
+        slashProgress = s;
+        if (s > 0.35 && s < 0.92) {
+          clashAlpha = Math.sin(((s - 0.35) / 0.57) * Math.PI);
+        }
+      } else if (localCycle < 0.65) {
+        const r = (localCycle - 0.44) / 0.21;
+        lunge = 2.1 * (1 - r);
+        lean = 0.12 * (1 - r);
+      }
+      const flinchWindow = oppCycle > 0.28 && oppCycle < 0.46 ? Math.sin(((oppCycle - 0.28) / 0.18) * Math.PI) : 0;
+      return {
+        bobY: -Math.abs(tension) * 0.9 - Math.max(0, lunge) * 0.32,
+        leanRad: lean - flinchWindow * 0.08,
+        scaleX: 1 + Math.max(0, lunge) * 0.015,
+        scaleY: 1 - flinchWindow * 0.04,
+        recoilX: lunge,
+        hitFlinchX: -flinchWindow * 2.2,
+        shadowScale: 1 + Math.max(0, lunge) * 0.04,
+        muzzleFlashAlpha: clashAlpha * 0.85,
+        dustPuffAlpha: Math.max(0, lunge) > 1.2 ? 0.52 : flinchWindow * 0.35,
+        smokePuffAlpha: 0,
+        slashArcAlpha: slashAlpha,
+        slashArcProgress: slashProgress,
+        clashBurstAlpha: clashAlpha,
+        tracerProgress: null,
+      };
+    }
+
+    // Ranged combat: MUSKET (single smoky volley), RIFLE (double burst), TANK (heavy AP shell)
+    const isDoubleBurst = style === 'RIFLE';
+    const pulse1 = localCycle < 0.16 ? 1 - localCycle / 0.16 : 0;
+    const pulse2 =
+      isDoubleBurst && localCycle >= 0.22 && localCycle < 0.38
+        ? 1 - (localCycle - 0.22) / 0.16
+        : 0;
+    const firingBurst = Math.max(pulse1, pulse2 * 0.9);
+    const recoilImpulse = firingBurst * firingBurst;
+    const smokeWindow = localCycle < (style === 'TANK' ? 0.55 : style === 'MUSKET' ? 0.62 : 0.32);
+    const smokePuffAlpha = smokeWindow
+      ? Math.max(0, 1 - localCycle / (style === 'TANK' ? 0.55 : style === 'MUSKET' ? 0.62 : 0.32))
+      : 0;
+    const tracerStart = 0.03;
+    const tracerEnd = style === 'TANK' ? 0.32 : 0.25;
+    const tracerProgress =
+      localCycle >= tracerStart && localCycle <= tracerEnd
+        ? (localCycle - tracerStart) / (tracerEnd - tracerStart)
+        : null;
+    const impactStart = tracerEnd - 0.03;
+    const impactEnd = impactStart + 0.18;
+    const clashBurstAlpha =
+      localCycle >= impactStart && localCycle <= impactEnd
+        ? Math.sin(((localCycle - impactStart) / (impactEnd - impactStart)) * Math.PI)
+        : 0;
+    const flinchStart = 0.22;
+    const flinchEnd = 0.38;
+    const hitFlinch =
+      oppCycle >= flinchStart && oppCycle <= flinchEnd
+        ? Math.sin(((oppCycle - flinchStart) / (flinchEnd - flinchStart)) * Math.PI)
+        : 0;
+
     return {
-      bobY: isTank ? -recoilImpulse * 0.6 : -Math.abs(tension) * 0.9 - recoilImpulse * 0.8,
-      leanRad: isTank ? -recoilImpulse * 0.045 : 0.045 - recoilImpulse * 0.095,
-      scaleX: 1 + recoilImpulse * 0.03,
-      scaleY: 1 - recoilImpulse * 0.025,
-      recoilX: -recoilImpulse * (isTank ? 2.4 : 1.9),
+      bobY: style === 'TANK' ? -recoilImpulse * 0.7 : -Math.abs(tension) * 0.75 - recoilImpulse * 0.7,
+      leanRad: style === 'TANK' ? -recoilImpulse * 0.052 : 0.04 - recoilImpulse * 0.1 - hitFlinch * 0.06,
+      scaleX: 1 + recoilImpulse * 0.032,
+      scaleY: 1 - recoilImpulse * 0.025 - hitFlinch * 0.025,
+      recoilX: -recoilImpulse * (style === 'TANK' ? 2.9 : style === 'MUSKET' ? 2.3 : 1.8),
+      hitFlinchX: -hitFlinch * (style === 'TANK' ? 1.4 : 2.1),
       shadowScale: 1 + recoilImpulse * 0.05,
-      muzzleFlashAlpha: localCycle < 0.14 ? Math.sin((localCycle / 0.14) * Math.PI) : 0,
-      dustPuffAlpha: recoilImpulse * 0.45,
+      muzzleFlashAlpha:
+        pulse1 > 0.12
+          ? Math.sin(((localCycle) / 0.16) * Math.PI)
+          : pulse2 > 0.12
+          ? Math.sin(((localCycle - 0.22) / 0.16) * Math.PI) * 0.9
+          : 0,
+      dustPuffAlpha: recoilImpulse * (style === 'TANK' ? 0.65 : 0.38),
+      smokePuffAlpha,
+      slashArcAlpha: 0,
+      slashArcProgress: 0,
+      clashBurstAlpha,
+      tracerProgress,
     };
   }
 
@@ -182,9 +370,15 @@ export function computeSoldier25dAnimPose(params: {
     scaleX: 1 - breath * (isTank ? 0.005 : 0.012),
     scaleY: 1 + breath * (isTank ? 0.007 : 0.02),
     recoilX: 0,
+    hitFlinchX: 0,
     shadowScale: 1 - Math.max(0, breath) * 0.03,
     muzzleFlashAlpha: 0,
     dustPuffAlpha: 0,
+    smokePuffAlpha: 0,
+    slashArcAlpha: 0,
+    slashArcProgress: 0,
+    clashBurstAlpha: 0,
+    tracerProgress: null,
   };
 }
 

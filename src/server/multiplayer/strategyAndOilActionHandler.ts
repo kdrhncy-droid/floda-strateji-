@@ -32,7 +32,7 @@ import {
   executeOneTimeOilPurchase,
   getOilRelationKey,
 } from '../../engine/oilEconomyAndTrade';
-import { computeNationFactoryProduction } from '../../engine/militaryFactoryEconomy';
+import { computeHistoricalMonthlyOilProduction } from '../../engine/historicalOilEconomy';
 import type { RoomRecord } from './roomTypes';
 
 export interface OnlinePatchApplier {
@@ -99,16 +99,14 @@ function sanitizeTemplateCounts(raw: unknown): Record<string, number> | null {
 
 function computeSellerMonthlyOilProduction(
   sellerNationId: string,
-  territories: Record<string, Territory>
+  territories: Record<string, Territory>,
+  gameMode: RoomRecord['gameMode']
 ): number {
-  const owned = Object.values(territories).filter(
-    (t) => t && t.ownerId === sellerNationId && !t.rebelHeld && !t.isOccupied
-  );
-  const factory = computeNationFactoryProduction(sellerNationId, owned);
-  const oilProvs = owned.filter(
-    (t) => t.resource === 'PETROL' || t.resource === 'DOGALGAZ'
-  ).length;
-  return Math.max(1, Math.round(factory.oilMonthly + 2 + oilProvs * 4));
+  return computeHistoricalMonthlyOilProduction({
+    nationId: sellerNationId,
+    territories,
+    gameMode,
+  }).oilMonthly;
 }
 
 /**
@@ -364,7 +362,8 @@ export function handleStrategyAndOilOnlineAction(params: {
       const safeAmount = Math.max(1, Math.min(5000, Math.round(action.requestedAmount)));
       const sellerMonthlyProduction = computeSellerMonthlyOilProduction(
         seller.id,
-        w.territories
+        w.territories,
+        room.gameMode
       );
       const res = executeOneTimeOilPurchase({
         buyer,
@@ -406,7 +405,8 @@ export function handleStrategyAndOilOnlineAction(params: {
       const safeMonthly = Math.max(1, Math.min(500, Math.round(action.monthlyAmount)));
       const sellerMonthlyProduction = computeSellerMonthlyOilProduction(
         seller.id,
-        w.territories
+        w.territories,
+        room.gameMode
       );
       const res = createMonthlyOilTradeDeal({
         buyer,

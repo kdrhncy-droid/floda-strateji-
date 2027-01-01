@@ -201,6 +201,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
                 playerNation={playerNation}
                 territories={territories}
                 relations={relations}
+                gameMode={gameMode}
               />
             </div>
 

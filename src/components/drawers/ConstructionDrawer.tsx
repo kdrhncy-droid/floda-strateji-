@@ -682,10 +682,10 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
       data-testid="construction-drawer"
       data-construction-view={viewMode}
     >
-      {/* Unified Sticky Top HUD: Şantiye Capacity + Monthly Resource Strip (+ Category Tabs in CATALOG mode) */}
+      {/* Unified Sticky Top HUD: Ultra-slim Şantiye + Resources + Category Tabs */}
       <div
         data-testid="construction-sticky-header"
-        className="sticky top-0 z-40 shrink-0 flex flex-col gap-1.5 bg-[#0f0d0a]/98 pb-1 border-b border-[#caa15a]/20"
+        className="sticky top-0 z-40 shrink-0 flex flex-col gap-1 bg-[#0f0d0a]/98 pb-1 border-b border-[#caa15a]/20"
       >
         <ConstructionTelemetryStrip
           cap={nationConstructionCap}
@@ -695,11 +695,11 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
         />
 
         {viewMode === 'CATALOG' && (
-          <div className="space-y-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
               role="tablist"
               aria-label="İnşaat kategorileri"
-              className="landscape-construction-category-tabs grid grid-cols-6 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
+              className="landscape-construction-category-tabs flex-1 min-w-0 grid grid-cols-6 gap-1 bg-[#100d09] p-0.5 rounded-lg border border-[#caa15a]/30"
             >
               {(
                 [
@@ -735,7 +735,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         setSelectedItemId(nextList[0].id);
                       }
                     }}
-                    className={`landscape-construction-category-tab min-h-[40px] sm:min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
+                    className={`landscape-construction-category-tab min-h-[26px] sm:min-h-[27px] px-1 py-0.5 rounded-md text-[10px] sm:text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow'
                         : 'text-[#d8cbb5] hover:text-white'
@@ -746,26 +746,20 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                 );
               })}
             </div>
-
-            <div className="flex items-center justify-between gap-2 px-1 text-[10px] leading-tight text-[#d6c8b0]">
-              <span className="truncate">
-                Dokun: Şehir seç · Basılı tut: Çoklu inşa
-              </span>
-              <span className="font-mono-num tabular-nums text-[#e0b86e] font-bold shrink-0">
-                {filteredItems.length} Yapı
-              </span>
-            </div>
+            <span className="hidden md:inline-flex font-mono-num tabular-nums text-[10px] text-[#e0b86e] font-bold shrink-0 px-1.5">
+              {filteredItems.length} Yapı
+            </span>
           </div>
         )}
       </div>
 
       {viewMode === 'CATALOG' ? (
         <>
-          {/* Compact Illustrated Oil-Painting Building Cards (Only this region scrolls) */}
+          {/* Compact Illustrated Oil-Painting Building Grid (2x2 Portrait / 4-col Landscape / 5-col Wide) */}
           <div
             ref={catalogScrollRef}
             data-testid="construction-catalog-list"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-2 space-y-1.5"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-1 space-y-1"
           >
             {groupedCatalogSections.map((section) => (
               <div
@@ -773,19 +767,20 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                 data-testid={
                   section.title ? `construction-section-${section.id}` : undefined
                 }
-                className="space-y-1.5"
+                className="space-y-1"
               >
                 {section.title && (
-                  <div className="flex items-center justify-between gap-2 px-2 py-1 mt-1 first:mt-0 rounded-lg bg-[#120e0a] border border-[#caa15a]/25">
-                    <span className="text-[10.5px] font-display font-bold uppercase tracking-wider text-[#e0b86e]">
+                  <div className="flex items-center justify-between gap-2 px-2 py-[1px] mt-0 first:mt-0 rounded-md bg-[#120e0a] border border-[#caa15a]/25">
+                    <span className="text-[9.5px] sm:text-[10px] font-display font-bold uppercase tracking-wider text-[#e0b86e]">
                       {section.title}
                     </span>
-                    <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#a99b84]">
+                    <span className="text-[9px] font-mono-num tabular-nums font-bold text-[#a99b84]">
                       {section.items.length}
                     </span>
                   </div>
                 )}
 
+                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-5 gap-1.5 sm:gap-2">
                 {section.items.map((item) => {
                   const stats = itemCountsAndStats[item.id] || {
                     builtCount: 0,
@@ -862,6 +857,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
                     />
                   );
                 })}
+                </div>
               </div>
             ))}
 

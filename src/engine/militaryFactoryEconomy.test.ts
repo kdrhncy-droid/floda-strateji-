@@ -81,38 +81,38 @@ test('monthly factory output curve scales cleanly across levels 0-5', () => {
   assert.equal(getFactoryNextLevelMonthlyDelta(4), 20);
 });
 
-test('assignStartingMilitaryFactories scales by country size and is idempotent', () => {
+test('assignStartingMilitaryFactories scales by country size and seeds oil refineries historically', () => {
   const nations = {
     SM: makeNation({ id: 'SM', name: 'Küçük Devlet' }),
-    BG: makeNation({ id: 'BG', name: 'Büyük Devlet' }),
+    '840': makeNation({ id: '840', name: 'ABD' }),
   };
   const territories: Record<string, Territory> = {
     sm_1: makeTerritory('sm_1', 'SM', { isCapital: true }),
     sm_2: makeTerritory('sm_2', 'SM'),
   };
   for (let i = 0; i < 16; i++) {
-    territories[`bg_${i}`] = makeTerritory(`bg_${i}`, 'BG', {
+    territories[`us_${i}`] = makeTerritory(`us_${i}`, '840', {
       isCapital: i === 0,
       resource: i === 1 ? 'PETROL' : i === 2 ? 'DEMIR_CELIK' : undefined,
     });
   }
 
-  assignStartingMilitaryFactories(nations, territories);
+  assignStartingMilitaryFactories(nations, territories, 'STANDARD_2026');
 
   const smProd = computeNationFactoryProduction('SM', territories);
-  const bgProd = computeNationFactoryProduction('BG', territories);
+  const usProd = computeNationFactoryProduction('840', territories);
 
   assert.ok(smProd.weaponsMonthly >= 10);
   assert.ok(smProd.tankPartsMonthly >= 10);
-  assert.ok(smProd.oilMonthly >= 10);
-  assert.ok(bgProd.weaponsMonthly > smProd.weaponsMonthly);
-  assert.ok(bgProd.tankPartsMonthly > smProd.tankPartsMonthly);
-  assert.ok(bgProd.oilMonthly > smProd.oilMonthly);
+  assert.equal(smProd.oilMonthly, 0);
+  assert.ok(usProd.weaponsMonthly > smProd.weaponsMonthly);
+  assert.ok(usProd.tankPartsMonthly > smProd.tankPartsMonthly);
+  assert.ok(usProd.oilMonthly > smProd.oilMonthly);
 
   // Idempotency: calling again on loaded save must not double-seed
-  const snapshot = JSON.stringify(bgProd);
-  assignStartingMilitaryFactories(nations, territories);
-  assert.equal(JSON.stringify(computeNationFactoryProduction('BG', territories)), snapshot);
+  const snapshot = JSON.stringify(usProd);
+  assignStartingMilitaryFactories(nations, territories, 'STANDARD_2026');
+  assert.equal(JSON.stringify(computeNationFactoryProduction('840', territories)), snapshot);
 });
 
 test('capturing an enemy province immediately transfers factory monthly output', () => {
@@ -171,7 +171,7 @@ test('30 daily ticks accurately accumulate factory monthly output without roundi
     gameMode: 'STANDARD_2026',
   });
   assert.equal(baseProd.weaponsFactoryMonthly, 10);
-  assert.ok(baseProd.monthlyOilProduction >= 12);
+  assert.equal(baseProd.monthlyOilProduction, 10);
   assert.ok(baseProd.monthlyTankPartsProduction >= 12);
   assert.ok(baseProd.monthlyNavalPartsProduction >= 11);
 

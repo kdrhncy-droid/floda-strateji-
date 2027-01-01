@@ -582,7 +582,7 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
     assert.ok(factoryBtn, 'Factory building card should render in Catalog view');
     const cardArtwork = factoryBtn.querySelector('[data-testid="construction-artwork-bld:factory"]') as HTMLDivElement | null;
     assert.ok(cardArtwork, 'Enlarged construction card artwork should render');
-    assert.match(cardArtwork.className, /h-\[126px\]\s+sm:h-\[144px\]/, 'catalog artwork should use enlarged hero banner height');
+    assert.match(cardArtwork.className, /h-\[76px\]\s+sm:h-\[82px\]\s+lg:h-\[104px\]/, 'catalog artwork should use compact phone-friendly height so 4+ cards fit simultaneously');
     const artworkOverlay = cardArtwork.querySelector('[data-testid="construction-artwork-overlay-bld:factory"]');
     assert.ok(artworkOverlay, 'building title and effect info must be overlaid directly on the artwork');
     assert.ok(artworkOverlay.querySelector('h3')?.textContent?.includes('Fabrika'), 'building title should render on artwork overlay');

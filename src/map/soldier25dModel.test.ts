@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  SOLDIER_25D_BASE_HEIGHT_PX,
+  SOLDIER_25D_MAX_HEIGHT_PX,
+  SOLDIER_25D_MIN_HEIGHT_PX,
   chromaKeyMagentaRgba,
   computeSoldier25dAnimPose,
+  computeSoldier25dZoomMetrics,
   computeUnitPhaseOffset,
   resolveCapital25dStyle,
+  resolveSoldier25dCombatStyle,
   resolveSoldier25dSpriteKey,
 } from './soldier25dModel';
 
@@ -149,4 +154,128 @@ test('resolveCapital25dStyle selects era and civilization appropriate capital si
   assert.equal(resolveCapital25dStyle('EMPIRES_1440', '156'), 'EAST_ASIAN_PAGODA');
   assert.equal(resolveCapital25dStyle('STANDARD_2026', '792'), 'MODERN_CAPITOL');
   assert.equal(resolveCapital25dStyle('WW2_1934', '276'), 'EUROPEAN_CITADEL');
+});
+
+test('computeSoldier25dZoomMetrics stays balanced, monotonic, clamped, and NaN-safe across all zoom levels', () => {
+  const zooms = [1.5, 3.0, 4.5, 6.0, 8.5, 11.5, 16.0, 24.0, 40.0];
+  let prevH = -Infinity;
+  for (const k of zooms) {
+    const m = computeSoldier25dZoomMetrics(k);
+    assert.ok(m.soldierHeightPx >= SOLDIER_25D_MIN_HEIGHT_PX, `height at zoom ${k} must respect min floor`);
+    assert.ok(m.soldierHeightPx <= SOLDIER_25D_MAX_HEIGHT_PX, `height at zoom ${k} must respect max cap`);
+    assert.ok(m.soldierHeightPx >= prevH, `soldier height must never shrink on zoom-in (k=${k})`);
+    assert.ok(
+      Math.abs(m.figureScale * SOLDIER_25D_BASE_HEIGHT_PX - m.soldierHeightPx) < 0.01,
+      'figureScale must match soldierHeightPx relative to canonical 42px base'
+    );
+    assert.ok(Math.abs(m.figureWorldScale * k - m.figureScale) < 0.0001);
+    prevH = m.soldierHeightPx;
+  }
+
+  // Exact endpoints
+  assert.equal(computeSoldier25dZoomMetrics(3.0).soldierHeightPx, SOLDIER_25D_MIN_HEIGHT_PX);
+  assert.equal(computeSoldier25dZoomMetrics(24.0).soldierHeightPx, SOLDIER_25D_MAX_HEIGHT_PX);
+  // NaN / zero safety
+  const fallback = computeSoldier25dZoomMetrics(Number.NaN);
+  assert.ok(Number.isFinite(fallback.soldierHeightPx));
+  assert.ok(fallback.soldierHeightPx > SOLDIER_25D_MIN_HEIGHT_PX);
+  assert.ok(fallback.soldierHeightPx < SOLDIER_25D_MAX_HEIGHT_PX);
+  // Zero extreme jump: zooming 4x (from 3 to 12) grows soldier < 1.8x (balanced, never giant)
+  const ratio =
+    computeSoldier25dZoomMetrics(12.0).soldierHeightPx /
+    computeSoldier25dZoomMetrics(3.0).soldierHeightPx;
+  assert.ok(ratio > 1.3 && ratio < 1.8, `expected balanced zoom growth ratio, got ${ratio}`);
+});
+
+test('resolveSoldier25dCombatStyle maps each era archetype to its distinct combat style', () => {
+  assert.equal(resolveSoldier25dCombatStyle('medieval_1440'), 'MELEE');
+  assert.equal(resolveSoldier25dCombatStyle('musket_1683'), 'MUSKET');
+  assert.equal(resolveSoldier25dCombatStyle('line_1876'), 'MUSKET');
+  assert.equal(resolveSoldier25dCombatStyle('ww2_1934'), 'RIFLE');
+  assert.equal(resolveSoldier25dCombatStyle('modern_2026'), 'RIFLE');
+  assert.equal(resolveSoldier25dCombatStyle('tank_armor'), 'TANK');
+});
+
+test('computeSoldier25dAnimPose renders distinct MELEE, MUSKET, RIFLE, and TANK combat choreography with alternating side timing', () => {
+  // MELEE: lunges forward (+recoilX), swings blade slash arc, emits central clash burst, no gunsmoke/tracer
+  let meleeLunge = false;
+  let meleeSlash = false;
+  let meleeClash = false;
+  for (let ms = 0; ms < 1000; ms += 25) {
+    const p = computeSoldier25dAnimPose({
+      mode: 'COMBAT',
+      nowMs: ms,
+      phaseOffset: 0,
+      speed: 1,
+      isTank: false,
+      combatStyle: 'MELEE',
+      sideOffset: 0,
+    });
+    assert.equal(p.smokePuffAlpha, 0);
+    assert.equal(p.tracerProgress, null);
+    if (p.recoilX > 2.5) meleeLunge = true;
+    if (p.slashArcAlpha > 0.5) meleeSlash = true;
+    if (p.clashBurstAlpha > 0.4) meleeClash = true;
+  }
+  assert.equal(meleeLunge, true, 'MELEE must lunge forward toward opponent');
+  assert.equal(meleeSlash, true, 'MELEE must draw sweeping blade slash arc');
+  assert.equal(meleeClash, true, 'MELEE must emit central blade clash spark');
+
+  // MUSKET: emits rising smoke + single volley tracer + backward recoil
+  let musketSmoke = false;
+  let musketTracer = false;
+  for (let ms = 0; ms < 1200; ms += 25) {
+    const p = computeSoldier25dAnimPose({
+      mode: 'COMBAT',
+      nowMs: ms,
+      phaseOffset: 0,
+      speed: 1,
+      isTank: false,
+      combatStyle: 'MUSKET',
+    });
+    if (p.smokePuffAlpha > 0.6) musketSmoke = true;
+    if (p.tracerProgress !== null && p.tracerProgress > 0.2) musketTracer = true;
+  }
+  assert.equal(musketSmoke, true, 'MUSKET must emit black-powder smoke plume');
+  assert.equal(musketTracer, true, 'MUSKET must launch fast volley tracer');
+
+  // TANK: heavy recoil + smoke + shell tracer + impact burst
+  let tankImpact = false;
+  let tankRecoil = false;
+  for (let ms = 0; ms < 1400; ms += 25) {
+    const p = computeSoldier25dAnimPose({
+      mode: 'COMBAT',
+      nowMs: ms,
+      phaseOffset: 0,
+      speed: 1,
+      isTank: true,
+      combatStyle: 'TANK',
+    });
+    if (p.recoilX < -2.2) tankRecoil = true;
+    if (p.clashBurstAlpha > 0.4) tankImpact = true;
+  }
+  assert.equal(tankRecoil, true, 'TANK must apply heavy turret/hull recoil');
+  assert.equal(tankImpact, true, 'TANK must emit armor impact burst on shell hit');
+
+  // Alternating duel timing: attacker (0) and defender (0.5) trade blows instead of firing identically
+  const atk = computeSoldier25dAnimPose({
+    mode: 'COMBAT',
+    nowMs: 80,
+    phaseOffset: 0,
+    speed: 1,
+    isTank: false,
+    combatStyle: 'RIFLE',
+    sideOffset: 0,
+  });
+  const def = computeSoldier25dAnimPose({
+    mode: 'COMBAT',
+    nowMs: 80,
+    phaseOffset: 0,
+    speed: 1,
+    isTank: false,
+    combatStyle: 'RIFLE',
+    sideOffset: 0.5,
+  });
+  assert.ok(atk.muzzleFlashAlpha > 0.5, 'attacker fires in opening burst window');
+  assert.equal(def.muzzleFlashAlpha, 0, 'defender waits half a cycle for alternating exchange');
 });

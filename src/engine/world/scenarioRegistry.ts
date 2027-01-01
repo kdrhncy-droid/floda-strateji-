@@ -19,6 +19,8 @@ import { normalizeInitialScenarioDiplomacy } from '../diplomaticRealismEngine';
 import { assignHistoricalReligionsAndIdeologies } from '../../data/religionAndCultureData';
 import { assignStartingCoastalShipyards } from './coastalGeography';
 import { assignStartingMilitaryFactories } from '../militaryFactoryEconomy';
+import { computeOilCapacityBreakdown } from '../oilEconomyAndTrade';
+import { computeHistoricalStartingOilStockpile } from '../historicalOilEconomy';
 import { applyScenarioColonizationFrontiers } from '../colonizationEngine';
 import {
   finalizeScenarioRelationAlliances,
@@ -145,7 +147,31 @@ export function finalizeWorldForScenario(
     transformed.territories
   );
   assignStartingCoastalShipyards(nationsWithRulers, transformed.territories);
-  assignStartingMilitaryFactories(nationsWithRulers, transformed.territories);
+  assignStartingMilitaryFactories(nationsWithRulers, transformed.territories, modeId);
+
+  const ownedByNation = new Map<string, typeof transformed.territories[string][]>();
+  for (const tid in transformed.territories) {
+    const t = transformed.territories[tid];
+    if (!t || !t.ownerId || t.ownerId === 'UNCLAIMED' || t.isOccupied || t.rebelHeld) continue;
+    const list = ownedByNation.get(t.ownerId) || [];
+    list.push(t);
+    ownedByNation.set(t.ownerId, list);
+  }
+  for (const [nationId, nation] of Object.entries(nationsWithRulers)) {
+    if (!nation || nation.isEliminated || typeof nation.oilStockpile === 'number') continue;
+    const ownedProvinces = ownedByNation.get(nationId) || [];
+    const cap = computeOilCapacityBreakdown({
+      nation,
+      territories: ownedProvinces,
+      gameMode: modeId,
+    }).maxOilCapacity;
+    nation.oilStockpile = computeHistoricalStartingOilStockpile({
+      nation,
+      ownedProvinces,
+      maxOilCapacity: cap,
+      gameMode: modeId,
+    });
+  }
 
   const preparedRelations = prepareScenarioStartingRelations(transformed.relations, modeId);
   const normalizedRelations = softenStartingRelations(

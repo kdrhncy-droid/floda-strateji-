@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { DiplomaticRelation, Nation, Territory } from '../../types/game';
+import type { DiplomaticRelation, GameModeId, Nation, Territory } from '../../types/game';
 import {
   buildOilHudBreakdown,
   formatCompactOilAmount,
   OIL_FULL_WARNING_TR,
 } from '../../engine/oilEconomyAndTrade';
-import { computeNationFactoryProduction } from '../../engine/militaryFactoryEconomy';
+import {
+  computeHistoricalMonthlyOilProduction,
+  computeHistoricalStartingOilStockpile,
+} from '../../engine/historicalOilEconomy';
 import { sound } from '../../utils/soundEngine';
 import { CrispHudBadge } from '../common/CrispHudBadge';
 import { AoH3SculptedSvgIcon } from '../common/AoH3SculptedSvgIcons';
@@ -33,6 +36,7 @@ export interface OilHudSlotProps {
   playerNation: Nation;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
+  gameMode?: GameModeId;
   variant?: 'modern' | 'hoi4-compact';
   topBorderCellCls?: string;
   metricLabelCls?: string;
@@ -46,6 +50,7 @@ export const OilHudSlot: React.FC<OilHudSlotProps> = ({
   playerNation,
   territories,
   relations,
+  gameMode,
   variant = 'modern',
   topBorderCellCls = '',
   metricLabelCls = '',
@@ -65,24 +70,15 @@ export const OilHudSlot: React.FC<OilHudSlotProps> = ({
     [territories, playerNation.id]
   );
 
-  const monthlyProduction = useMemo(() => {
-    const factory = computeNationFactoryProduction(playerNation.id, ownedProvs);
-    let oilProvs = 0;
-    for (let i = 0; i < ownedProvs.length; i++) {
-      const rt = ownedProvs[i].resource;
-      if (rt === 'PETROL' || rt === 'DOGALGAZ') oilProvs++;
-    }
-    let tradePartners = 0;
-    for (const rel of Object.values(relations)) {
-      if (
-        rel?.hasTradeAgreement &&
-        (rel.nationA === playerNation.id || rel.nationB === playerNation.id)
-      ) {
-        tradePartners++;
-      }
-    }
-    return Math.max(1, Math.round(factory.oilMonthly + 2 + oilProvs * 4 + Math.min(10, tradePartners)));
-  }, [ownedProvs, relations, playerNation.id]);
+  const monthlyProduction = useMemo(
+    () =>
+      computeHistoricalMonthlyOilProduction({
+        nationId: playerNation.id,
+        territories: ownedProvs,
+        gameMode,
+      }).oilMonthly,
+    [ownedProvs, playerNation.id, gameMode]
+  );
 
   const oil = useMemo(() => {
     const raw = buildOilHudBreakdown({
@@ -90,18 +86,25 @@ export const OilHudSlot: React.FC<OilHudSlotProps> = ({
       territories: ownedProvs,
       relations,
       monthlyProduction,
+      gameMode,
     });
     if (typeof playerNation.oilStockpile !== 'number' || !Number.isFinite(playerNation.oilStockpile)) {
-      const seeded = Math.round(raw.maxOilCapacity * 0.6);
+      const seeded = computeHistoricalStartingOilStockpile({
+        nation: playerNation,
+        ownedProvinces: ownedProvs,
+        maxOilCapacity: raw.maxOilCapacity,
+        gameMode,
+      });
       return buildOilHudBreakdown({
         nation: { ...playerNation, oilStockpile: seeded },
         territories: ownedProvs,
         relations,
         monthlyProduction,
+        gameMode,
       });
     }
     return raw;
-  }, [playerNation, ownedProvs, relations, monthlyProduction]);
+  }, [playerNation, ownedProvs, relations, monthlyProduction, gameMode]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -112,7 +115,7 @@ export const OilHudSlot: React.FC<OilHudSlotProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  const netLabel = `${oil.monthlyNet >= 0 ? '+' : ''}${oil.monthlyNet}/ay`;
+  const netLabel = `${oil.monthlyNet > 0 ? '+' : ''}${oil.monthlyNet}/ay`;
   const compactCurrent = formatCompactOilAmount(oil.currentOil);
   const compactMax = formatCompactOilAmount(oil.maxOilCapacity);
   const subColorCls = oil.isFull
@@ -121,7 +124,7 @@ export const OilHudSlot: React.FC<OilHudSlotProps> = ({
     ? 'text-emerald-400'
     : oil.monthlyNet < 0
     ? 'text-rose-400'
-    : 'text-[#c9bca3]';
+    : 'text-[#b5a48a]';
 
   const techPctLabel = Math.round(oil.techBonusPct * 100);
   const legacyPctLabel = Math.round(oil.legacyBonusPct * 100);

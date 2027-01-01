@@ -136,19 +136,19 @@ test('strict hard cap clamping prevents overflow, negatives and NaN on ticks', (
   assert.equal(clampOilToCapacity(-50, 300), 0);
   assert.equal(clampOilToCapacity(999, 300), 300);
 
-  const nation = makeNation({ id: 'TR', oilStockpile: 179.99 });
-  const terrs = [makeProvince({ id: 'p1', ownerId: 'TR', buildings: makeBuildings({ oilRefinery: 0 }) })];
+  const nation = makeNation({ id: 'TR', oilStockpile: 249.99 });
+  const terrs = [makeProvince({ id: 'p1', ownerId: 'TR', buildings: makeBuildings({ oilRefinery: 1 }) })];
   const step = advanceNationDailyStrategicStockpiles({
     nation,
     ownedTerritories: terrs,
     wars: [],
   });
-  assert.equal(step.oilStockpile, 180);
+  assert.equal(step.oilStockpile, 250);
 
   const hud = buildOilHudBreakdown({
     nation: { ...nation, oilStockpile: 180 },
-    territories: terrs,
-    monthlyProduction: 12,
+    territories: [makeProvince({ id: 'p0', ownerId: 'TR', buildings: makeBuildings({ oilRefinery: 0 }) })],
+    monthlyProduction: 0,
   });
   assert.equal(hud.isFull, true);
   assert.equal(hud.remainingSpace, 0);
