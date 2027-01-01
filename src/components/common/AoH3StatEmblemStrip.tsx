@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import type { AoH3PaintedEmblemId } from './AoH3PaintedEmblem';
 import { CrispHudBadge, mapEmblemIdToCrispBadgeId } from './CrispHudBadge';
 import { sound } from '../../utils/soundEngine';
@@ -36,6 +36,8 @@ export interface AoH3StatEmblemItem {
 interface AoH3StatEmblemStripProps {
   items: readonly AoH3StatEmblemItem[];
   testId?: string;
+  /** Collapses long stat grids (>5 items) to a 1-row summary on short landscape phones (`<=540px` height). */
+  collapsibleOnShortLandscape?: boolean;
 }
 
 function deriveShortTileLabel(item: AoH3StatEmblemItem): string {
@@ -97,14 +99,36 @@ function deriveShortTileLabel(item: AoH3StatEmblemItem): string {
 export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
   items,
   testId = 'aoh3-stat-emblem-strip',
+  collapsibleOnShortLandscape = false,
 }) => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [isShortLandscape, setIsShortLandscape] = useState<boolean>(() => {
+    if (!collapsibleOnShortLandscape || typeof window === 'undefined') return false;
+    return window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+  });
+  const [expandedAll, setExpandedAll] = useState(false);
+
+  useEffect(() => {
+    if (!collapsibleOnShortLandscape || typeof window === 'undefined') return;
+    const sync = () => {
+      setIsShortLandscape(
+        window.innerHeight <= 540 && window.innerWidth > window.innerHeight
+      );
+    };
+    sync();
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, [collapsibleOnShortLandscape]);
+
+  const shouldCollapse =
+    collapsibleOnShortLandscape && isShortLandscape && items.length > 5 && !expandedAll;
+  const visibleItems = shouldCollapse ? items.slice(0, 5) : items;
   const activeItem = items.find((it) => it.key === selectedKey) || null;
 
   return (
-    <div data-testid={testId} data-badge-layout="individual-tiles" className="space-y-2">
-      <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2">
-        {items.map((item) => {
+    <div data-testid={testId} data-badge-layout="individual-tiles" className="space-y-1.5">
+      <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1">
+        {visibleItems.map((item) => {
           const isSelected = selectedKey === item.key;
           const badgeId =
             item.key === 'ae' ? 'ae' : mapEmblemIdToCrispBadgeId(item.emblemId);
@@ -126,7 +150,7 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
                 sound.playClick();
                 setSelectedKey((prev) => (prev === item.key ? null : item.key));
               }}
-              className={`min-h-[60px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[54px] py-1.5 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer select-none touch-manipulation ${
+              className={`min-h-[60px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[44px] py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg border flex flex-col items-center justify-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
                 isSelected
                   ? 'bg-[#261e14] border-[#e0b86e] shadow-[0_0_12px_rgba(224,184,110,0.22)]'
                   : 'bg-[#15110c] hover:bg-[#1e1812] border-[#c89d54]/30 hover:border-[#c89d54]/60'
@@ -135,19 +159,43 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
               <CrispHudBadge id={badgeId} size="sm" active={isSelected} />
               <span
                 data-testid={item.valueTestId}
-                className={`font-mono-num tabular-nums text-[11px] sm:text-xs font-extrabold leading-none tracking-tight truncate max-w-full ${
+                className={`font-mono-num tabular-nums text-[11px] sm:text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-extrabold leading-none tracking-tight truncate max-w-full ${
                   item.valueColorClass || 'text-[#fbf4e4]'
                 }`}
               >
                 {item.shortValue}
               </span>
-              <span className="text-[9px] font-semibold text-[#b8a990] leading-none truncate max-w-full">
+              <span className="text-[9px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[8.5px] font-semibold text-[#b8a990] leading-none truncate max-w-full">
                 {tileCaption}
               </span>
             </button>
           );
         })}
       </div>
+
+      {collapsibleOnShortLandscape && isShortLandscape && items.length > 5 && (
+        <button
+          type="button"
+          data-testid="stat-emblem-expand-toggle"
+          aria-expanded={expandedAll}
+          onClick={() => {
+            sound.playClick();
+            setExpandedAll((prev) => !prev);
+          }}
+          className="w-full min-h-[30px] px-2 py-1 rounded-lg bg-[#17120c] hover:bg-[#221a11] border border-[#c89d54]/30 text-[10px] font-bold text-[#e0b86e] flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <span>
+            {expandedAll
+              ? 'Özete Daralt'
+              : `Tüm İstatistikleri Göster (+${items.length - 5})`}
+          </span>
+          {expandedAll ? (
+            <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+          )}
+        </button>
+      )}
 
       {/* Tap-to-Reveal Name & Meaning Plaque */}
       {activeItem && (

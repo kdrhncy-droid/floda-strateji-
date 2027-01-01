@@ -22,18 +22,22 @@ export function mapEmblemIdToCrispBadgeId(
 ): CrispHudBadgeId {
   switch (emblemId) {
     case 'gold':
-    case 'bank_vault':
     case 'strait_customs':
       return 'gold';
+    case 'bank_vault':
+      return 'trade';
     case 'tech':
     case 'power_grid':
       return 'tech';
     case 'legacy':
-    case 'trophy_rank':
-    case 'advantages_crest':
       return 'legacy';
-    case 'army':
+    case 'trophy_rank':
+      return 'vassal';
+    case 'advantages_crest':
+      return 'scroll';
     case 'manpower':
+      return 'defensive_pact';
+    case 'army':
     case 'doctrine_seal':
     case 'stat_attack':
     case 'stat_speed':

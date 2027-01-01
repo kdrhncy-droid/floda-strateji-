@@ -377,7 +377,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
             <button
               type="button"
               onClick={handlePrimaryAction}
-              className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[25px] px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+              className="min-h-[30px] px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>{primaryLabel}</span>
               <ArrowRight className="w-3 h-3 shrink-0" />
@@ -392,7 +392,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
                 sound.playClick();
                 setDetailsOpen((prev) => !prev);
               }}
-              className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[25px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#1d1711] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[10.5px] font-semibold text-[#d9ccb4] hover:text-[#f8f0df] flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              className="min-h-[30px] min-w-[30px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 rounded-lg bg-[#1d1711] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[10.5px] font-semibold text-[#d9ccb4] hover:text-[#f8f0df] flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <span className="hidden sm:inline">{detailsOpen ? 'Gizle' : 'Detay'}</span>
               {detailsOpen ? (
@@ -409,9 +409,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
               }}
               aria-label="Rehberi küçült"
               title="Şeridi küçült"
-              className="w-7 h-7 [@media(max-height:540px)_and_(orientation:landscape)]:w-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-6 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+              className="w-[30px] h-[30px] min-w-[30px] min-h-[30px] rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
             >
-              <ChevronUp className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3" />
+              <ChevronUp className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -422,9 +422,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
               }}
               aria-label="Rehberi kapat"
               title="Rehberi kapat"
-              className="w-7 h-7 [@media(max-height:540px)_and_(orientation:landscape)]:w-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-6 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+              className="w-[30px] h-[30px] min-w-[30px] min-h-[30px] rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
             >
-              <X className="w-3.5 h-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3 [@media(max-height:540px)_and_(orientation:landscape)]:h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

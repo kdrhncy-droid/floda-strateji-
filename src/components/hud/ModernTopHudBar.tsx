@@ -230,7 +230,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               data-testid="hud-player-flag-btn"
               onClick={handleFlagClick}
               title={`${nationTitle} — Yönetim & Devlet Özeti`}
-              className="shrink-0 rounded-[4px] overflow-hidden border border-[#d8b97a]/60 hover:border-[#f0eadc] shadow cursor-pointer transition-colors"
+              className="shrink-0 min-w-[38px] min-h-[30px] px-0.5 flex items-center justify-center rounded-[5px] overflow-hidden border border-[#d8b97a]/60 hover:border-[#f0eadc] shadow cursor-pointer transition-colors"
             >
               <NationFlagCanvasBadge
                 nationId={playerNation.id}
@@ -252,7 +252,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                     data-testid="hud-world-rank-btn"
                     onClick={onOpenRankings}
                     title="Dünya Güç Sıralaması"
-                    className={`shrink-0 inline-flex items-center gap-0.5 rounded px-1 sm:px-1.5 py-0.5 border font-mono-num text-[9.5px] sm:text-[10px] font-extrabold cursor-pointer transition-colors ${
+                    className={`shrink-0 min-h-[30px] inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 border font-mono-num text-[10px] font-extrabold cursor-pointer transition-colors ${
                       isModern
                         ? 'bg-[#202228] hover:bg-[#2a2d35] border-[#d8b97a]/35 text-[#e8cb88]'
                         : 'bg-[#231b11] hover:bg-[#302416] border-[#caa15a]/45 text-[#e8c67a]'
@@ -284,7 +284,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="Başkente Odakla"
                 aria-label="Başkente Odakla"
-                className={`hidden min-[760px]:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                className={`hidden min-[760px]:flex w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
               >
                 <Crosshair className="w-3.5 h-3.5" />
               </button>
@@ -304,7 +304,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   ? `Bildirimler (${notificationBadge.totalCount})`
                   : 'Bildirimler'
               }
-              className={`relative w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+              className={`relative w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                 isParchmentOpen
                   ? activePlateCls
                   : parchmentHasUrgent
@@ -331,7 +331,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               }}
               title="Hızlı Ülke & Eyalet Arama (Ctrl+F / F)"
               aria-label="Hızlı Ülke ve Eyalet Arama"
-              className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+              className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
             >
               <Search className="w-3.5 h-3.5" />
             </button>
@@ -345,7 +345,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="İstatistik Grafikleri & Başarımlar (G)"
                 aria-label="İstatistik Grafikleri ve Başarımlar"
-                className={`hidden min-[760px]:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                className={`hidden min-[760px]:flex w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
               </button>
@@ -359,7 +359,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title={`Son Ordu Emrini Geri Al: ${lastUndoableArmyOrder?.label ?? ''} (Ctrl+Z)`}
                 aria-label="Son Ordu Emrini Geri Al"
-                className="w-7 h-7 rounded-md border bg-[#2c2112] hover:bg-[#3a2b17] border-[#e0b86e]/65 text-[#f6d992] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border bg-[#2c2112] hover:bg-[#3a2b17] border-[#e0b86e]/65 text-[#f6d992] flex items-center justify-center cursor-pointer transition-colors"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
@@ -380,7 +380,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               }}
               title={`${speed === 0 ? 'Devam Et' : 'Duraklat'} · ${hourLabel}`}
               aria-label={speed === 0 ? 'Devam Et' : 'Duraklat'}
-              className={`w-7 h-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer ${
+              className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center border transition-colors cursor-pointer ${
                 speed === 0
                   ? activePlateCls
                   : 'bg-[#1a241f] border-emerald-400/40 text-emerald-300 hover:bg-[#223029]'
@@ -396,7 +396,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               onClick={cycleMobileSpeed}
               title={`Oyun Hızı: ${activeSpeedDisplay}x (Değiştirmek için dokun)`}
               aria-label={`Oyun hızı ${activeSpeedDisplay}x`}
-              className={`xl:hidden h-7 px-1.5 rounded-md border font-mono-num text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+              className={`xl:hidden h-8 min-w-[32px] px-2 rounded-md border font-mono-num text-[10.5px] font-extrabold cursor-pointer transition-colors ${
                 isModern
                   ? 'border-[#d8b97a]/35 bg-[#1b1d23] hover:bg-[#252831] text-[#f0eadc]'
                   : 'border-[#caa15a]/45 bg-[#211a11] hover:bg-[#2d2317] text-[#f3ead7]'
@@ -463,7 +463,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="Sandbox & Tanrı Modu"
                 aria-label="Sandbox"
-                className={`w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                   effectiveSandboxActive
                     ? 'bg-amber-400/20 border-amber-400 text-amber-200'
                     : iconBtnCls
@@ -483,7 +483,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   }}
                   title="Uzaklaştır"
                   aria-label="Uzaklaştır"
-                  className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                  className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -495,7 +495,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   }}
                   title="Yakınlaştır"
                   aria-label="Yakınlaştır"
-                  className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
+                  className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -511,7 +511,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               }}
               title="Sistem, Kayıt & Ayarlar"
               aria-label="Sistem Menüsü"
-              className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${accentIconBtnCls}`}
+              className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${accentIconBtnCls}`}
             >
               <Settings className="w-3.5 h-3.5" />
             </button>

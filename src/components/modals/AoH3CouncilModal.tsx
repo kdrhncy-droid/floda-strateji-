@@ -80,6 +80,7 @@ import {
   formatTroops,
 } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 type CouncilMainTab = 'COUNCIL' | 'INVESTMENTS' | 'MORE';
 type CouncilSubPicker =
   | { kind: 'ADVISOR'; slot: AdvisorSlotId }
@@ -177,22 +178,16 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   const [activeTab, setActiveTab] = useState<CouncilMainTab>(initialTab);
   const [subPicker, setSubPicker] = useState<CouncilSubPicker>(null);
   const [candidateRefreshIdx, setCandidateRefreshIdx] = useState(0);
+  const dialogRef = useAccessibleDialog(true, () => {
+    if (subPicker) {
+      setSubPicker(null);
+    } else {
+      onClose();
+    }
+  });
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (subPicker) {
-          setSubPicker(null);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [subPicker, onClose]);
   const ensured = useMemo(
     () => ensureNationRulerState(playerNation, gameMode, tick),
     [playerNation, gameMode, tick]
@@ -727,11 +722,14 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
 
       <div className="relative z-10 flex items-start gap-2 w-full sm:w-auto max-h-full pointer-events-none">
         {/* Main AoH3 Left-Docked Council Panel */}
-        <section
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
+          aria-modal="true"
           aria-label={`${playerNation.name} Konseyi`}
           data-testid="council-modal-dialog"
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(420px,62vw)] max-w-[calc(100vw-1rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(420px,62vw)] max-w-[calc(100vw-1rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation outline-none"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
           <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
@@ -767,7 +765,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   onOpenWorldRankings();
                 }}
                 title="Dünya Sıralaması"
-                className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 rounded-lg bg-[#120e0a] hover:bg-[#292016] border border-[#c89d54]/35 text-[11px] font-mono-num font-bold text-[#f0ca7d] inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[30px] px-2 rounded-lg bg-[#120e0a] hover:bg-[#292016] border border-[#c89d54]/35 text-[11px] font-mono-num font-bold text-[#f0ca7d] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <AoH3PaintedEmblem
                   id="trophy_rank"
@@ -784,7 +782,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   sound.playClick();
                   onClose();
                 }}
-                className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#2a2016] border border-[#c89d54]/35 text-[#e8dcc7] flex items-center justify-center cursor-pointer"
+                className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] rounded-lg bg-[#120e0a] hover:bg-[#2a2016] border border-[#c89d54]/35 text-[#e8dcc7] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 [@media(max-height:540px)_and_(orientation:landscape)]:w-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:h-3.5" />
               </button>
@@ -887,6 +885,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               <AoH3StatEmblemStrip
                 items={councilStatItems}
                 testId="council-stat-emblem-strip"
+                collapsibleOnShortLandscape
               />
             </div>
 
@@ -926,7 +925,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         sound.playClick();
                         setActiveTab(t.id);
                       }}
-                      className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold cursor-pointer truncate ${
+                      className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold cursor-pointer truncate ${
                         active
                           ? 'bg-[#d8ae64] text-[#14100c] shadow'
                           : 'text-[#d8cbb5] hover:text-[#fbf4e4] hover:bg-[#1b150f]'
@@ -948,7 +947,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenTechTree();
                   }}
-                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
                   <AoH3PaintedEmblem id="tech" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
@@ -960,7 +959,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenLegacyModal();
                   }}
-                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
                   <AoH3PaintedEmblem id="legacy" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
@@ -972,7 +971,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenAdvantages();
                   }}
-                  className="relative min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
+                  className="relative min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
                   <AoH3PaintedEmblem id="advantages_crest" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                   {unspentAdvPoints > 0 && (
@@ -989,7 +988,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenReformsDrawer();
                   }}
-                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
                   <AoH3PaintedEmblem id="reforms_edict" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
@@ -1786,7 +1785,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               )}
             </div>
           </div>
-        </section>
+        </div>
 
         {/* Desktop & Wide-Tablet Adjacent AoH3 Sub-Picker Card (Opens Right Next to Council!) */}
         {subPicker && (

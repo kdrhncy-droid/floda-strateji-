@@ -1222,7 +1222,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               }}
               aria-label={`${cleanOwnerName} diplomasi ağını incele`}
               title={`${cleanOwnerName} ülkesinin diplomasisini ve savaşlarını gör`}
-              className="flex-1 sm:flex-initial min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="shrink-0 min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
             >
               <AoH3PaintedEmblem
                 id="nav_diplomacy"
@@ -1241,7 +1241,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 sound.playClick();
                 onOpenFullDrawer();
               }}
-              className="flex-1 sm:flex-initial min-h-[34px] px-2 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[#f3ead7] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              className="shrink-0 min-h-[34px] px-2 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[#f3ead7] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
             >
               <AoH3PaintedEmblem
                 id="nav_province"

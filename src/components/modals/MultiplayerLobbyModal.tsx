@@ -371,7 +371,7 @@ export const MultiplayerLobbyModal: React.FC = () => {
               </div>
 
               {entryTab === 'CREATE' ? (
-                <form onSubmit={handleCreateRoom} className="space-y-4">
+                <form id="mp-create-room-form" onSubmit={handleCreateRoom} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#d6c29d] mb-1.5">
                       Oyuncu Adınız
@@ -571,24 +571,9 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     </div>
                   </label>
 
-                  <button
-                    type="submit"
-                    data-testid="mp-create-room-btn"
-                    disabled={connectionStatus === 'CONNECTING' || isPreparingSave}
-                    className="aoh3-menu-btn-primary w-full py-3 rounded-xl font-display text-sm font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                  >
-                    <Crown className="w-4 h-4" />
-                    {isPreparingSave
-                      ? 'Kayıt Hazırlanıyor...'
-                      : connectionStatus === 'CONNECTING'
-                      ? 'Oda Kuruluyor...'
-                      : selectedSave
-                      ? 'Kayıttan Özel Oda Oluştur'
-                      : 'Özel Oda Oluştur'}
-                  </button>
                 </form>
               ) : (
-                <form onSubmit={handleJoinRoom} className="space-y-4">
+                <form id="mp-join-room-form" onSubmit={handleJoinRoom} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#d6c29d] mb-1.5">
                       Oyuncu Adınız
@@ -619,17 +604,6 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    data-testid="mp-join-room-btn"
-                    disabled={connectionStatus === 'CONNECTING'}
-                    className="aoh3-menu-btn-primary w-full py-3 rounded-xl font-display text-sm font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                  >
-                    <Users className="w-4 h-4" />
-                    {connectionStatus === 'CONNECTING'
-                      ? 'Bağlanılıyor...'
-                      : 'Odaya Katıl'}
-                  </button>
                 </form>
               )}
 
@@ -1003,6 +977,42 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     : !room.guest.ready
                     ? 'Partner Hazır Değil'
                     : 'Seferi Başlat'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {/* Pinned Entry Footer (!room) so Create/Join CTA stays reachable on short landscape phones */}
+        {!room && (
+          <div className="px-4 sm:px-5 py-2.5 border-t border-[#c89d54]/30 bg-[#1a150f] shrink-0">
+            <div className="max-w-xl mx-auto">
+              {entryTab === 'CREATE' ? (
+                <button
+                  type="submit"
+                  form="mp-create-room-form"
+                  data-testid="mp-create-room-btn"
+                  disabled={connectionStatus === 'CONNECTING' || isPreparingSave}
+                  className="aoh3-menu-btn-primary w-full py-2.5 rounded-xl font-display text-sm font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Crown className="w-4 h-4" />
+                  {isPreparingSave
+                    ? 'Kayıt Hazırlanıyor...'
+                    : connectionStatus === 'CONNECTING'
+                    ? 'Oda Kuruluyor...'
+                    : selectedSave
+                    ? 'Kayıttan Özel Oda Oluştur'
+                    : 'Özel Oda Oluştur'}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  form="mp-join-room-form"
+                  data-testid="mp-join-room-btn"
+                  disabled={connectionStatus === 'CONNECTING'}
+                  className="aoh3-menu-btn-primary w-full py-2.5 rounded-xl font-display text-sm font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Users className="w-4 h-4" />
+                  {connectionStatus === 'CONNECTING' ? 'Bağlanılıyor...' : 'Odaya Katıl'}
                 </button>
               )}
             </div>

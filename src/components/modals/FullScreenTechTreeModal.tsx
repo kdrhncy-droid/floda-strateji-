@@ -137,9 +137,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     handleCanvasMouseUp,
     handleCanvasWheel,
     handleCanvasTouchStart,
-    handleCanvasTouchMove,
     handleCanvasTouchEnd,
-  } = useTechTreeCanvasGestures(scrollRef, zoomLevel, setZoomLevel);
+  } = useTechTreeCanvasGestures(scrollRef, zoomLevel, setZoomLevel, isOpen);
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(
     () => !getIsCompactTechTreeViewport()
@@ -686,7 +685,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           onMouseUp={handleCanvasMouseUp}
           onMouseLeave={handleCanvasMouseUp}
           onTouchStart={handleCanvasTouchStart}
-          onTouchMove={handleCanvasTouchMove}
           onTouchEnd={handleCanvasTouchEnd}
           onTouchCancel={handleCanvasTouchEnd}
           className="relative flex-1 min-h-0 overflow-auto overscroll-contain touch-none bg-[#080d1a] select-none cursor-grab active:cursor-grabbing"
