@@ -413,6 +413,7 @@ export function recruitAiCustomLandTemplate(params: {
   preferTank: boolean;
   spendableTreasuryLimit?: number;
   territories: Record<string, Territory>;
+  ownedTerritories?: Territory[];
   relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   gameMode: GameModeId;
@@ -426,6 +427,7 @@ export function recruitAiCustomLandTemplate(params: {
     preferTank,
     spendableTreasuryLimit,
     territories,
+    ownedTerritories,
     relations,
     wars,
     gameMode,
@@ -446,14 +448,23 @@ export function recruitAiCustomLandTemplate(params: {
     for (const t of tankTemplates) orderedCandidates.push({ tpl: t, isFallback: false });
   }
 
+  const terrScope = ownedTerritories ?? territories;
+  const fullAvailable = getNationResourceSnapshot({
+    nation,
+    territories: terrScope,
+    wars,
+    gameMode,
+  });
+
   // Respect spendable treasury reserve if provided (AI keeps money for buildings/research)
-  const budgetNation: Nation =
-    typeof spendableTreasuryLimit === 'number' && Number.isFinite(spendableTreasuryLimit)
-      ? {
-          ...nation,
-          treasury: Math.max(0, Math.min(nation.treasury, spendableTreasuryLimit)),
-        }
-      : nation;
+  const hasSpendCap =
+    typeof spendableTreasuryLimit === 'number' && Number.isFinite(spendableTreasuryLimit);
+  const budgetNation: Nation = hasSpendCap
+    ? { ...nation, treasury: Math.max(0, Math.min(nation.treasury, spendableTreasuryLimit)) }
+    : nation;
+  const budgetAvailable = hasSpendCap
+    ? { ...fullAvailable, gold: Math.max(0, Math.min(fullAvailable.gold, Math.round(spendableTreasuryLimit))) }
+    : fullAvailable;
 
   for (const cand of orderedCandidates) {
     const stats = resolveUnitTemplateStats(cand.tpl, nation, gameMode, targetProvince);
@@ -463,11 +474,12 @@ export function recruitAiCustomLandTemplate(params: {
       template: cand.tpl,
       nation: budgetNation,
       territory: targetProvince,
-      territories,
+      territories: terrScope,
       relations,
       wars,
       gameMode,
       maxCap: safeDesired,
+      precomputedAvailable: budgetAvailable,
     });
     const batches = Math.min(safeDesired, affordability.maxBatches);
     if (batches < 1) continue;
@@ -476,10 +488,11 @@ export function recruitAiCustomLandTemplate(params: {
     const deduction = deductResourcesAtomic({
       nation,
       cost: totalCost,
-      territories,
+      territories: terrScope,
       relations,
       wars,
       gameMode,
+      precomputedAvailable: fullAvailable,
     });
     if (!deduction.ok || !deduction.nextNation) continue;
 

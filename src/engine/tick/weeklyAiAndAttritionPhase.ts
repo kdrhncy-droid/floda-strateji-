@@ -133,6 +133,12 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
   const modeTechTree = getTechTreeForMode(gameMode);
   // AI hazine akışı da oyuncu gibi her gün işler. Haftalık parity hesabı 7'ye
   // bölünür; küsurat alanı sayesinde 30 günlük toplam gelir yuvarlamada kaybolmaz.
+  const cachedDailyProfiles = new Map<string, {
+    crime: ReturnType<typeof computeNationCrimeProfile>;
+    advMods: ReturnType<typeof computeTechAdvantageModifiers>;
+    legMods: ReturnType<typeof computeCivilizationLegacyModifiers>;
+    supply: ReturnType<typeof computeNationalSupplyCapacity>;
+  }>();
   for (const nId of Object.keys(ctx.nextNations)) {
     if (ctx.humanNationIdSet.has(nId)) continue;
     const ai = ctx.nextNations[nId];
@@ -149,21 +155,16 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       precomputedBlockadedIds: weeklyBlockadedPortIds, precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
       gameMode: ctx.gameMode,
     });
+    if (getNationWeeklyBucket(nId) === dayBucket) {
+      cachedDailyProfiles.set(nId, { crime: aiCrime, advMods: aiAdvMods, legMods: aiLegMods, supply: aiSupplyProfile });
+    }
     const dailyNet = computeAiDailyEconomyNet({
-      nation: ai,
-      ownedTerrs,
-      totalAiGarrison: aiGarrisonByOwner[nId] || 0,
-      weeklyStraitTolls: weeklyStraitTollsByOwner[nId] || 0,
-      activeWarCount: aiWarCount,
-      vassalCount: vassalCountByOwner[nId] || 0,
-      courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
-      capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0,
-      crimeEconomyMultiplier: aiCrime.economyMultiplier,
-      advMods: aiAdvMods,
-      legMods: aiLegMods,
-      aiDiffIncomeMult,
-      nationalSupplyProfile: aiSupplyProfile,
-      gameMode: ctx.gameMode,
+      nation: ai, ownedTerrs, totalAiGarrison: aiGarrisonByOwner[nId] || 0,
+      weeklyStraitTolls: weeklyStraitTollsByOwner[nId] || 0, activeWarCount: aiWarCount,
+      vassalCount: vassalCountByOwner[nId] || 0, courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
+      capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0, crimeEconomyMultiplier: aiCrime.economyMultiplier,
+      advMods: aiAdvMods, legMods: aiLegMods, aiDiffIncomeMult,
+      nationalSupplyProfile: aiSupplyProfile, gameMode: ctx.gameMode,
     });
     const carried = Number(ai.treasuryIncomeRemainder || 0);
     const rawDaily = dailyNet + carried;
@@ -179,27 +180,17 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     if (getNationWeeklyBucket(nId) !== dayBucket) continue;
     const ai = ctx.nextNations[nId];
     if (!ai || ai.isEliminated) continue;
-    const aiAdvMods = computeTechAdvantageModifiers(ai);
-    const aiLegMods = computeCivilizationLegacyModifiers(ai);
-    const aiLegacyBreakdown = computeNationLegacyBreakdown(
-      ai,
-      aiOwnedByOwner[nId] || []
-    );
-    const nextAiLegacyPoints = Math.min(
-      5000,
-      Number(
-        (
-          getNationLegacyPoints(ai) +
-          aiLegacyBreakdown.dailyLegacyGain * 7
-        ).toFixed(2)
-      )
-    );
+    const cached = cachedDailyProfiles.get(nId);
     const ownedTerrs = aiOwnedByOwner[nId] || [];
     const totalAiGarrison = aiGarrisonByOwner[nId] || 0;
     const weeklyStraitTolls = weeklyStraitTollsByOwner[nId] || 0;
     const aiWarCount = activeWarCountByOwner[nId] || 0;
-    const aiCrime = computeNationCrimeProfile(ai, ownedTerrs);
-    const aiSupplyProfile = computeNationalSupplyCapacity({
+    const aiAdvMods = cached?.advMods ?? computeTechAdvantageModifiers(ai);
+    const aiLegMods = cached?.legMods ?? computeCivilizationLegacyModifiers(ai);
+    const aiLegacyBreakdown = computeNationLegacyBreakdown(ai, ownedTerrs);
+    const nextAiLegacyPoints = Math.min(5000, Number((getNationLegacyPoints(ai) + aiLegacyBreakdown.dailyLegacyGain * 7).toFixed(2)));
+    const aiCrime = cached?.crime ?? computeNationCrimeProfile(ai, ownedTerrs);
+    const aiSupplyProfile = cached?.supply ?? computeNationalSupplyCapacity({
       nation: ai, territories: ctx.nextTerritories, nations: ctx.nextNations,
       relations: ctx.nextRelations, wars: ctx.nextWars, seaArmies: ctx.nextSeaArmies,
       movements: ctx.nextMovements, totalActiveTroops: totalAiGarrison,

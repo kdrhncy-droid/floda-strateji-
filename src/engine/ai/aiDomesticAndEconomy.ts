@@ -495,10 +495,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       actorNation.unlockedTechs.length < (isMasterAiDifficulty ? 6 : 3);
     const highInflation = (actorNation.inflation || 0) >= 6;
 
-    // Equal construction capacity: AI queues up to the same national concurrent site limit as the player!
-    const getLiveOwned = (): Territory[] =>
-      ownedProvinces.map((p) => terrPatch[p.id] || p);
-
     const canAiBuildOnProvince = (
       prov: Territory,
       bKey: BuildingType
@@ -579,29 +575,130 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       Math.min(30, wartimeAdjustedBuilds)
     );
 
-    for (let buildSlot = 0; buildSlot < maxBuildsThisTurn; buildSlot++) {
-      const liveOwned = getLiveOwned();
-      const idleProvinces = liveOwned.filter(
-        (p) => !p.constructionQueue || p.constructionQueue.length === 0
-      );
-      if (idleProvinces.length === 0) break;
+    // Precompute province rankings & nation profiles ONCE before the buildSlot loop (avoids O(slots * provs) rework)
+    const liveOwnedInit: Territory[] = ownedProvinces.map((p) => terrPatch[p.id] || p);
+    const busyProvIds = new Set<string>();
+    const baseIdleProvs: Territory[] = [];
+    for (const p of liveOwnedInit) {
+      if (p.constructionQueue && p.constructionQueue.length > 0) busyProvIds.add(p.id);
+      else baseIdleProvs.push(p);
+    }
 
-      const crimeProfile = computeNationCrimeProfile(actorNation, liveOwned);
-      const legBreakdown = computeNationLegacyBreakdown(actorNation, liveOwned);
-      const desiredMonthlyLegacy =
-        ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
-      const needsMoreLegacyIncome =
-        legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
-        getNationLegacyPoints(actorNation) < 14;
-      const needsNationalSupplyExpansion =
-        aiNationalSupply.utilizationRatio >= 0.88;
-      const needsCrimeRelief =
-        crimeProfile.crimeRatePct >= 14 ||
-        idleProvinces.some((p) => p.unrest >= 30);
+    const crimeProfile = computeNationCrimeProfile(actorNation, liveOwnedInit);
+    const legBreakdown = computeNationLegacyBreakdown(actorNation, liveOwnedInit);
+    const desiredMonthlyLegacy =
+      ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
+    let needsMoreLegacyIncome =
+      legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
+      getNationLegacyPoints(actorNation) < 14;
+    const needsNationalSupplyExpansion = aiNationalSupply.utilizationRatio >= 0.88;
+    const needsCrimeRelief =
+      crimeProfile.crimeRatePct >= 14 || baseIdleProvs.some((p) => p.unrest >= 30);
+    let hasAnyHospital = liveOwnedInit.some((p) => (p.buildings.hospital || 0) > 0);
+    const hasCoastalOwned = baseIdleProvs.some((p) => isTerritoryCoastal(p));
+
+    const devScoreById = new Map<string, number>();
+    for (let di = 0; di < baseIdleProvs.length; di++) {
+      const p = baseIdleProvs[di];
+      const d = calculateProvinceDevelopment(p, actorNation);
+      devScoreById.set(p.id, d.effectiveResourceValue + d.developmentScore);
+    }
+    const rankedByDev = [...baseIdleProvs].sort(
+      (a, b) => (devScoreById.get(b.id) ?? 0) - (devScoreById.get(a.id) ?? 0)
+    );
+    const preferredFirstAll: Territory[] = [];
+    const preferredSeen = new Set<string>();
+    for (const p of rankedByDev) {
+      if (straitShoreSet.has(p.id) || (actorPersonality === 'MERCHANT' && isTerritoryCoastal(p))) {
+        preferredFirstAll.push(p);
+        preferredSeen.add(p.id);
+      }
+    }
+    for (const p of rankedByDev) {
+      if (!preferredSeen.has(p.id)) preferredFirstAll.push(p);
+    }
+
+    const supplyRankedAll = needsNationalSupplyExpansion
+      ? [...baseIdleProvs].sort(
+          (a, b) =>
+            (a.buildings.supplyDepot || 0) + (a.buildings.granary || 0) -
+            ((b.buildings.supplyDepot || 0) + (b.buildings.granary || 0))
+        )
+      : [];
+    const crimeRankedAll = needsCrimeRelief
+      ? [...baseIdleProvs].sort(
+          (a, b) => b.unrest - a.unrest || (b.baseGdp || 0) - (a.baseGdp || 0)
+        )
+      : [];
+    const popRankedAll = [...baseIdleProvs].sort(
+      (a, b) => (b.population || 0) - (a.population || 0)
+    );
+    const liveCapInit = capitalProv ? terrPatch[capitalProv.id] || capitalProv : undefined;
+    const legacyProvsAll = [
+      ...(liveCapInit && !busyProvIds.has(liveCapInit.id) ? [liveCapInit] : []),
+      ...[...baseIdleProvs]
+        .filter((p) => !p.isDistrict && (!liveCapInit || p.id !== liveCapInit.id))
+        .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0)),
+    ];
+    const mintRankedAll = highInflation
+      ? [...baseIdleProvs].sort(
+          (a, b) => (b.isCapital ? 1 : 0) - (a.isCapital ? 1 : 0) || (b.baseGdp || 0) - (a.baseGdp || 0)
+        )
+      : [];
+
+    const baseCandidateBuildings: BuildingType[] =
+      actorPersonality === 'MERCHANT'
+        ? [
+            'industrialComplex', 'centralBankBranch', 'tradeHub', 'shipyard', 'factory',
+            'mint', 'researchCenter', 'school', 'highSchool', 'university',
+            'diplomaticEmbassy', 'hospital', 'policeStation', 'granary', 'roadNetwork',
+          ]
+        : actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
+        ? [
+            'militaryAcademy', 'airDefenseComplex', 'industrialComplex', 'factory', 'barracks',
+            'hospital', 'researchCenter', 'school', 'highSchool', 'university',
+            'supplyDepot', 'fortress', 'policeStation', 'granary', 'shipyard', 'mint',
+          ]
+        : actorPersonality === 'DEFENDER'
+        ? [
+            'airDefenseComplex', 'fortress', 'militaryAcademy', 'industrialComplex', 'factory',
+            'centralBankBranch', 'diplomaticEmbassy', 'hospital', 'policeStation', 'school',
+            'highSchool', 'granary', 'supplyDepot', 'mint', 'university', 'shipyard',
+          ]
+        : behindInTech
+        ? [
+            'researchCenter', 'school', 'highSchool', 'university', 'industrialComplex',
+            'factory', 'hospital', 'centralBankBranch', 'mint', 'tradeHub',
+            'policeStation', 'granary', 'barracks',
+          ]
+        : [
+            'industrialComplex', 'factory', 'centralBankBranch', 'tradeHub', 'researchCenter',
+            'school', 'highSchool', 'university', 'observatory', 'diplomaticEmbassy',
+            'militaryAcademy', 'airDefenseComplex', 'hospital', 'policeStation', 'courthouse',
+            'mint', 'granary', 'barracks', 'armyHearth', 'roadNetwork', 'fortress',
+          ];
+    const priorityMilFactory = getAiPriorityMilitaryFactory({
+      nationId: actorId,
+      ownedTerritories: preferredFirstAll,
+      hasCoastal: hasCoastalOwned,
+    });
+    const candidateBuildings: BuildingType[] = [
+      ...(priorityMilFactory ? [priorityMilFactory] : []),
+      ...baseCandidateBuildings,
+      'weaponsFactory',
+      'tankFactory',
+      'oilRefinery',
+    ];
+    let updatedNationsCloned = Boolean(updatedNations);
+
+    for (let buildSlot = 0; buildSlot < maxBuildsThisTurn; buildSlot++) {
+      if (baseIdleProvs.length <= buildSlot) break;
+      if (actorNation.treasury < 320) break;
+
       const needsHealth =
         (actorNation.warExhaustion || 0) >= 18 ||
         actorNation.manpower < 22000 ||
-        liveOwned.every((p) => (p.buildings.hospital || 0) === 0);
+        !hasAnyHospital;
 
       let chosenBuilding: BuildingType | undefined;
       let econTarget: Territory | undefined;
@@ -611,6 +708,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         buildings: BuildingType[]
       ): boolean => {
         for (const prov of provs) {
+          if (busyProvIds.has(prov.id)) continue;
           for (const bKey of buildings) {
             const buildCheck = canAiBuildOnProvince(prov, bKey);
             if (buildCheck.ok) {
@@ -625,48 +723,30 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
       // Priority 2: National Supply Expansion
       if (!econTarget && needsNationalSupplyExpansion) {
-        const supplyRanked = [...idleProvinces].sort(
-          (a, b) =>
-            (a.buildings.supplyDepot || 0) +
-            (a.buildings.granary || 0) -
-            ((b.buildings.supplyDepot || 0) + (b.buildings.granary || 0))
-        );
-        tryPick(supplyRanked, ['supplyDepot', 'granary']);
+        tryPick(supplyRankedAll, ['supplyDepot', 'granary']);
       }
 
       // Priority 3: Crime & Public Order (Police Station / Courthouse)
       if (!econTarget && needsCrimeRelief) {
-        const crimeRanked = [...idleProvinces].sort(
-          (a, b) => b.unrest - a.unrest || (b.baseGdp || 0) - (a.baseGdp || 0)
-        );
-        tryPick(crimeRanked, ['policeStation', 'courthouse']);
+        tryPick(crimeRankedAll, ['policeStation', 'courthouse']);
       }
 
       // Priority 4: Public Health & Manpower Recovery (Hospital)
       if (!econTarget && needsHealth) {
-        const popRanked = [...idleProvinces].sort(
-          (a, b) => (b.population || 0) - (a.population || 0)
-        );
-        tryPick(popRanked, ['hospital', 'granary', 'barracks']);
+        tryPick(popRankedAll, ['hospital', 'granary', 'barracks']);
       }
 
       // Priority 5: Civilization Legacy generators
       if (!econTarget && needsMoreLegacyIncome) {
-        const liveCap = capitalProv ? terrPatch[capitalProv.id] || capitalProv : undefined;
-        const legacyProvs = [
-          ...(liveCap ? [liveCap] : []),
-          ...[...idleProvinces]
-            .filter((p) => !p.isDistrict && (!liveCap || p.id !== liveCap.id))
-            .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0)),
-        ];
-        tryPick(legacyProvs, ['monument', 'nationalMuseum', 'capitalPalace']);
+        tryPick(legacyProvsAll, ['monument', 'nationalMuseum', 'capitalPalace']);
       }
 
       // Priority 6: Threatened Border Fortification
       if (
         !econTarget &&
         (hasThreatenedBorder || actorPersonality === 'DEFENDER') &&
-        weakestBorder
+        weakestBorder &&
+        !busyProvIds.has(weakestBorder.id)
       ) {
         const liveBorder = terrPatch[weakestBorder.id] || weakestBorder;
         if ((liveBorder.buildings.fortress || 0) < 4 || (liveBorder.buildings.airDefenseComplex || 0) < 3) {
@@ -676,89 +756,22 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
       // Priority 7: Anti-Inflation Mint / Central Bank Branch
       if (!econTarget && highInflation) {
-        const mintRanked = [...idleProvinces].sort(
-          (a, b) => (b.isCapital ? 1 : 0) - (a.isCapital ? 1 : 0) || (b.baseGdp || 0) - (a.baseGdp || 0)
-        );
-        tryPick(mintRanked, ['centralBankBranch', 'mint']);
+        tryPick(mintRankedAll, ['centralBankBranch', 'mint']);
       }
 
       // Priority 8: Core Economy, Science & Infrastructure (with energy headroom awareness)
       if (!econTarget) {
-        const devScoreById = new Map<string, number>();
-        for (let di = 0; di < idleProvinces.length; di++) {
-          const p = idleProvinces[di];
-          const d = calculateProvinceDevelopment(p, actorNation);
-          devScoreById.set(p.id, d.effectiveResourceValue + d.developmentScore);
-        }
-        const rankedByDev = [...idleProvinces].sort(
-          (a, b) => (devScoreById.get(b.id) ?? 0) - (devScoreById.get(a.id) ?? 0)
-        );
-        const preferredFirst: Territory[] = [];
-        const preferredSeen = new Set<string>();
-        for (const p of rankedByDev) {
-          if (straitShoreSet.has(p.id) || (actorPersonality === 'MERCHANT' && isTerritoryCoastal(p))) {
-            preferredFirst.push(p);
-            preferredSeen.add(p.id);
-          }
-        }
-        for (const p of rankedByDev) {
-          if (!preferredSeen.has(p.id)) preferredFirst.push(p);
-        }
-
-        const candidateBuildings: BuildingType[] =
-          actorPersonality === 'MERCHANT'
-            ? [
-                'industrialComplex', 'centralBankBranch', 'tradeHub', 'shipyard', 'factory',
-                'mint', 'researchCenter', 'school', 'highSchool', 'university',
-                'diplomaticEmbassy', 'hospital', 'policeStation', 'granary', 'roadNetwork',
-              ]
-            : actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
-            ? [
-                'militaryAcademy', 'airDefenseComplex', 'industrialComplex', 'factory', 'barracks',
-                'hospital', 'researchCenter', 'school', 'highSchool', 'university',
-                'supplyDepot', 'fortress', 'policeStation', 'granary', 'shipyard', 'mint',
-              ]
-            : actorPersonality === 'DEFENDER'
-            ? [
-                'airDefenseComplex', 'fortress', 'militaryAcademy', 'industrialComplex', 'factory',
-                'centralBankBranch', 'diplomaticEmbassy', 'hospital', 'policeStation', 'school',
-                'highSchool', 'granary', 'supplyDepot', 'mint', 'university', 'shipyard',
-              ]
-            : behindInTech
-            ? [
-                'researchCenter', 'school', 'highSchool', 'university', 'industrialComplex',
-                'factory', 'hospital', 'centralBankBranch', 'mint', 'tradeHub',
-                'policeStation', 'granary', 'barracks',
-              ]
-            : [
-                'industrialComplex', 'factory', 'centralBankBranch', 'tradeHub', 'researchCenter',
-                'school', 'highSchool', 'university', 'observatory', 'diplomaticEmbassy',
-                'militaryAcademy', 'airDefenseComplex', 'hospital', 'policeStation', 'courthouse',
-                'mint', 'granary', 'barracks', 'armyHearth', 'roadNetwork', 'fortress',
-              ];
-
-        const priorityMilFactory = getAiPriorityMilitaryFactory({
-          nationId: actorId,
-          ownedTerritories: preferredFirst,
-          hasCoastal: preferredFirst.some((p) => isTerritoryCoastal(p)),
-        });
-        if (priorityMilFactory) {
-          candidateBuildings.unshift(priorityMilFactory);
-        }
-        candidateBuildings.push('weaponsFactory', 'tankFactory', 'oilRefinery');
-
         const primaryScanLimit = Math.max(
           24,
-          Math.min(96, Math.ceil(preferredFirst.length * 0.45))
+          Math.min(96, Math.ceil(preferredFirstAll.length * 0.45))
         );
-        tryPick(preferredFirst.slice(0, primaryScanLimit), candidateBuildings);
-        if (!econTarget && preferredFirst.length > primaryScanLimit) {
-          // Large empires keep developing interior/secondary provinces once top core cities fill up
-          tryPick(preferredFirst.slice(primaryScanLimit), candidateBuildings);
+        tryPick(preferredFirstAll.slice(0, primaryScanLimit), candidateBuildings);
+        if (!econTarget && preferredFirstAll.length > primaryScanLimit) {
+          tryPick(preferredFirstAll.slice(primaryScanLimit), candidateBuildings);
         }
         if (!econTarget) {
           tryPick(
-            preferredFirst.slice(0, Math.min(24, preferredFirst.length)),
+            preferredFirstAll.slice(0, Math.min(24, preferredFirstAll.length)),
             ['diplomaticEmbassy', 'monument', 'nationalMuseum']
           );
         }
@@ -777,10 +790,16 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           ? { legacyPoints: Number((availLegacy - check.legacyCost).toFixed(2)) }
           : {}),
       };
-      updatedNations = {
-        ...(updatedNations || nations),
-        [actorId]: actorNation,
-      };
+      if (!updatedNationsCloned) {
+        updatedNations = { ...nations };
+        updatedNationsCloned = true;
+      }
+      updatedNations![actorId] = actorNation;
+      busyProvIds.add(econTarget.id);
+      if (chosenBuilding === 'hospital') hasAnyHospital = true;
+      if (chosenBuilding === 'monument' || chosenBuilding === 'nationalMuseum' || chosenBuilding === 'capitalPalace') {
+        needsMoreLegacyIncome = getNationLegacyPoints(actorNation) < 14;
+      }
 
       const rawBuildDays = Math.max(
         95,
@@ -977,6 +996,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         preferTank,
         spendableTreasuryLimit: spendableTreasury,
         territories,
+        ownedTerritories: ownedProvinces,
         relations,
         wars,
         gameMode,

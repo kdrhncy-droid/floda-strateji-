@@ -256,7 +256,11 @@ export function computeCapitalSupplyConnectivity(params: {
     return allowed;
   };
 
-  // Phase 1a: Fast internal land BFS across the nation's own eligible provinces first
+  const isOwnEligible = (t: Territory): boolean =>
+    t.ownerId === nationId && !t.rebelHeld && (!t.isOccupied || t.occupiedById === nationId);
+  const isOpenPort = (t: Territory): boolean =>
+    (t.isCoastal || isTerritoryCoastal(t)) && !blockadedPortIds.has(t.id);
+
   const visited = new Set<string>([capitalRoot.id]);
   const queue: string[] = [capitalRoot.id];
   const foreignBoundaryQueue: string[] = [];
@@ -264,42 +268,59 @@ export function computeCapitalSupplyConnectivity(params: {
   let capitalHasSeaAccess = false;
   let visitedEligibleOwnCount = 1;
 
-  while (head < queue.length) {
-    const curId = queue[head++];
-    const cur = territories[curId];
-    if (!cur) continue;
-
-    if (
-      (cur.isCoastal || isTerritoryCoastal(cur)) &&
-      !blockadedPortIds.has(cur.id)
-    ) {
-      capitalHasSeaAccess = true;
+  const expandOwn = (trackSea: boolean): void => {
+    while (head < queue.length) {
+      const cur = territories[queue[head++]];
+      if (!cur) continue;
+      if (trackSea && isOpenPort(cur)) capitalHasSeaAccess = true;
+      let hasForeignNb = false;
+      for (const nbId of cur.neighbors) {
+        if (visited.has(nbId)) continue;
+        const nb = territories[nbId];
+        if (!nb) continue;
+        if (isOwnEligible(nb)) {
+          visited.add(nbId);
+          queue.push(nbId);
+          visitedEligibleOwnCount += 1;
+        } else {
+          hasForeignNb = true;
+        }
+      }
+      if (hasForeignNb) foreignBoundaryQueue.push(cur.id);
     }
+  };
 
-    let hasUnvisitedNeighbor = false;
-    for (const nbId of cur.neighbors) {
-      if (visited.has(nbId)) continue;
-      const nb = territories[nbId];
-      if (!nb) continue;
-      if (
-        nb.ownerId === nationId &&
-        !nb.rebelHeld &&
-        (!nb.isOccupied || nb.occupiedById === nationId)
-      ) {
+  const expandForeign = (trackSea: boolean): void => {
+    while (head < queue.length) {
+      const cur = territories[queue[head++]];
+      if (!cur) continue;
+      if (trackSea && isOwnEligible(cur) && isOpenPort(cur)) capitalHasSeaAccess = true;
+      for (const nbId of cur.neighbors) {
+        if (visited.has(nbId)) continue;
+        const nb = territories[nbId];
+        if (!nb || !canPass(nb)) continue;
         visited.add(nbId);
         queue.push(nbId);
-        visitedEligibleOwnCount += 1;
-      } else {
-        hasUnvisitedNeighbor = true;
       }
     }
-    if (hasUnvisitedNeighbor) {
-      foreignBoundaryQueue.push(curId);
-    }
-  }
+  };
 
-  // Phase 1b & Phase 2: Only expand through allied/corridor territories or sea lanes
-  // if the nation actually has owned eligible provinces not reached by contiguous homeland land!
+  const seedOpenPorts = (): void => {
+    for (const p of eligibleProvs) {
+      if (!visited.has(p.id) && isOpenPort(p)) {
+        visited.add(p.id);
+        queue.push(p.id);
+        visitedEligibleOwnCount += 1;
+      }
+    }
+  };
+
+  // Phase 1a: own land -> Phase 1b: own unblockaded sea lanes -> Phase 2: allied corridors only if inland exclaves remain
+  expandOwn(true);
+  if (visitedEligibleOwnCount < eligibleProvs.length && capitalHasSeaAccess) {
+    seedOpenPorts();
+    expandOwn(false);
+  }
   if (visitedEligibleOwnCount < eligibleProvs.length) {
     for (const boundaryId of foreignBoundaryQueue) {
       const cur = territories[boundaryId];
@@ -312,53 +333,10 @@ export function computeCapitalSupplyConnectivity(params: {
         queue.push(nbId);
       }
     }
-
-    while (head < queue.length) {
-      const curId = queue[head++];
-      const cur = territories[curId];
-      if (!cur) continue;
-
-      if (
-        cur.ownerId === nationId &&
-        !cur.rebelHeld &&
-        (!cur.isOccupied || cur.occupiedById === nationId) &&
-        (cur.isCoastal || isTerritoryCoastal(cur)) &&
-        !blockadedPortIds.has(cur.id)
-      ) {
-        capitalHasSeaAccess = true;
-      }
-
-      for (const nbId of cur.neighbors) {
-        if (visited.has(nbId)) continue;
-        const nb = territories[nbId];
-        if (!nb || !canPass(nb)) continue;
-        visited.add(nbId);
-        queue.push(nbId);
-      }
-    }
-
+    expandForeign(true);
     if (capitalHasSeaAccess) {
-      const seaSeedStart = queue.length;
-      for (const p of eligibleProvs) {
-        if (visited.has(p.id)) continue;
-        if ((p.isCoastal || isTerritoryCoastal(p)) && !blockadedPortIds.has(p.id)) {
-          visited.add(p.id);
-          queue.push(p.id);
-        }
-      }
-      head = seaSeedStart;
-      while (head < queue.length) {
-        const curId = queue[head++];
-        const cur = territories[curId];
-        if (!cur) continue;
-        for (const nbId of cur.neighbors) {
-          if (visited.has(nbId)) continue;
-          const nb = territories[nbId];
-          if (!nb || !canPass(nb)) continue;
-          visited.add(nbId);
-          queue.push(nbId);
-        }
-      }
+      seedOpenPorts();
+      expandForeign(false);
     }
   }
 

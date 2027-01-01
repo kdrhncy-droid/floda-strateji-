@@ -168,6 +168,7 @@ export function runAiWartimeRecruitment(
         preferTank,
         spendableTreasuryLimit: wartimeSpendable,
         territories: getTerritories(),
+        ownedTerritories: ownedProvs,
         relations: getRelations(),
         wars,
         gameMode,

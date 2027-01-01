@@ -10,6 +10,7 @@ import {
 } from '../types/game';
 import { computeNavalBlockadedTerritoryIds } from './core/combatAndNavalCalc';
 import { getOrCreateRelation, isAtWar } from './core/diplomacyHelpers';
+import { findGraphArticulationPoints } from './core/graphArticulation';
 import { scaleUnits } from './core/unitHelpers';
 import { isTerritoryCoastal } from './worldBuilder';
 
@@ -879,24 +880,28 @@ export function computeSupplyChokepointImpactMap(params: {
   }
   if (!capitalRoot) return result;
 
-  const canPass = (t: Territory): boolean =>
-    canTraverseSupplyThroughTerritory({
-      nationId,
-      territory: t,
-      nations,
-      relations,
-      wars,
-    });
+  const canPassCache = new Map<string, boolean>();
+  const canPass = (t: Territory): boolean => {
+    const key = `${t.ownerId}|${t.isOccupied ? t.occupiedById || '1' : '0'}|${t.rebelHeld ? 'R' : 'N'}`;
+    let allowed = canPassCache.get(key);
+    if (allowed === undefined) {
+      allowed = canTraverseSupplyThroughTerritory({ nationId, territory: t, nations, relations, wars });
+      canPassCache.set(key, allowed);
+    }
+    return allowed;
+  };
 
-  const runCapitalLandBfs = (blockedId?: string): Set<string> => {
+  const runBfsFromRoots = (roots: string[], blockedId?: string): Set<string> => {
     const visited = new Set<string>();
-    if (!capitalRoot || capitalRoot.id === blockedId) return visited;
-    visited.add(capitalRoot.id);
-    const queue: string[] = [capitalRoot.id];
+    const queue: string[] = [];
+    for (const rId of roots) {
+      if (rId === blockedId || visited.has(rId)) continue;
+      visited.add(rId);
+      queue.push(rId);
+    }
     let head = 0;
     while (head < queue.length) {
-      const currId = queue[head++];
-      const curr = territories[currId];
+      const curr = territories[queue[head++]];
       if (!curr) continue;
       for (const nbId of curr.neighbors) {
         if (nbId === blockedId || visited.has(nbId)) continue;
@@ -909,7 +914,7 @@ export function computeSupplyChokepointImpactMap(params: {
     return visited;
   };
 
-  const baselineCapReachable = runCapitalLandBfs();
+  const baselineCapReachable = runBfsFromRoots([capitalRoot.id]);
   const blockadedPortIds =
     precomputedBlockadedIds ??
     computeNavalBlockadedTerritoryIds(territories, wars, seaArmies);
@@ -924,47 +929,28 @@ export function computeSupplyChokepointImpactMap(params: {
     precomputedOwnedProvs: ownedProvs,
   });
 
+  // Compute exact cut-vertices once in O(V+E): non-articulation vertices cannot sever
+  // any remaining territory from the capital or from the supply-root set.
+  const getNeighbors = (id: string) => territories[id]?.neighbors ?? [];
+  const capArticulations = findGraphArticulationPoints([capitalRoot.id], baselineCapReachable, getNeighbors);
+  const supplyRoots = baselineSupply.supplyRootIds;
+  const supplyArticulations = findGraphArticulationPoints(
+    supplyRoots,
+    baselineSupply.suppliedTerritoryIds,
+    getNeighbors
+  );
+  const singleSupplyRootId = supplyRoots.length === 1 ? supplyRoots[0] : null;
+
   const runSupplyReachableWithout = (blockedId: string): Set<string> => {
-    const supplied = new Set<string>();
-    const queue: string[] = [];
-    for (const p of ownedProvs) {
-      if (p.id === blockedId) continue;
-      const isCap = Boolean(
-        p.isCapital ||
-          (nation.capitalTerritoryId && p.id === nation.capitalTerritoryId)
-      );
-      const isUnblockadedPort =
-        (p.isCoastal || isTerritoryCoastal(p)) && !blockadedPortIds.has(p.id);
-      if (isCap || isUnblockadedPort) {
-        supplied.add(p.id);
-        queue.push(p.id);
-      }
-    }
-    if (queue.length === 0) {
+    const roots = supplyRoots.filter((id) => id !== blockedId);
+    if (roots.length === 0) {
       let fallback: Territory | null = null;
       for (const p of ownedProvs) {
-        if (p.id === blockedId) continue;
-        if (!fallback || p.garrison > fallback.garrison) fallback = p;
+        if (p.id !== blockedId && (!fallback || p.garrison > fallback.garrison)) fallback = p;
       }
-      if (fallback) {
-        supplied.add(fallback.id);
-        queue.push(fallback.id);
-      }
+      if (fallback) roots.push(fallback.id);
     }
-    let head = 0;
-    while (head < queue.length) {
-      const currId = queue[head++];
-      const curr = territories[currId];
-      if (!curr) continue;
-      for (const nbId of curr.neighbors) {
-        if (nbId === blockedId || supplied.has(nbId)) continue;
-        const nb = territories[nbId];
-        if (!nb || !canPass(nb)) continue;
-        supplied.add(nbId);
-        queue.push(nbId);
-      }
-    }
-    return supplied;
+    return runBfsFromRoots(roots, blockedId);
   };
 
   let evaluatedCount = 0;
@@ -987,25 +973,34 @@ export function computeSupplyChokepointImpactMap(params: {
     }
     if (passableDegree < 2) continue;
 
-    const afterCap = runCapitalLandBfs(cand.id);
+    const canSeverCap = capArticulations.has(cand.id);
+    const canSeverSupply =
+      supplyArticulations.has(cand.id) || cand.id === singleSupplyRootId;
+    if (!canSeverCap && !canSeverSupply) continue;
+
     let severedCapCount = 0;
     let severedCapTroops = 0;
-    for (const p of controlledProvs) {
-      if (p.id === cand.id) continue;
-      if (baselineCapReachable.has(p.id) && !afterCap.has(p.id)) {
-        severedCapCount++;
-        severedCapTroops += countFriendlyTroopsOn(p);
+    if (canSeverCap) {
+      const afterCap = runBfsFromRoots([capitalRoot.id], cand.id);
+      for (const p of controlledProvs) {
+        if (p.id === cand.id) continue;
+        if (baselineCapReachable.has(p.id) && !afterCap.has(p.id)) {
+          severedCapCount++;
+          severedCapTroops += countFriendlyTroopsOn(p);
+        }
       }
     }
 
-    const afterSupply = runSupplyReachableWithout(cand.id);
     let severedSupCount = 0;
     let severedSupTroops = 0;
-    for (const p of controlledProvs) {
-      if (p.id === cand.id) continue;
-      if (baselineSupply.suppliedTerritoryIds.has(p.id) && !afterSupply.has(p.id)) {
-        severedSupCount++;
-        severedSupTroops += countFriendlyTroopsOn(p);
+    if (canSeverSupply) {
+      const afterSupply = runSupplyReachableWithout(cand.id);
+      for (const p of controlledProvs) {
+        if (p.id === cand.id) continue;
+        if (baselineSupply.suppliedTerritoryIds.has(p.id) && !afterSupply.has(p.id)) {
+          severedSupCount++;
+          severedSupTroops += countFriendlyTroopsOn(p);
+        }
       }
     }
 

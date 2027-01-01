@@ -134,7 +134,7 @@ export function addResourceBundles(
 
 export function getNationAvailableResourceBundle(params: {
   nation: Nation;
-  territories?: Record<string, Territory>;
+  territories?: Record<string, Territory> | Territory[];
   relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   gameMode?: GameModeId;
@@ -191,11 +191,12 @@ export function computeMaxAffordableTemplateBatches(params: {
   template: UnitTemplate;
   nation: Nation;
   territory?: Pick<Territory, 'buildings'> | null;
-  territories?: Record<string, Territory>;
+  territories?: Record<string, Territory> | Territory[];
   relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   gameMode?: GameModeId;
   maxCap?: number;
+  precomputedAvailable?: ResourceBundle;
 }): MaxAffordableTemplateResult {
   const {
     template,
@@ -206,17 +207,20 @@ export function computeMaxAffordableTemplateBatches(params: {
     wars,
     gameMode = 'EMPIRES_1440',
     maxCap = 50,
+    precomputedAvailable,
   } = params;
 
   const stats = resolveUnitTemplateStats(template, nation, gameMode, territory);
   const perBatchCost = stats.unitCost;
-  const available = getNationAvailableResourceBundle({
-    nation,
-    territories,
-    relations,
-    wars,
-    gameMode,
-  });
+  const available =
+    precomputedAvailable ??
+    getNationAvailableResourceBundle({
+      nation,
+      territories,
+      relations,
+      wars,
+      gameMode,
+    });
 
   let maxBatches = maxCap;
   let limitingResourceKey: StrategicResourceKey | null = null;

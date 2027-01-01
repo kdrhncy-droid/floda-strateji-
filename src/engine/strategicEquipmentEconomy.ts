@@ -390,7 +390,13 @@ export function getNationResourceSnapshot(params: {
   wars?: ActiveWar[];
   gameMode?: GameModeId | string;
 }): ResourceBundle {
-  const profile = computeNationStrategicStockpileProfile(params);
+  // tradePartnerCount (relations) only affects dailyOilProduction, never current balances or caps
+  const profile = computeNationStrategicStockpileProfile({
+    nation: params.nation,
+    territories: params.territories,
+    wars: params.wars,
+    gameMode: params.gameMode,
+  });
   return {
     gold: safeNonNegativeInt(params.nation.treasury, 0),
     manpower: safeNonNegativeInt(params.nation.manpower, 0),
@@ -448,15 +454,18 @@ export function deductResourcesAtomic(params: {
   relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   gameMode?: GameModeId | string;
+  precomputedAvailable?: ResourceBundle;
 }): AtomicDeductionResult {
   const req = normalizeResourceBundle(params.cost);
-  const available = getNationResourceSnapshot({
-    nation: params.nation,
-    territories: params.territories,
-    relations: params.relations,
-    wars: params.wars,
-    gameMode: params.gameMode,
-  });
+  const available =
+    params.precomputedAvailable ??
+    getNationResourceSnapshot({
+      nation: params.nation,
+      territories: params.territories,
+      relations: params.relations,
+      wars: params.wars,
+      gameMode: params.gameMode,
+    });
 
   const validation = validateAtomicResourceCost(available, req);
   if (!validation.ok) {
