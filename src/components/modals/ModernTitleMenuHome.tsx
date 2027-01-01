@@ -292,7 +292,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
                 </h1>
               </div>
               <div className="shrink-0 flex flex-col items-end text-right">
-                <span className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${subText}`}>
+                <span lang="en" className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${subText}`}>
                   {t('title.subtitle')}
                 </span>
                 <span className={`font-mono-num text-[10px] font-semibold ${accentText}`}>

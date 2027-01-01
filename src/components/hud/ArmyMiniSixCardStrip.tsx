@@ -118,7 +118,11 @@ export const ArmyMiniSixCardStrip: React.FC<ArmyMiniSixCardStripProps> = ({
     >
       {cards.map((card) => {
         const isActive = card.count > 0;
-        const countLabel = isActive ? formatTroopsShort(card.count) : '0';
+        const countLabel = !isActive
+          ? '0'
+          : card.count >= 1000
+          ? `${formatTroopsShort(card.count)}B`
+          : String(Math.round(card.count));
         const customTpl = !card.isOverflowSummary ? customByUnitType[card.unitType] : undefined;
         const testKey =
           testIdPrefix === 'province-unit-card' && card.key === 'airDrone'

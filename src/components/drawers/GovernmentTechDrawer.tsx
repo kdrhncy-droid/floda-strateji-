@@ -274,7 +274,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = (props) => {
                 Miras
               </span>
               <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0 tabular-nums">
-                <span>{legacyPoints.toFixed(1)}M</span>
+                <span>{Math.floor(legacyPoints)}</span>
                 <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
               </span>
             </button>

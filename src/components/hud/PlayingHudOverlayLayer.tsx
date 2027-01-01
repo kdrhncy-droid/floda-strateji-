@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
 import { useModProfiles } from '../../hooks/useModProfiles';
+import { useGuidedTutorialState } from '../../hooks/useGuidedTutorial';
 import { useGameStore } from '../../store/useGameStore';
 import { sound } from '../../utils/soundEngine';
 import type { BuildingType, UnitType } from '../../types/game';
@@ -134,6 +135,9 @@ export function PlayingHudOverlayLayer({
     (s) => s.dismissBlockadeDamageNotice
   );
   const isHoi4Hybrid = useModProfiles().activeProfile.id === HOI4_HYBRID_PROFILE_ID;
+  const guidedTutorial = useGuidedTutorialState();
+  const suppressRightAlertsForTutorial =
+    guidedTutorial.status === 'ACTIVE' && !guidedTutorial.collapsed;
   const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
   const [externalMilitaryTab, setExternalMilitaryTab] = useState<{
     tab: 'RECRUIT' | 'INDUSTRY';
@@ -270,6 +274,7 @@ export function PlayingHudOverlayLayer({
             !showParchmentHub &&
             !showAssimilationModal
         )}
+        suppressAlerts={suppressRightAlertsForTutorial}
         playerNation={playerNation}
         playerNationId={playerNationId}
         nations={nations}

@@ -234,31 +234,23 @@ export function useMapGestures(params: {
   }, [containerRef]);
 
   const centerOnTerritory = useCallback(
-    (territoryId: string, targetScale = 2.6) => {
+    (territoryId: string, targetScale = 2.6, instant = false) => {
       const container = containerRef.current;
       const territory = territoriesRef.current[territoryId];
       if (!container || !territory) return;
-
       const width = container.clientWidth || 1024;
       const height = container.clientHeight || 640;
-
-      const projection = createWorldMapProjection(width, height);
-
-      const pt = projection(territory.centroid);
+      const pt = createWorldMapProjection(width, height)(territory.centroid);
       if (!pt) return;
-
       const nextTransform = clampMapTransform(
-        {
-          k: targetScale,
-          x: width / 2 - pt[0] * targetScale,
-          y: height / 2 - pt[1] * targetScale,
-        },
+        { k: targetScale, x: width / 2 - pt[0] * targetScale, y: height / 2 - pt[1] * targetScale },
         width,
         height
       );
-      animateSettledTransform(nextTransform);
+      if (instant) { cancelFocusAnimation(); commitSettledTransform(nextTransform); }
+      else { animateSettledTransform(nextTransform); }
     },
-    [containerRef, animateSettledTransform]
+    [containerRef, animateSettledTransform, cancelFocusAnimation, commitSettledTransform]
   );
 
   const centerOnCoords = useCallback(

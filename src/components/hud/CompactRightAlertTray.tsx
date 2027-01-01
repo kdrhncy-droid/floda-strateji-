@@ -18,6 +18,7 @@ import { SmartCoreLoopStrip } from './SmartCoreLoopStrip';
 
 export interface CompactRightAlertTrayProps {
   visible: boolean;
+  suppressAlerts?: boolean;
   playerNation: Nation | undefined;
   playerNationId: string;
   nations: Record<string, Nation>;
@@ -41,6 +42,7 @@ export interface CompactRightAlertTrayProps {
  */
 export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
   visible,
+  suppressAlerts = false,
   playerNation,
   playerNationId,
   nations,
@@ -61,7 +63,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
   const [dismissedIds, setDismissedIds] = useState<Record<string, number>>({});
 
   const alerts = useMemo(() => {
-    if (!visible) return [];
+    if (!visible || suppressAlerts) return [];
     return computeSmartCoreLoopAlerts({
       playerNation,
       playerNationId,
@@ -76,6 +78,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
     });
   }, [
     visible,
+    suppressAlerts,
     playerNation,
     playerNationId,
     nations,

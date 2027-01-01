@@ -71,7 +71,7 @@ export function LandscapeGate({ children }: { children: (blocked: boolean) => Re
           </div>
         </div>
 
-        <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#caa15a]">
+        <div lang="en" className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#caa15a]">
           Floda ReignOf
         </div>
         <h1

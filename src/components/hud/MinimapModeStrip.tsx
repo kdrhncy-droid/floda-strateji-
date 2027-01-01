@@ -137,7 +137,7 @@ export const MinimapModeStrip: React.FC<MinimapModeStripProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-5 gap-0.5">
+      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-0.5">
         {PRIMARY_MINIMAP_MODES.map((m) => {
           const isActive = mapMode === m.id;
           return (
@@ -194,13 +194,13 @@ export const MinimapModeStrip: React.FC<MinimapModeStripProps> = ({
             sound.playClick();
             setMoreOpen((prev) => !prev);
           }}
-          className={`h-[30px] sm:h-[32px] px-1 rounded flex items-center justify-center gap-0.5 border text-[9.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`h-[30px] sm:h-[32px] px-1.5 rounded flex items-center justify-center gap-0.5 border text-[9.5px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             activeSecondary || moreOpen
               ? 'bg-[#caa15a]/30 border-[#f3ead7] text-[#faf2e0]'
               : 'bg-[#1a140e]/90 border-[#caa15a]/30 text-[#d8cbb5] hover:border-[#caa15a]/70 hover:bg-[#251d14]'
           }`}
         >
-          <span className="truncate">{activeSecondary ? activeSecondary.shortLabel : 'Diğer'}</span>
+          <span>{activeSecondary ? activeSecondary.shortLabel : 'Diğer'}</span>
           {moreOpen ? (
             <ChevronDown className="w-2.5 h-2.5 shrink-0" />
           ) : (

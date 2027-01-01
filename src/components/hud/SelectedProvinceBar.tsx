@@ -585,7 +585,9 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   <span>
                     {hasIntel
                       ? territory.garrison > 0
-                        ? formatTroopsShort(territory.garrison)
+                        ? territory.garrison >= 1000
+                          ? `${formatTroopsShort(territory.garrison)}B`
+                          : String(Math.round(territory.garrison))
                         : 'Savunmasız'
                       : '?'}
                   </span>

@@ -1,4 +1,4 @@
-import type { Nation, Territory } from '../../types/game';
+import type { GameModeId, Nation, Territory } from '../../types/game';
 import type { AoH3StatEmblemItem } from '../common/AoH3StatEmblemStrip';
 import type {
   NationEconomyBreakdown,
@@ -22,6 +22,7 @@ export interface BuildCouncilStatItemsParams {
   capitalTerritory: Territory | undefined;
   ownedTerritoryCount: number;
   totalPlayerPop: number;
+  gameMode?: GameModeId;
   treasury: number;
   playerWorldRank: number;
   techLevel: number;
@@ -46,6 +47,7 @@ export function buildCouncilStatItems(
     capitalTerritory,
     ownedTerritoryCount,
     totalPlayerPop,
+    gameMode,
     treasury,
     playerWorldRank,
     techLevel,
@@ -97,10 +99,10 @@ export function buildCouncilStatItems(
     {
       key: 'population',
       emblemId: 'population',
-      shortValue: formatPopulation(totalPlayerPop),
+      shortValue: formatPopulation(totalPlayerPop, gameMode),
       valueColorClass: 'text-[#fbf4e4]',
       label: 'Toplam Nüfus',
-      detail: `Toplam nüfus: ${formatPopulation(totalPlayerPop)}`,
+      detail: `Toplam nüfus: ${formatPopulation(totalPlayerPop, gameMode)}`,
     },
     {
       key: 'economy',

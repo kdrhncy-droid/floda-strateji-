@@ -16,6 +16,14 @@ import {
 import { OilHudSlot } from './OilHudSlot';
 import { useGameStore } from '../../store/useGameStore';
 
+const PRE_OIL_GAME_MODES: ReadonlySet<GameModeId> = new Set([
+  'EMPIRES_1440',
+  'EMPIRES_1512',
+  'EMPIRES_1683',
+  'VICTORIA_1836',
+  'SICK_MAN_1876',
+]);
+
 const HudMetricIcon: React.FC<{
   badgeId: CrispHudBadgeId;
   active?: boolean;
@@ -121,11 +129,15 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
   const treasuryTitle = `Hazine: ${playerNation.treasury.toLocaleString(intlLocale)} Altın · Net ${dailyGoldSigned}/ay · yaklaşık ${Math.round(playerEconomy.netDailyGold).toLocaleString(intlLocale)}/gün`;
   const armyTitle = `Ordu Mevcudu: ${armyLabel} · İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(intlLocale)}${typeof playerManpowerCap === 'number' ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}` : ''} (+${monthlyManpowerTotal.toLocaleString(intlLocale)}/ay)${isSupplyCritical ? ' · İkmal kritik!' : isSupplyStrained ? ' · İkmal sıkışık' : ''}`;
 
+  const showOilSlot = !gameMode || !PRE_OIL_GAME_MODES.has(gameMode);
+
   return (
     <>
       <div
         data-testid="hud-metrics-dock"
-        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-5 items-stretch rounded-xl border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
+        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 ${
+          showOilSlot ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+        } items-stretch rounded-xl border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
       >
         {/* 1. HAZİNE */}
         <button
@@ -270,18 +282,20 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
           </span>
         </button>
 
-        {/* 4. PETROL */}
-        <OilHudSlot
-          playerNation={playerNation}
-          territories={storeTerritories}
-          relations={storeRelations}
-          topBorderCellCls={topBorderCellCls}
-          metricLabelCls={metricLabelCls}
-          metricValueCls={metricValueCls}
-          metricActiveCls={metricActiveCls}
-          metricHoverCls={metricHoverCls}
-          intlLocale={intlLocale}
-        />
+        {/* 4. PETROL (gizli: 1440–1876 petrol öncesi çağlar) */}
+        {showOilSlot && (
+          <OilHudSlot
+            playerNation={playerNation}
+            territories={storeTerritories}
+            relations={storeRelations}
+            topBorderCellCls={topBorderCellCls}
+            metricLabelCls={metricLabelCls}
+            metricValueCls={metricValueCls}
+            metricActiveCls={metricActiveCls}
+            metricHoverCls={metricHoverCls}
+            intlLocale={intlLocale}
+          />
+        )}
 
         {/* 5. ORDU */}
         <button

@@ -1,3 +1,19 @@
+import type { GameModeId } from '../types/game';
+
+const HISTORICAL_POPULATION_DISPLAY_SCALE: Record<GameModeId, number> = {
+  EMPIRES_1440: 0.075,
+  EMPIRES_1512: 0.095,
+  EMPIRES_1683: 0.14,
+  VICTORIA_1836: 0.22,
+  SICK_MAN_1876: 0.28,
+  GREAT_WAR_1914: 0.33,
+  WW2_1934: 0.38,
+  WW2_1939: 0.4,
+  COLD_WAR_1950: 0.45,
+  POST_SOVIET_1991: 0.72,
+  STANDARD_2026: 1,
+};
+
 export function cleanNationName(name?: string | null): string {
   if (!name) return '';
   return name.replace(/\s*\(\d{4}\)\s*$/g, '').trim();
@@ -42,8 +58,16 @@ export function formatNumber(value: number): string {
   return Math.round(safe).toLocaleString('tr-TR');
 }
 
-export function formatPopulation(popInThousands: number): string {
-  const safe = Number.isFinite(popInThousands) ? Math.max(0, popInThousands) : 0;
+export function formatPopulation(
+  popInThousands: number,
+  gameMode?: GameModeId
+): string {
+  const scale = gameMode
+    ? (HISTORICAL_POPULATION_DISPLAY_SCALE[gameMode] ?? 1)
+    : 1;
+  const safe = Number.isFinite(popInThousands)
+    ? Math.max(0, popInThousands * scale)
+    : 0;
   if (safe >= 1_000_000) {
     return `${(safe / 1_000_000).toFixed(2).replace(/\.00$/, '')}Mr`;
   }
